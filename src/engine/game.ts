@@ -21,9 +21,10 @@ export const BASE = {
   ramasserKeep: 2,
   fouillerLook: 3,
   fouillerTake: 1,
-  reposDraw: 1,
-  /** Repos façon tribun de Concordia : +1 ressource par carte récupérée au-delà de ce nombre. */
-  reposThreshold: 4,
+  /** Repos : on prend cette quantité d'idées de monstre dans la rivière (pas de ressource). */
+  reposIdeas: 1,
+  /** Au repos, on redescend à ce nombre de cartes en main (ressources + idées). */
+  handLimit: 6,
   /** Rivière de 6 : cases 1-3 remplies par la pioche gauche, 4-6 par la pioche droite. */
   riverHalf: 3,
 } as const;
@@ -81,7 +82,11 @@ export function trophyFires(when: TrophyWhen, built?: Card, kept: Card[] = []): 
 export type Pending =
   | { type: 'ramasser'; drawn: Card[]; keep: number; monsterId?: number }
   | { type: 'fouiller'; looked: Card[]; take: number; monsterId?: number }
-  | { type: 'creer'; monsterId?: number };
+  | { type: 'creer'; monsterId?: number }
+  /** Repos : choisir une idée de monstre dans la rivière. */
+  | { type: 'repos'; monsterId?: number; log: string }
+  /** Repos : défausser jusqu'à la limite de main. */
+  | { type: 'defausse'; count: number; log: string };
 
 export interface BuildOption {
   card: Card;
@@ -302,11 +307,9 @@ export class Game {
     return ACTIONS.filter((a) => !this.available[a]).length + this.tableau.filter((m) => m.exhausted).length;
   }
 
+  /** Bonus du repos : ressources et 🏆 donnés par les passifs et l'actif du Dormeur joué. */
   reposStats(monsterId?: number) {
-    // La carte Repos jouée (sans dormeur) compte parmi les cartes récupérées.
-    const recovered = this.recoverable + (monsterId === undefined ? 1 : 0);
-    const bonus = Math.max(0, recovered - BASE.reposThreshold);
-    let draw = BASE.reposDraw + bonus;
+    let draw = 0;
     let trophies = 0;
     for (const e of this.effects(monsterId)) {
       if (e.kind === 'rest') {
@@ -314,7 +317,7 @@ export class Game {
         trophies += e.trophies;
       }
     }
-    return { draw, trophies, bonus };
+    return { draw, trophies };
   }
 
   /**
@@ -416,24 +419,20 @@ export class Game {
         this.pending = { type: 'creer', monsterId };
         return;
       case 'repos': {
-        const { draw, trophies, bonus } = this.reposStats(monsterId);
+        const { draw, trophies } = this.reposStats(monsterId);
         for (const a of ACTIONS) this.available[a] = true;
         // Les Dormeurs ne s'épuisent pas : on peut en jouer un à chaque repos.
         for (const m of this.tableau) m.exhausted = false;
         const drawn = this.drawMany(draw);
         this.resources.push(...drawn);
         const won = this.takeTrophies(trophies);
-        // Entretien : la plus vieille carte de chaque moitié de rivière part au cimetière.
-        const gone = this.rivers.flatMap((half) => half.splice(0, 1));
-        this.graveyard.push(...gone);
-        this.refillRiver();
-        this.say(
-          `Repos${by} : tout est récupéré, +${drawn.length} ressource(s)` +
-            (bonus ? ` (dont ${bonus} de bonus de cycle)` : '') +
-            (won ? `, +${won} 🏆` : '') +
-            (gone.length ? `. ${gone.map((c) => c.name).join(' et ')} quitte(nt) la rivière.` : '.'),
-        );
-        this.endTurn();
+        const log =
+          `Repos${by} : tout est récupéré` +
+          (drawn.length ? `, +${drawn.length} ressource(s)` : '') +
+          (won ? `, +${won} 🏆` : '');
+        // Puis on prend une idée de monstre dans la rivière.
+        if (this.river.length) this.pending = { type: 'repos', monsterId, log };
+        else this.afterIdea(log);
         return;
       }
     }
@@ -520,6 +519,52 @@ export class Game {
     slot.capturedBy = { player: this.current, monster: monsterId };
     m.quartier = slot.quartier.id;
     this.say(`${m.card.name} capture ${slot.quartier.name} (+${slot.quartier.points}). Il ne travaillera plus.`);
+    this.endTurn();
+  }
+
+  /** Repos : prend une idée de monstre dans la rivière (en main). */
+  idea(cardId: number): void {
+    const p = this.pending;
+    if (p?.type !== 'repos') throw new Error('Pas de repos en cours.');
+    const half = this.rivers.find((h) => h.some((c) => c.id === cardId));
+    if (!half) throw new Error('Cette carte n’est pas dans la rivière.');
+    const card = half.splice(
+      half.findIndex((c) => c.id === cardId),
+      1,
+    )[0];
+    this.hand.push(card);
+    this.afterIdea(`${p.log}, prend l’idée ${card.name}`);
+  }
+
+  /** Repos : défausse des ressources ou des idées pour revenir à la limite de main. */
+  discard(ids: number[]): void {
+    const p = this.pending;
+    if (p?.type !== 'defausse') throw new Error('Rien à défausser.');
+    const mine = [...this.hand, ...this.resources];
+    if (new Set(ids).size !== p.count || ids.some((id) => !mine.some((c) => c.id === id)))
+      throw new Error(`Défausse exactement ${p.count} carte(s).`);
+    for (const list of [this.hand, this.resources])
+      for (let i = list.length - 1; i >= 0; i--) if (ids.includes(list[i].id)) this.graveyard.push(...list.splice(i, 1));
+    this.finishRest(`${p.log}, défausse ${p.count} carte(s)`);
+  }
+
+  /** Nombre de cartes en main (ressources + idées). */
+  get handSize(): number {
+    return this.hand.length + this.resources.length;
+  }
+
+  private afterIdea(log: string) {
+    const excess = this.handSize - BASE.handLimit;
+    if (excess > 0) this.pending = { type: 'defausse', count: excess, log };
+    else this.finishRest(log);
+  }
+
+  private finishRest(log: string) {
+    // Entretien : la plus vieille carte de chaque moitié de rivière part au cimetière.
+    const gone = this.rivers.flatMap((half) => half.splice(0, 1));
+    this.graveyard.push(...gone);
+    this.refillRiver();
+    this.say(log + (gone.length ? `. ${gone.map((c) => c.name).join(' et ')} quitte(nt) la rivière.` : '.'));
     this.endTurn();
   }
 

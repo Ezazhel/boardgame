@@ -30,7 +30,7 @@ de sa famille avec son actif en plus. Ou bien **capture un quartier**.
 | Ramasser des morceaux | ● Charognard | dans la pioche gauche ou droite (dos du dessus visible) : pioche 3, garde 2, le reste au cimetière |
 | Fouiller le cimetière | ▲ Goule | regarde les 3 du dessus (complété par la pioche s'il en manque), prends-en 1 en main |
 | Créer un monstre | ■ Golem | crée un monstre de ta main ou de la rivière ; les ressources payées vont au cimetière |
-| Se reposer | ✚ Dormeur | récupère tout, pioche 1 ressource +1 par carte récupérée au-delà de 4 (tribun de Concordia) |
+| Se reposer | ✚ Dormeur | récupère tout, prends 1 idée de monstre dans la rivière (pas de ressource), puis redescends à 6 cartes (ressources + idées) |
 
 - Un monstre joué est **épuisé** jusqu'au repos et perd son **passif** (qui sert toujours une autre action).
 - Les ✚ Dormeurs n'ont pas de passif, un actif plus fort, et ne s'épuisent jamais.
@@ -41,7 +41,7 @@ de sa famille avec son actif en plus. Ou bien **capture un quartier**.
 - **Coûts** de 1 à 4 matériaux. ❔ = n'importe quel matériau (monstres plus faciles, mais plus faibles).
 - **Score** = points fixes des monstres + 🏆 + quartiers capturés. Les ✚ Dormeurs coûtent 3-4, valent 2-4 points, sans passif.
 - **🏆 déclencheurs** (passifs) : « quand tu crées un ▲ » (+1 ou +2), « quand tu crées un monstre avec 🫀 », « quand tu ramasses et gardes un 💀 »… Les Dormeurs en gagnent aussi au repos.
-- Pas de limite de main. Les 6 pouvoirs : Ramasser · Fouiller · Substitution · Ignorer · Créer, puis… (ressource,
+- Limite de main : 6 cartes (ressources + idées), appliquée au repos. Les 6 pouvoirs : Ramasser · Fouiller · Substitution · Ignorer · Créer, puis… (ressource,
   monstre ou cimetière) · Repos +ressources / +🏆 · Déclencheurs de 🏆.
 
 ## Code

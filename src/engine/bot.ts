@@ -164,4 +164,22 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
     return s.draw + s.trophies * (persona === 'trophees' ? 5 : 3);
   });
   game.play('repos', by);
+  finishRest(game, persona);
+}
+
+/** Termine un repos : choisir l'idée de la rivière, puis défausser jusqu'à la limite. */
+function finishRest(game: Game, persona: Persona) {
+  if (game.pending?.type === 'repos') {
+    const best = game.river.reduce((a, b) => (cardValue(game, b, persona) > cardValue(game, a, persona) ? b : a));
+    game.idea(best.id);
+  }
+  const p = game.pending;
+  if (p?.type === 'defausse') {
+    // On garde ce qui sert : idées les plus désirées, ressources les plus utiles pour elles.
+    const need = neededMaterials(game, persona);
+    const keepValue = (c: Card) =>
+      game.hand.includes(c) ? cardValue(game, c, persona) / 2 : resourceValue(c, need) + 0.25;
+    const sorted = [...game.hand, ...game.resources].sort((x, y) => keepValue(x) - keepValue(y));
+    game.discard(sorted.slice(0, p.count).map((c) => c.id));
+  }
 }

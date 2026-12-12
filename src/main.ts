@@ -78,7 +78,7 @@ function actionValue(g: Game, a: ActionId, monsterId?: number): string {
   }
   if (a === 'creer') return 'main ou rivière';
   const s = g.reposStats(monsterId);
-  return `+${s.draw} ressource${s.draw > 1 ? 's' : ''}${s.bonus ? ` (dont ${s.bonus} de cycle)` : ''}${s.trophies ? `, +${s.trophies} 🏆` : ''}`;
+  return `1 idée de la rivière${s.draw ? `, +${s.draw} ressource${s.draw > 1 ? 's' : ''}` : ''}${s.trophies ? `, +${s.trophies} 🏆` : ''}`;
 }
 
 function actionsZone(g: Game): string {
@@ -118,6 +118,24 @@ function pendingZone(g: Game): string {
         .map((c) => `<div class="pick ${selected.has(c.id) ? 'sel' : ''}" data-act="select" data-id="${c.id}">${front(c)}</div>`)
         .join('')}</div>
       <button class="primary" data-act="take" ${selected.size <= p.take ? '' : 'disabled'}>Prendre (${selected.size}/${p.take})</button>
+    </section>`;
+  }
+  if (p.type === 'repos') {
+    return `<section class="pending">
+      <h3>Repos : prends une idée de monstre dans la rivière <small>(bouton « Prendre » sur la carte)</small></h3>
+    </section>`;
+  }
+  if (p.type === 'defausse') {
+    const mine = [...g.hand, ...g.resources];
+    return `<section class="pending">
+      <h3>Limite de main : défausse ${p.count} carte(s) <small>(ressources ou idées, ${BASE.handLimit} cartes maximum)</small></h3>
+      <div class="row">${mine
+        .map(
+          (c) => `<div class="pick ${selected.has(c.id) ? 'sel' : ''}" data-act="select" data-id="${c.id}">
+            ${g.hand.includes(c) ? front(c, { cls: 'mini' }) : back(c)}<div class="pickname">${g.hand.includes(c) ? 'idée' : 'ressource'}</div></div>`,
+        )
+        .join('')}</div>
+      <button class="primary" data-act="discard" ${selected.size === p.count ? '' : 'disabled'}>Défausser (${selected.size}/${p.count})</button>
     </section>`;
   }
   const by = p.monsterId === undefined ? '' : ` par ${g.monster(p.monsterId)!.card.name}`;
@@ -240,6 +258,8 @@ function renderGame(g: Game) {
   const grave = g.graveyard[g.graveyard.length - 1];
   const mine = g.players[seat];
   const card = (c: Card) => {
+    if (g.pending?.type === 'repos' && myTurn())
+      return front(c, { cls: 'buildable', extra: `<button class="primary small" data-act="idea" data-id="${c.id}">Prendre</button>` });
     const b = buildButton(g, c);
     return front(c, { cls: b.cls, extra: b.extra });
   };
@@ -308,7 +328,7 @@ function renderGame(g: Game) {
 
   <div class="board">
     <section class="zone grow">
-      <h2>Main <small>idées de monstres</small></h2>
+      <h2>Main <small>idées de monstres · ${mine.hand.length + mine.resources.length}/${BASE.handLimit} cartes avec les ressources (limite au repos)</small></h2>
       <div class="row">${hand.join('') || '<p class="empty">Vide — fouille le cimetière !</p>'}</div>
     </section>
     <section class="zone grow">
@@ -325,10 +345,10 @@ function renderGame(g: Game) {
       <li>Les ✚ Dormeurs n’ont pas de passif, un actif plus fort, et ne s’épuisent jamais.</li>
       <li><b>Ramasser</b> : dans la pioche de ton choix (gauche ou droite : tu vois le dos du dessus), pioche ${BASE.ramasserDraw}, garde ${BASE.ramasserKeep} comme ressources, le reste au cimetière. <b>Fouiller</b> : regarde ${BASE.fouillerLook} cartes du cimetière (complété par la pioche s’il en manque), prends-en ${BASE.fouillerTake} en main.</li>
       <li><b>Créer</b> : un monstre de ta main ou de la rivière, payé avec tes ressources (elles vont au cimetière).</li>
-      <li><b>Se reposer</b> : récupère tout, pioche ${BASE.reposDraw} ressource <b>+1 par carte récupérée au-delà de ${BASE.reposThreshold}</b>. La plus vieille carte de la rivière part au cimetière.</li>
+      <li><b>Se reposer</b> : récupère tout, prends <b>1 idée de monstre dans la rivière</b> (pas de ressource). Puis tu redescends à <b>${BASE.handLimit} cartes</b> (ressources + idées). La plus vieille carte de chaque moitié de rivière part au cimetière.</li>
       <li><b>Capturer</b> (un tour) : envoie un monstre prêt sur un quartier dont tu remplis la condition. Il ne travaillera plus, mais compte toujours.</li>
       <li>Fin quand : tous les quartiers sont capturés, <b>ou</b> la réserve de 🏆 (${SETUP.trophiesPerPlayer} par joueur) est vide. Quand les pioches sont vides, le cimetière est remélangé. En multi, on finit le tour de table.</li>
-      <li>Score = points des monstres + 🏆 + quartiers capturés. Pas de limite de main.</li>
+      <li>Score = points des monstres + 🏆 + quartiers capturés.</li>
     </ul>
   </details>
 
@@ -500,6 +520,13 @@ app.addEventListener('click', (ev) => {
       case 'select':
         if (selected.has(id!)) selected.delete(id!);
         else selected.add(id!);
+        break;
+      case 'idea':
+        dispatch({ t: 'idea', id: id! });
+        break;
+      case 'discard':
+        dispatch({ t: 'discard', ids: [...selected] });
+        selected = new Set();
         break;
       case 'keep':
         dispatch({ t: 'keep', ids: [...selected] });
