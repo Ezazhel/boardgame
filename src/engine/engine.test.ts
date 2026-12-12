@@ -19,11 +19,11 @@ const res = (id: number, ...back: Material[]): Card => ({
 });
 
 describe('deck', () => {
-  it('a 48 cartes, 12 par famille, coûts de 1 à 4', () => {
+  it('a 80 cartes, 20 par famille, coûts de 1 à 4', () => {
     const deck = buildDeck();
-    expect(deck).toHaveLength(48);
+    expect(deck).toHaveLength(80);
     for (const f of ['rond', 'triangle', 'carre', 'croix'])
-      expect(deck.filter((c) => c.family === f)).toHaveLength(12);
+      expect(deck.filter((c) => c.family === f)).toHaveLength(20);
     for (const c of deck) expect(c.cost.length).toBeGreaterThanOrEqual(c.family === 'croix' ? 3 : 1);
     for (const c of deck) expect(c.cost.length).toBeLessThanOrEqual(4);
   });
@@ -182,7 +182,7 @@ describe('partie', () => {
     expect(g.players).toHaveLength(2);
     expect(g.quartiers).toHaveLength(3);
     expect(g.trophyPool).toBe(24);
-    expect(g.totalCards).toBe(48);
+    expect(g.totalCards).toBe(80);
     g.play('repos');
     expect(g.current).toBe(1);
     g.trophyPool = 0; // la fin se déclenche pendant le tour de Bob…
@@ -246,7 +246,7 @@ describe('partie', () => {
     expect(g.hand).toHaveLength(2);
     expect(g.graveyard).toHaveLength(0);
     expect(Math.abs(g.piles[0].length - g.piles[1].length)).toBeLessThanOrEqual(1);
-    expect(g.totalCards).toBe(48);
+    expect(g.totalCards).toBe(80);
   });
 
   it('Ramasser pioche dans la pioche choisie', () => {
@@ -269,7 +269,7 @@ describe('partie', () => {
     g.take(p.type === 'fouiller' ? [p.looked[0].id] : []);
     expect(g.hand).toHaveLength(3);
     expect(g.graveyard).toHaveLength(2);
-    expect(g.totalCards).toBe(48);
+    expect(g.totalCards).toBe(80);
   });
 
   it('chaque moitié de rivière se remplit avec sa pioche', () => {
@@ -296,7 +296,7 @@ describe('partie', () => {
       let guard = 0;
       while (!g.over && guard++ < 500) {
         botTurn(g);
-        expect(g.totalCards).toBe(48);
+        expect(g.totalCards).toBe(80);
       }
       expect(g.over).toBe(true);
       expect(g.endReason).not.toBe('');

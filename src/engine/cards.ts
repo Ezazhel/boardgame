@@ -44,6 +44,14 @@ const ROND: Def[] = [
   ['Mille-Poches', 'CTPM', P(4), F(1, 1), R(2, 2)],
   ['Vautrin', 'CCTP', P(5), Z(1), R(2, 1)],
   ['Grand Récupérateur', 'TTPM', P(4), T({ on: 'buildFamily', family: 'carre' }, 2), R(3, 2)],
+  ['Cafard', 'P', P(1), D('ressource'), R(1, 0)],
+  ['Musaraigne', 'M', P(1), F(1, 0), R(0, 1)],
+  ['Goupil Recousu', 'CP', P(1), T({ on: 'buildMaterial', material: 'pied' }), R(1, 1)],
+  ['Corneille', 'TX', P(1), Z(1), R(2, 0)],
+  ['Blaireau Fouisseur', 'CPP', P(2), F(1, 0), R(2, 1)],
+  ['Vautour Gris', 'TMX', P(2), T({ on: 'buildFamily', family: 'croix' }), R(1, 1)],
+  ['Ogre Ramasseur', 'CCPM', P(4), D('ressource'), R(2, 2)],
+  ['Roi des Rats', 'TTMM', P(5), Z(1), R(3, 1)],
 ];
 
 /** ▲ Triangle — Goules. Actif sur Fouiller ; passifs sur Ramasser / Créer / Repos. */
@@ -60,6 +68,14 @@ const TRIANGLE: Def[] = [
   ['Archiviste Mort', 'CTTM', P(4), I('tete'), F(2, 2)],
   ['Spectre Curieux', 'TPPM', P(4), T({ on: 'buildFamily', family: 'rond' }, 2), F(1, 1)],
   ['Grande Goule', 'CCTM', P(5), Z(2), F(3, 2)],
+  ['Larve Blême', 'T', P(1), Z(1), F(1, 0)],
+  ['Chauve-Souris', 'M', P(1), T({ on: 'keep', material: 'corps' }), F(1, 0)],
+  ['Pilleur de Linceuls', 'TP', P(1), R(1, 0), F(1, 1)],
+  ['Rat de Bibliothèque', 'MX', P(1), S('pied', '*'), F(1, 0)],
+  ['Croque-Mort', 'CCT', P(2), T({ on: 'buildFamily', family: 'croix' }), F(2, 1)],
+  ['Pleureuse', 'PMM', P(2), Z(1), F(1, 1)],
+  ['Nécrophage Ancien', 'CTPP', P(4), R(1, 1), F(2, 1)],
+  ['Reine des Goules', 'TTPM', P(5), T({ on: 'buildFamily', family: 'triangle' }, 2), F(2, 2)],
 ];
 
 /** ■ Carré — Golems. Actif sur Créer ; passifs sur Ramasser / Fouiller / Repos. */
@@ -76,6 +92,14 @@ const CARRE: Def[] = [
   ['Patchwork', 'CTPM', P(4), F(1, 1), I('*')],
   ['Titan de Briques', 'CCPP', P(5), Z(1), I('*')],
   ['Colosse', 'CTTM', P(4), R(1, 1), T({ on: 'buildFamily', family: 'triangle' }, 2)],
+  ['Boulon', 'T', P(1), Z(1), I('tete')],
+  ['Poupée Cousue', 'P', P(1), R(1, 0), D('cimetiere')],
+  ['Golem de Chiffons', 'PM', P(1), T({ on: 'keep', material: 'corps' }), S('pied', '*')],
+  ['Automate', 'CX', P(1), F(1, 0), I('*')],
+  ['Golem de Fer', 'CCM', P(2), R(1, 0), D('ressource')],
+  ['Horloger Mort', 'TPX', P(2), F(0, 1), I('*')],
+  ['Béhémoth', 'CCTP', P(5), R(0, 1), I('*')],
+  ['Golem Primordial', 'CTPP', P(4), T({ on: 'keep', material: 'tete' }), D('monstre')],
 ];
 
 /** ✚ Croix — Dormeurs. Chers (3-4), points fixes, pas de passif ; actif fort sur Se reposer, jamais épuisés. */
@@ -92,6 +116,14 @@ const CROIX: Def[] = [
   ['Liche Endormie', 'CTPM', P(4), null, Z(2, 2)],
   ['Sablier', 'TPMM', P(4), null, Z(3, 1)],
   ['Grand Sommeil', 'CCTT', P(4), null, Z(1, 2)],
+  ['Rêveur', 'PPT', P(2), null, Z(2)],
+  ['Insomniaque', 'CMX', P(1), null, Z(1, 1)],
+  ['Marchand de Sable', 'TPM', P(2), null, Z(1, 1)],
+  ['Belle Endormie', 'CTPP', P(4), null, Z(2, 1)],
+  ['Ours Hibernant', 'CCPM', P(4), null, Z(3)],
+  ['Dame Blanche', 'TTMM', P(4), null, Z(1, 2)],
+  ['Gardien du Tombeau', 'CCTM', P(4), null, Z(2, 1)],
+  ['Morphée Cousu', 'CPMM', P(4), null, Z(3, 1)],
 ];
 
 const BY_FAMILY: [Family, Def[]][] = [
@@ -106,9 +138,14 @@ const BY_FAMILY: [Family, Def[]][] = [
  * et une carte sur 6 a un dos double (« X / Y »).
  */
 function backFor(index: number): Material[] {
-  const first = MATERIALS[index % 4];
-  if (index % 6 === 5) return [first, MATERIALS[(index + 2) % 4]];
-  return [first];
+  // Une carte sur 6 a un dos double ; ils tournent sur les 4 matériaux.
+  if (index % 6 === 5) {
+    const k = Math.floor(index / 6);
+    return [MATERIALS[k % 4], MATERIALS[(k + 1) % 4]];
+  }
+  // Les dos simples tournent aussi, en sautant les doubles.
+  const singlesBefore = index - Math.floor((index + 1) / 6);
+  return [MATERIALS[singlesBefore % 4]];
 }
 
 export function buildDeck(): Card[] {

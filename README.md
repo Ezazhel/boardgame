@@ -18,7 +18,7 @@ npm run sim -- 500    # parties de bots : solo par persona, puis tables rush pet
 
 > L'extrait en PDF (`docs/regles.pdf`) décrit la version précédente (actif posé sur un monstre, fin à 7 monstres).
 
-Mise en place : 48 cartes mélangées en 2 pioches, rivière de 6 monstres (cases 1-3 remplies par la pioche gauche,
+Mise en place : 80 cartes (20 par famille) mélangées en 2 pioches, rivière de 6 monstres (cases 1-3 remplies par la pioche gauche,
 4-6 par la droite), 3 ressources et 2 idées en main, cimetière vide,
 quartiers révélés (3 en solo, joueurs + 1 sinon), réserve de 12 🏆 par joueur.
 
@@ -46,7 +46,7 @@ de sa famille avec son actif en plus. Ou bien **capture un quartier**.
 
 ## Code
 
-- `src/engine/` : moteur pur, sans DOM (`cards.ts` = les 48 cartes, `quartiers.ts` = les quartiers, `game.ts` = règles, `payment.ts` = calcul du paiement, `bot.ts` = joueur automatique).
+- `src/engine/` : moteur pur, sans DOM (`cards.ts` = les 80 cartes, `quartiers.ts` = les quartiers, `game.ts` = règles, `payment.ts` = calcul du paiement, `bot.ts` = joueur automatique).
 - `src/main.ts`, `src/ui/`, `src/style.css` : interface web.
 - `src/engine/commands.ts` + `src/net.ts` : multijoueur. Le moteur est déterministe (graine) : l'hôte envoie la graine,
   puis chaque joueur diffuse ses commandes, que tous rejouent dans le même ordre. Connexion WebRTC via
