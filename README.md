@@ -36,7 +36,7 @@ de sa famille avec son actif en plus. Ou bien **capture un quartier**.
 - Les ✚ Dormeurs n'ont pas de passif, un actif plus fort, et ne s'épuisent jamais.
 - **Capturer** : envoie un monstre prêt sur un quartier dont tu remplis la condition (3 Goules, une série des 4 familles,
   6 💀 dans tes coûts…). Il ne travaillera plus, mais compte toujours.
-- **Fin** quand tous les quartiers sont capturés, **ou** la réserve de 🏆 est vide. Les pioches vides sont rechargées avec le cimetière remélangé : elles ne terminent pas la partie.
+- **Fin** quand un joueur a 12 monstres, **ou** tous les quartiers sont capturés, **ou** la réserve de 🏆 est vide. Les pioches vides sont rechargées avec le cimetière remélangé : elles ne terminent pas la partie.
   En multijoueur, on finit le tour de table.
 - **Coûts** de 1 à 4 matériaux. ❔ = n'importe quel matériau (monstres plus faciles, mais plus faibles).
 - **Score** = points fixes des monstres + 🏆 + quartiers capturés. Les ✚ Dormeurs coûtent 3-4, valent 2-4 points, sans passif.

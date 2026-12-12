@@ -42,6 +42,8 @@ export const SETUP = {
   graveyard: 0,
   /** Quartiers révélés : 3 en solo, sinon nombre de joueurs + 1. */
   quartiers: (players: number) => (players === 1 ? 3 : players + 1),
+  /** Un joueur atteint ce nombre de monstres : la partie s'arrête (Race for the Galaxy, Echoes of Time). */
+  monstersToEnd: 12,
   /** Réserve de trophées 🏆 par joueur : vide, la partie s'arrête. */
   trophiesPerPlayer: 12,
   /** La partie s'arrête quand la pioche s'épuise pour la N-ième fois. */
@@ -631,7 +633,9 @@ export class Game {
     this.pending = null;
     this.turn++;
     if (!this.endReason) {
-      if (this.quartiers.every((q) => q.capturedBy !== undefined)) this.endReason = 'tous les quartiers sont capturés';
+      if (this.me.tableau.length >= SETUP.monstersToEnd)
+        this.endReason = `${this.players.length > 1 ? `${this.me.name} a` : 'tu as'} ${SETUP.monstersToEnd} monstres`;
+      else if (this.quartiers.every((q) => q.capturedBy !== undefined)) this.endReason = 'tous les quartiers sont capturés';
       else if (this.trophyPool === 0) this.endReason = 'la réserve de 🏆 est vide';
       else if (this.deck.length + this.graveyard.length === 0) this.endReason = 'plus aucune carte à piocher';
       if (this.endReason && this.players.length > 1)

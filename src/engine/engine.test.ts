@@ -257,6 +257,19 @@ describe('partie', () => {
     expect(a.over).toBe(true);
   });
 
+  it('un joueur à 12 monstres termine la partie', () => {
+    const g = new Game(46);
+    for (const c of buildDeck().filter((c) => c.family === 'rond').slice(0, 11)) g.tableau.push({ card: c, exhausted: false });
+    g.play('ramasser');
+    const p = g.pending!;
+    g.keep(p.type === 'ramasser' ? p.drawn.slice(0, p.keep).map((c) => c.id) : []);
+    expect(g.over).toBe(false);
+    g.tableau.push({ card: buildDeck().find((c) => c.name === 'Gisant')!, exhausted: false });
+    rest(g);
+    expect(g.over).toBe(true);
+    expect(g.endReason).toBe('tu as 12 monstres');
+  });
+
   it('la réserve de trophées vide termine la partie', () => {
     const g = new Game(13);
     const momie = buildDeck().find((c) => c.name === 'Momie Lasse')!; // Repos : +1 🏆
