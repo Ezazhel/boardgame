@@ -63,7 +63,14 @@ type EffectCore =
  * - des monstres passifs ∞ ;
  * - mission : seul le plus effrayant reste sous l'enfant, les autres reviennent épuisés.
  */
-export const VARIANT = { ramp: false };
+export const VARIANT: { ramp: boolean; flow: false | 'A' | 'B' } = { ramp: false, flow: false };
+/*
+ * VARIANT.flow (avec ramp) : rien ne s'épuise ; toute l'équipe reste sous l'enfant ; Se reposer devient « Vacances » :
+ * - A : 1 carte, et chaque Dormeur de ton tableau ajoute +1 🏆 (plus ses 🏆) ;
+ * - B : un monstre part en vacances (il quitte ton tableau, ses points comptent toujours) pour un effet fort
+ *   selon sa famille : ● pioche 4 · ■ crée un monstre en ignorant 2 morceaux · ▲ 🏆 = sa Frayeur · ✚ 3 🏆 + ses 🏆.
+ *   Sans monstre : 1 carte.
+ */
 
 /** Ce que donne « Créer, puis pioche 1 » : le dessus de la pioche, ou celui du cimetière. */
 export type DrawSource = 'pioche' | 'cimetiere';

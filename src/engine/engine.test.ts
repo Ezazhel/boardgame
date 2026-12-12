@@ -639,3 +639,70 @@ describe('variante « ramp » (simulateur)', () => {
     60_000,
   );
 });
+
+describe('variante « sans épuisement » + Vacances (simulateur)', () => {
+  const withFlow = (mode: 'A' | 'B', fn: () => void) => () => {
+    VARIANT.ramp = true;
+    VARIANT.flow = mode;
+    try {
+      fn();
+    } finally {
+      VARIANT.ramp = false;
+      VARIANT.flow = false;
+    }
+  };
+  const deck = () => buildDeck();
+
+  it(
+    'activer un monstre ne l’épuise plus',
+    withFlow('A', () => {
+      const g = new Game(80);
+      const starter = g.tableau[0];
+      g.play('piocher', starter.card.id);
+      expect(starter.exhausted).toBe(false);
+    }),
+  );
+
+  it(
+    'Vacances A : 1 carte, +1 🏆 par Dormeur (plus ses 🏆)',
+    withFlow('A', () => {
+      const g = new Game(81);
+      const d = deck();
+      g.tableau.push({ card: d.find((c) => c.name === 'Linceul')!, exhausted: false }); // Z(1,1) → 2
+      g.tableau.push({ card: d.find((c) => c.name === 'Gisant')!, exhausted: false }); // Z(2) → 1
+      const hand = g.hand.length;
+      g.play('repos');
+      g.draw('pioche');
+      expect(g.players[0].trophies).toBe(3);
+      expect(g.players[0].hand.length).toBe(hand + 1);
+    }),
+  );
+
+  it(
+    'Vacances B : un Dormeur part (ses points comptent) pour 3 🏆 + ses 🏆',
+    withFlow('B', () => {
+      const g = new Game(82);
+      const linceul = deck().find((c) => c.name === 'Linceul')!;
+      g.tableau.push({ card: linceul, exhausted: false });
+      g.play('repos', linceul.id);
+      expect(g.players[0].trophies).toBe(4);
+      expect(g.players[0].tableau.some((m) => m.card.id === linceul.id)).toBe(false);
+      expect(g.monstersOf(0).some((c) => c.id === linceul.id)).toBe(true);
+    }),
+  );
+
+  it(
+    'les bots finissent leurs parties (A et B)',
+    () => {
+      for (const mode of ['A', 'B'] as const)
+        withFlow(mode, () => {
+          for (let s = 0; s < 10; s++) {
+            const g = new Game(900 + s, ['A', 'B']);
+            for (let i = 0; !g.over && i < 2000; i++) botTurn(g, (['trophees', 'moteur'] as const)[i % 2]);
+            expect(g.over, `${mode} graine ${900 + s}`).toBe(true);
+          }
+        })();
+    },
+    60_000,
+  );
+});

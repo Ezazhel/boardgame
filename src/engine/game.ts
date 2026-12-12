@@ -246,6 +246,50 @@ export class Game {
 
   // ---------------------------------------------------------------- variante « ramp »
 
+  /** Vacances B d'un Golem : morceaux ignorés pour la création qui suit. */
+  vacIgnore = 0;
+
+  /** Vacances A : les 🏆 que rapporteraient des vacances maintenant (avant la limite de la réserve). */
+  vacanceTrophies(): number {
+    let n = 0;
+    for (const m of this.tableau) if (m.card.effect.kind === 'rest' && !m.card.starter) n += 1 + m.card.effect.trophies;
+    return n;
+  }
+
+  /** Vacances : A (tous les Dormeurs donnent des 🏆) ou B (un monstre part, effet fort selon sa famille). */
+  private vacances(monsterId?: number) {
+    if (VARIANT.flow === 'A' || monsterId === undefined) {
+      const won = VARIANT.flow === 'A' ? this.takeTrophies(this.vacanceTrophies()) : 0;
+      this.pending = { type: 'piocher', left: 1, rest: `Vacances : 1 carte${won ? `, +${won} 🏆` : ''}` };
+      return this.endDrawIfDone();
+    }
+    const m = this.monster(monsterId)!;
+    this.tableau = this.tableau.filter((x) => x !== m);
+    this.me.retired.push(m.card);
+    const by = `Vacances (${m.card.name} part)`;
+    const e = m.card.effect;
+    switch (m.card.family) {
+      case 'rond':
+        this.pending = { type: 'piocher', left: 4, rest: `${by} : 4 cartes` };
+        return this.endDrawIfDone();
+      case 'carre':
+        this.vacIgnore = 2;
+        this.say(`${by} : crée un monstre en ignorant 2 morceaux.`);
+        this.pending = { type: 'creer', bonus: true };
+        return;
+      case 'triangle': {
+        const won = this.takeTrophies(m.card.fear);
+        this.say(`${by} : +${won} 🏆.`);
+        return this.endTurn();
+      }
+      case 'croix': {
+        const won = this.takeTrophies(3 + (e.kind === 'rest' ? e.trophies : 0));
+        this.say(`${by} : +${won} 🏆.`);
+        return this.endTurn();
+      }
+    }
+  }
+
   /** Somme d'un champ des passifs ∞ de ton tableau (hors monstres exclus, ex. ceux qui partent en mission). */
   passiveSum(key: 'draw' | 'fear' | 'rest', exclude: Set<number> = new Set()): number {
     if (!VARIANT.ramp) return 0;
@@ -265,6 +309,7 @@ export class Game {
   /** Les règles de paiement : le Golem activé, plus (variante) les passifs et les autres Golems prêts. */
   payRules(monsterId?: number) {
     const rules = rulesFrom(this.effects(monsterId));
+    for (let i = 0; i < this.vacIgnore; i++) rules.ignores.push('*');
     if (!VARIANT.ramp) return rules;
     for (const m of this.tableau) if (m.card.effect.kind === 'passive' && m.card.effect.ignore) rules.ignores.push(m.card.effect.ignore);
     // Chaque autre Golem prêt : le morceau qu'il donne (son dos) devient un joker pour cette création.
@@ -312,7 +357,9 @@ export class Game {
     if (monsterId !== undefined) {
       const m = this.monster(monsterId);
       if (!m) return 'Monstre inconnu.';
-      if (m.card.family !== ACTION_FAMILY[action]) return 'Ce monstre ne fait pas cette action.';
+      const vacance = action === 'repos' && VARIANT.flow === 'B';
+      if (m.card.family !== ACTION_FAMILY[action] && !vacance) return 'Ce monstre ne fait pas cette action.';
+      if (vacance && (m.card.starter || m.card.effect.kind === 'passive')) return 'Ce monstre ne part pas en vacances.';
       if (m.exhausted) return 'Ce monstre a déjà servi : il attend le repos.';
       if (m.card.effect.kind === 'passive') return 'Ce monstre est passif (∞) : il ne s’active pas.';
     } else if (action === 'piocher' || action === 'creer') return 'Active un monstre pour cette action.';
@@ -440,6 +487,7 @@ export class Game {
         this.pending = { type: 'creer', monsterId };
         return;
       case 'repos': {
+        if (VARIANT.flow) return this.vacances(monsterId);
         const { draw: base, trophies } = this.reposStats(monsterId);
         const draw = base + this.helpers('croix', monsterId).length + this.passiveSum('rest');
         for (const m of this.tableau) m.exhausted = false;
@@ -547,7 +595,7 @@ export class Game {
       1,
     )[0];
     // Variante : seul le plus effrayant reste sous l'enfant ; les autres reviennent, épuisés.
-    const stays = VARIANT.ramp ? [...team].sort((a, b) => b.card.fear - a.card.fear || b.card.points - a.card.points).slice(0, 1) : team;
+    const stays = VARIANT.ramp && !VARIANT.flow ? [...team].sort((a, b) => b.card.fear - a.card.fear || b.card.points - a.card.points).slice(0, 1) : team;
     child.team = stays.map((m) => m.card);
     this.tableau = this.tableau.filter((m) => !stays.includes(m));
     for (const m of team) if (!stays.includes(m)) m.exhausted = true;
@@ -682,6 +730,7 @@ export class Game {
 
   /** Activer un monstre le grise jusqu'au repos. */
   private use(monsterId?: number) {
+    if (VARIANT.flow) return;
     if (monsterId !== undefined) this.monster(monsterId)!.exhausted = true;
   }
 
@@ -734,6 +783,7 @@ export class Game {
 
   private endTurn() {
     this.pending = null;
+    this.vacIgnore = 0;
     this.advance();
   }
 

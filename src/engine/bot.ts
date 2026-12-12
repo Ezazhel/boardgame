@@ -187,7 +187,7 @@ function bestMission(game: Game, persona: Persona): Mission | null {
   // Variante : seul le plus effrayant reste sous l'enfant, les autres reviennent.
   const lost = (ids: number[]) => {
     const cards = ids.map((id) => game.monster(id)!.card);
-    const stays = VARIANT.ramp ? [...cards].sort((a, b) => b.fear - a.fear).slice(0, 1) : cards;
+    const stays = VARIANT.ramp && !VARIANT.flow ? [...cards].sort((a, b) => b.fear - a.fear).slice(0, 1) : cards;
     return stays.reduce((s, c) => s + baseLoss(c) + (keep && c.family === keep ? 6 : 0), 0);
   };
   for (const by of actors(game, 'envoyer')) {
@@ -326,6 +326,9 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
     return resolve(game, persona);
   }
 
+  // 2b. Variante sans épuisement : des vacances qui valent le coup passent avant la pioche.
+  if (VARIANT.flow && vacancesTurn(game, persona)) return resolve(game, persona);
+
   // 3. Piocher avec un Charognard prêt (le plus fort).
   const piocheurs = actors(game, 'piocher');
   const tired = game.tableau.filter((m) => m.exhausted).length;
@@ -374,8 +377,61 @@ function engineTurn(game: Game): boolean {
   }
 }
 
+/** Variante sans épuisement : part en vacances si ça rapporte assez. Renvoie vrai s'il a joué. */
+function vacancesTurn(game: Game, persona: Persona): boolean {
+  const pool = game.trophyPool;
+  const keen = persona === 'trophees' ? 0.8 : 0;
+  if (VARIANT.flow === 'A') {
+    const won = Math.min(pool, game.vacanceTrophies());
+    if (won >= 2 - keen) {
+      game.play('repos');
+      return true;
+    }
+    return false;
+  }
+  // B : le meilleur monstre à envoyer en vacances (gain de l'effet − ce qu'on perd).
+  const keep = persona === 'moteur' ? engineFamily(game) : undefined;
+  let best: { id: number; score: number } | null = null;
+  for (const m of game.tableau) {
+    if (!game.canPlay('repos', m.card.id)) continue;
+    const c = m.card;
+    let gain = 0;
+    switch (c.family) {
+      case 'rond':
+        gain = game.hand.length <= 5 ? 3 : 1;
+        break;
+      case 'carre': {
+        game.vacIgnore = 2;
+        const b = bestBuild(game, persona);
+        game.vacIgnore = 0;
+        gain = b ? Math.max(0, b.score) * 0.5 + 1 : 0;
+        break;
+      }
+      case 'triangle':
+        gain = Math.min(pool, c.fear) * (1 + keen * 0.5);
+        break;
+      case 'croix':
+        gain = Math.min(pool, 3 + (c.effect.kind === 'rest' ? c.effect.trophies : 0)) * (1 + keen * 0.5);
+        break;
+    }
+    // Ses points comptent toujours (et sa place dans la collection) : on ne perd que son bonus.
+    const loss = baseLoss(c) * 1.5 + (keep && c.family === keep ? 4 : 0);
+    const score = gain - loss;
+    if (!best || score > best.score) best = { id: c.id, score };
+  }
+  if (best && best.score > 1) {
+    game.play('repos', best.id);
+    return true;
+  }
+  return false;
+}
+
 /** Se reposer, avec le meilleur Dormeur s'il y en a un. */
 function rest(game: Game, persona: Persona) {
+  if (VARIANT.flow) {
+    game.play('repos');
+    return resolve(game, persona);
+  }
   const by = pick(actors(game, 'repos'), (id) => {
     const s = game.reposStats(id);
     return s.draw + s.trophies * (persona === 'trophees' ? 5 : 3);

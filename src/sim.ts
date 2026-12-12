@@ -7,6 +7,11 @@ import { VARIANT } from './engine/types.ts';
 
 // RAMP=1 npm run sim : la variante « ramp » (voir VARIANT).
 if (process.env.RAMP) VARIANT.ramp = true;
+// FLOW=A ou FLOW=B npm run sim : sans épuisement, avec Vacances (voir VARIANT.flow).
+if (process.env.FLOW) {
+  VARIANT.ramp = true;
+  VARIANT.flow = process.env.FLOW as 'A' | 'B';
+}
 
 const n = Number(process.argv[2] ?? 1000);
 
