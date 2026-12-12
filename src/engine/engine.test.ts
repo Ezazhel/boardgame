@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { botTurn } from './bot.ts';
+import { apply, type Command } from './commands.ts';
 import { buildDeck } from './cards.ts';
 import { Game, monsterPoints } from './game.ts';
 import { QUARTIERS, conditionMet, progress } from './quartiers.ts';
 import { findPayment, rulesFrom } from './payment.ts';
-import { FAMILY_ACTION, effectAction, type Card, type Material } from './types.ts';
+import { FAMILY_ACTION, effectAction, type ActionId, type Card, type Material } from './types.ts';
 
 const res = (id: number, ...back: Material[]): Card => ({
   id,
@@ -78,9 +79,9 @@ describe('score', () => {
   });
 
   it('par matériau dans le coût de ses monstres', () => {
-    // Ramasse-Os (CCM) : 1 pt par 🫀 ; Golem d'Argile (CC) ajoute deux 🫀.
-    const cards = [byName('Ramasse-Os'), byName("Golem d'Argile")];
-    expect(monsterPoints(byName('Ramasse-Os').score, cards)).toBe(4);
+    // Mille-Poches (CTPM) : 1 pt par ✋ ; Chiffonnier (MM) ajoute deux ✋.
+    const cards = [byName('Mille-Poches'), byName('Chiffonnier')];
+    expect(monsterPoints(byName('Mille-Poches').score, cards)).toBe(3);
   });
 
   it('par famille', () => {
@@ -143,6 +144,70 @@ describe('partie', () => {
     for (const c of buildDeck().filter((c) => c.family === 'rond').slice(0, 2)) g.tableau.push({ card: c, exhausted: true });
     // 3 actions + 2 monstres + la carte Repos = 6 récupérées : +2.
     expect(g.reposStats().bonus).toBe(2);
+  });
+
+  it('déclencheur de trophées : créer un monstre à 4 matériaux', () => {
+    const g = new Game(14);
+    const deck = buildDeck();
+    const spectre = deck.find((c) => c.name === 'Spectre Curieux')!; // passif : à 4 matériaux, +1 🏆
+    const big = deck.find((c) => c.name === 'Vautrin')!; // CCTP
+    g.tableau.push({ card: spectre, exhausted: false });
+    g.hand.push(big);
+    g.resources.push(...(['corps', 'corps', 'tete', 'pied'] as const).map((m, i) => ({ ...big, id: 800 + i, back: [m] })));
+    g.play('creer');
+    g.build(big.id);
+    expect(g.players[0].trophies).toBe(1);
+  });
+
+  it('multijoueur : chacun son tour, fin au bout du tour de table', () => {
+    const g = new Game(15, ['Ana', 'Bob']);
+    expect(g.players).toHaveLength(2);
+    expect(g.quartiers).toHaveLength(3);
+    expect(g.trophyPool).toBe(24);
+    expect(g.totalCards).toBe(48);
+    g.play('repos');
+    expect(g.current).toBe(1);
+    g.trophyPool = 0; // la fin se déclenche pendant le tour de Bob…
+    g.play('repos');
+    expect(g.over).toBe(true); // …et la partie s'arrête à la fin du tour de table
+    expect(g.current).toBe(0);
+  });
+
+  it('multijoueur : la fin déclenchée par le 1er joueur laisse jouer les autres', () => {
+    const g = new Game(16, ['Ana', 'Bob', 'Cid']);
+    g.trophyPool = 0;
+    g.play('repos');
+    expect(g.over).toBe(false);
+    g.play('repos');
+    g.play('repos');
+    expect(g.over).toBe(true);
+  });
+
+  it('pair-à-pair : rejouer les mêmes commandes donne la même partie', () => {
+    const names = ['Ana', 'Bob', 'Cid'];
+    const a = new Game(77, names);
+    // On enregistre les décisions du bot sous forme de commandes.
+    const log: Command[] = [];
+    const rec = a as unknown as Record<string, (...args: never[]) => void>;
+    const spy = (m: string, toCmd: (...args: never[]) => Command) => {
+      const orig = rec[m].bind(a);
+      rec[m] = (...args: never[]) => {
+        log.push(toCmd(...args));
+        orig(...args);
+      };
+    };
+    spy('play', (action: ActionId, monster?: number) => ({ t: 'play', action, monster }));
+    spy('keep', (ids: number[]) => ({ t: 'keep', ids }));
+    spy('take', (ids: number[]) => ({ t: 'take', ids }));
+    spy('build', (id: number) => ({ t: 'build', id }));
+    spy('capture', (quartier: number, monster: number) => ({ t: 'capture', quartier, monster }));
+    for (let i = 0; i < 300 && !a.over; i++) botTurn(a);
+    const b = new Game(77, names);
+    for (const cmd of log) apply(b, cmd);
+    expect(JSON.stringify({ p: b.players, d: b.deck, q: b.quartiers })).toBe(
+      JSON.stringify({ p: a.players, d: a.deck, q: a.quartiers }),
+    );
+    expect(a.over).toBe(true);
   });
 
   it('la réserve de trophées vide termine la partie', () => {

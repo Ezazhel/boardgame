@@ -12,6 +12,7 @@ import {
   type Effect,
   type Monster,
   type Score,
+  type TrophyWhen,
 } from './types.ts';
 
 /** Valeurs de base des actions, avant les pouvoirs des monstres. */
@@ -26,15 +27,17 @@ export const BASE = {
   riverSize: 4,
 } as const;
 
-/** Mise en place solo. */
+/** Mise en place. */
 export const SETUP = {
+  /** Par joueur. */
   resources: 3,
+  /** Par joueur. */
   hand: 2,
   graveyard: 3,
-  /** Quartiers révélés (nombre de joueurs + 1 en multi). */
-  quartiers: 3,
-  /** Réserve de trophées 🏆 : vide, la partie s'arrête. */
-  trophyPool: 6,
+  /** Quartiers révélés : 3 en solo, sinon nombre de joueurs + 1. */
+  quartiers: (players: number) => (players === 1 ? 3 : players + 1),
+  /** Réserve de trophées 🏆 par joueur : vide, la partie s'arrête. */
+  trophiesPerPlayer: 12,
   /** La partie s'arrête quand la pioche s'épuise pour la N-ième fois. */
   deckExhaustions: 2,
 } as const;
@@ -51,9 +54,25 @@ export function monsterPoints(score: Score, cards: Card[]): number {
   }
 }
 
+/** Ce déclencheur de trophées se produit-il ? */
+export function trophyFires(when: TrophyWhen, built?: Card, kept: Card[] = [], taken: Card[] = []): boolean {
+  switch (when.on) {
+    case 'buildFamily':
+      return built?.family === when.family;
+    case 'buildMaterial':
+      return !!built?.cost.includes(when.material);
+    case 'buildBig':
+      return (built?.cost.length ?? 0) >= 4;
+    case 'keep':
+      return kept.some((c) => c.back.includes(when.material));
+    case 'take':
+      return taken.some((c) => c.family === when.family);
+  }
+}
+
 export type Pending =
-  | { type: 'ramasser'; drawn: Card[]; keep: number }
-  | { type: 'fouiller'; looked: Card[]; take: number }
+  | { type: 'ramasser'; drawn: Card[]; keep: number; monsterId?: number }
+  | { type: 'fouiller'; looked: Card[]; take: number; monsterId?: number }
   | { type: 'creer'; monsterId?: number };
 
 export interface BuildOption {
@@ -64,76 +83,135 @@ export interface BuildOption {
 
 export interface QuartierSlot {
   quartier: Quartier;
-  /** Monstre qui l'a capturé. */
-  capturedBy?: number;
+  /** Joueur et monstre qui l'ont capturé. */
+  capturedBy?: { player: number; monster: number };
+}
+
+export interface Player {
+  name: string;
+  /** Idées de monstres (cartes côté recto). */
+  hand: Card[];
+  /** Morceaux de monstres (cartes côté verso). */
+  resources: Card[];
+  tableau: Monster[];
+  available: Record<ActionId, boolean>;
+  trophies: number;
 }
 
 export class Game {
   readonly seed: number;
   private readonly rng: () => number;
+  players: Player[];
+  /** Index du joueur dont c'est le tour. */
+  current = 0;
   /** Le dessus de la pioche est le dernier élément. */
   deck: Card[];
   river: Card[] = [];
   /** Le dessus du cimetière est le dernier élément. */
   graveyard: Card[] = [];
-  /** Idées de monstres (cartes côté recto). */
-  hand: Card[] = [];
-  /** Morceaux de monstres (cartes côté verso). */
-  resources: Card[] = [];
-  tableau: Monster[] = [];
   quartiers: QuartierSlot[];
-  available: Record<ActionId, boolean> = { ramasser: true, fouiller: true, creer: true, repos: true };
-  trophies = 0;
-  trophyPool: number = SETUP.trophyPool;
+  trophyPool: number;
   deckExhausted = 0;
+  /** Nombre de tours joués au total. */
   turn = 1;
+  round = 1;
   pending: Pending | null = null;
   over = false;
   endReason = '';
   log: string[] = [];
 
-  constructor(seed: number) {
+  constructor(seed: number, names: string[] = ['Solo']) {
     this.seed = seed;
     this.rng = makeRng(seed);
     this.deck = shuffle(buildDeck(), this.rng);
     this.quartiers = shuffle(QUARTIERS, this.rng)
-      .slice(0, SETUP.quartiers)
+      .slice(0, SETUP.quartiers(names.length))
       .map((quartier) => ({ quartier }));
+    this.trophyPool = SETUP.trophiesPerPlayer * names.length;
+    this.players = names.map((name) => ({
+      name,
+      hand: [],
+      resources: [],
+      tableau: [],
+      available: { ramasser: true, fouiller: true, creer: true, repos: true },
+      trophies: 0,
+    }));
     this.refillRiver();
-    this.resources.push(...this.drawMany(SETUP.resources));
-    this.hand.push(...this.drawMany(SETUP.hand));
+    for (const p of this.players) {
+      p.resources.push(...this.drawMany(SETUP.resources));
+      p.hand.push(...this.drawMany(SETUP.hand));
+    }
     this.graveyard.push(...this.drawMany(SETUP.graveyard));
-    this.say(`Nouvelle partie (graine ${seed}).`);
+    this.say(`Nouvelle partie (graine ${seed}), ${names.length} joueur(s).`);
   }
 
-  // ---------------------------------------------------------------- lecture
+  // ------------------------------------------------- joueur dont c'est le tour
 
+  get me(): Player {
+    return this.players[this.current];
+  }
+  get hand(): Card[] {
+    return this.me.hand;
+  }
+  get resources(): Card[] {
+    return this.me.resources;
+  }
+  get tableau(): Monster[] {
+    return this.me.tableau;
+  }
+  set tableau(t: Monster[]) {
+    this.me.tableau = t;
+  }
+  get available(): Record<ActionId, boolean> {
+    return this.me.available;
+  }
+  set available(a: Record<ActionId, boolean>) {
+    this.me.available = a;
+  }
+  get trophies(): number {
+    return this.me.trophies;
+  }
   get cards(): Card[] {
     return this.tableau.map((m) => m.card);
   }
 
-  get monsterScore(): number {
-    const cards = this.cards;
+  // ---------------------------------------------------------------- score
+
+  monsterScoreOf(i: number): number {
+    const cards = this.players[i].tableau.map((m) => m.card);
     return cards.reduce((s, c) => s + monsterPoints(c.score, cards), 0);
   }
 
+  quartierScoreOf(i: number): number {
+    return this.quartiers.reduce((s, q) => s + (q.capturedBy?.player === i ? q.quartier.points : 0), 0);
+  }
+
+  scoreOf(i: number): number {
+    return this.monsterScoreOf(i) + this.players[i].trophies + this.quartierScoreOf(i);
+  }
+
+  get monsterScore(): number {
+    return this.monsterScoreOf(this.current);
+  }
   get quartierScore(): number {
-    return this.quartiers.reduce((s, q) => s + (q.capturedBy === undefined ? 0 : q.quartier.points), 0);
+    return this.quartierScoreOf(this.current);
   }
-
   get score(): number {
-    return this.monsterScore + this.trophies + this.quartierScore;
+    return this.scoreOf(this.current);
   }
 
-  /** Points de monstres si l'on ajoutait ces cartes (pour prévoir un gain). */
+  /** Score du joueur courant si l'on ajoutait ces cartes (pour prévoir un gain). */
   scoreWith(...extra: Card[]): number {
     const cards = [...this.cards, ...extra];
     return cards.reduce((s, c) => s + monsterPoints(c.score, cards), 0) + this.trophies + this.quartierScore;
   }
 
-  /** Points actuels d'un monstre posé. */
-  pointsOf(card: Card): number {
-    return monsterPoints(card.score, this.cards);
+  /** Points actuels d'un monstre posé chez ce joueur. */
+  pointsOf(card: Card, player = this.current): number {
+    return monsterPoints(
+      card.score,
+      this.players[player].tableau.map((m) => m.card),
+    );
   }
 
   get totalCards(): number {
@@ -141,12 +219,12 @@ export class Game {
       this.deck.length +
       this.river.length +
       this.graveyard.length +
-      this.hand.length +
-      this.resources.length +
-      this.tableau.length +
+      this.players.reduce((n, p) => n + p.hand.length + p.resources.length + p.tableau.length, 0) +
       (this.pending?.type === 'ramasser' ? this.pending.drawn.length : 0)
     );
   }
+
+  // ---------------------------------------------------------------- règles
 
   monster(id: number): Monster | undefined {
     return this.tableau.find((m) => m.card.id === id);
@@ -190,7 +268,7 @@ export class Game {
     return { look, take: Math.min(take, look) };
   }
 
-  /** Les « Créer, puis… » qui s'appliqueront. */
+  /** Les « Créer, puis pioche 1 » qui s'appliqueront. */
   buildDraws(monsterId?: number): DrawSource[] {
     return this.effects(monsterId).flatMap((e) => (e.kind === 'buildDraw' ? [e.from] : []));
   }
@@ -288,7 +366,7 @@ export class Game {
         this.use(action, monsterId);
         const drawn = this.drawMany(draw);
         this.say(`Ramasser${by} : ${drawn.length} carte(s) piochée(s), à garder : ${Math.min(keep, drawn.length)}.`);
-        this.pending = { type: 'ramasser', drawn, keep: Math.min(keep, drawn.length) };
+        this.pending = { type: 'ramasser', drawn, keep: Math.min(keep, drawn.length), monsterId };
         return;
       }
       case 'fouiller': {
@@ -296,7 +374,7 @@ export class Game {
         this.use(action, monsterId);
         const looked = this.graveyard.slice(-look).reverse();
         this.say(`Fouiller${by} : ${looked.length} carte(s) regardée(s), à prendre : ${Math.min(take, looked.length)}.`);
-        this.pending = { type: 'fouiller', looked, take: Math.min(take, looked.length) };
+        this.pending = { type: 'fouiller', looked, take: Math.min(take, looked.length), monsterId };
         return;
       }
       case 'creer':
@@ -311,7 +389,7 @@ export class Game {
         const drawn = this.drawMany(draw);
         this.resources.push(...drawn);
         const won = this.takeTrophies(trophies);
-        // Entretien solo : la plus vieille carte de la rivière part au cimetière.
+        // Entretien : la plus vieille carte de la rivière part au cimetière.
         const old = this.river.shift();
         if (old) this.graveyard.push(old);
         this.refillRiver();
@@ -333,7 +411,9 @@ export class Game {
     if (p?.type !== 'ramasser') throw new Error('Rien à garder.');
     if (new Set(ids).size !== p.keep || ids.some((id) => !p.drawn.some((c) => c.id === id)))
       throw new Error(`Choisis exactement ${p.keep} carte(s).`);
+    const kept = p.drawn.filter((c) => ids.includes(c.id));
     for (const c of p.drawn) (ids.includes(c.id) ? this.resources : this.graveyard).push(c);
+    this.fireTrophies(this.effects(p.monsterId), undefined, kept, []);
     this.endTurn();
   }
 
@@ -343,11 +423,14 @@ export class Game {
     if (p?.type !== 'fouiller') throw new Error('Rien à prendre.');
     if (new Set(ids).size > p.take || ids.some((id) => !p.looked.some((c) => c.id === id)))
       throw new Error(`Prends au plus ${p.take} carte(s).`);
+    const taken: Card[] = [];
     for (const id of ids) {
       const i = this.graveyard.findIndex((c) => c.id === id);
-      this.hand.push(...this.graveyard.splice(i, 1));
+      taken.push(...this.graveyard.splice(i, 1));
     }
+    this.hand.push(...taken);
     this.say(`Idée(s) récupérée(s) : ${ids.length}.`);
+    this.fireTrophies(this.effects(p.monsterId), undefined, [], taken);
     this.endTurn();
   }
 
@@ -357,6 +440,8 @@ export class Game {
     if (p?.type !== 'creer') throw new Error('Choisis d’abord l’action Créer.');
     const opt = this.buildOptions(p.monsterId).find((o) => o.card.id === cardId);
     if (!opt) throw new Error('Pas assez de matériaux pour ce monstre.');
+    // Pouvoirs en jeu au moment de créer (le nouveau monstre ne compte pas pour sa propre création).
+    const effects = this.effects(p.monsterId);
     const draws = this.buildDraws(p.monsterId);
 
     this.use('creer', p.monsterId);
@@ -378,12 +463,8 @@ export class Game {
       `Créé : ${opt.card.name} avec ${opt.payment.used.length} ressource(s)` +
         (opt.payment.ignored.length ? `, ${opt.payment.ignored.length} matériau(x) ignoré(s).` : '.'),
     );
-    // Créer, puis… (après paiement : le cimetière contient les ressources payées).
+    // Créer, puis pioche 1 (après paiement : le cimetière contient les ressources payées).
     for (const from of draws) {
-      if (from === 'trophee') {
-        if (opt.card.cost.length >= 4 && this.takeTrophies(1)) this.say('Puis +1 🏆 (monstre à 4 matériaux).');
-        continue;
-      }
       const c = from === 'cimetiere' ? this.graveyard.pop() : this.drawOne();
       if (!c) continue;
       (from === 'ressource' ? this.resources : this.hand).push(c);
@@ -393,6 +474,7 @@ export class Game {
           : `Puis pioche ${c.name} ${from === 'cimetiere' ? 'du cimetière' : 'de la pioche'} en main.`,
       );
     }
+    this.fireTrophies(effects, opt.card, [], []);
     this.endTurn();
   }
 
@@ -402,7 +484,7 @@ export class Game {
     if (why) throw new Error(why);
     const slot = this.quartiers[index];
     const m = this.monster(monsterId)!;
-    slot.capturedBy = monsterId;
+    slot.capturedBy = { player: this.current, monster: monsterId };
     m.quartier = slot.quartier.id;
     this.say(`${m.card.name} capture ${slot.quartier.name} (+${slot.quartier.points}). Il ne travaillera plus.`);
     this.endTurn();
@@ -420,10 +502,17 @@ export class Game {
     else if (this.monster(monsterId)!.card.family !== 'croix') this.monster(monsterId)!.exhausted = true;
   }
 
+  private fireTrophies(effects: Effect[], built?: Card, kept: Card[] = [], taken: Card[] = []) {
+    let won = 0;
+    for (const e of effects)
+      if (e.kind === 'trophy' && trophyFires(e.when, built, kept, taken)) won += this.takeTrophies(e.points);
+    if (won) this.say(`+${won} 🏆 (déclencheur).`);
+  }
+
   private takeTrophies(n: number): number {
     const won = Math.min(n, this.trophyPool);
     this.trophyPool -= won;
-    this.trophies += won;
+    this.me.trophies += won;
     return won;
   }
 
@@ -459,18 +548,29 @@ export class Game {
   private endTurn() {
     this.pending = null;
     this.turn++;
-    if (this.quartiers.every((q) => q.capturedBy !== undefined)) this.endReason = 'tous les quartiers sont capturés';
-    else if (this.trophyPool === 0) this.endReason = 'la réserve de 🏆 est vide';
-    else if (this.deckExhausted >= SETUP.deckExhaustions)
-      this.endReason = `la pioche s’est épuisée ${SETUP.deckExhaustions} fois`;
-    else if (this.deck.length + this.graveyard.length === 0) this.endReason = 'plus aucune carte à piocher';
-    if (this.endReason) {
-      this.over = true;
-      this.say(`Fin de partie : ${this.endReason}. Score : ${this.score} en ${this.turn - 1} tours.`);
+    if (!this.endReason) {
+      if (this.quartiers.every((q) => q.capturedBy !== undefined)) this.endReason = 'tous les quartiers sont capturés';
+      else if (this.trophyPool === 0) this.endReason = 'la réserve de 🏆 est vide';
+      else if (this.deckExhausted >= SETUP.deckExhaustions)
+        this.endReason = `la pioche s’est épuisée ${SETUP.deckExhaustions} fois`;
+      else if (this.deck.length + this.graveyard.length === 0) this.endReason = 'plus aucune carte à piocher';
+      if (this.endReason && this.players.length > 1)
+        this.say(`Fin déclenchée : ${this.endReason}. On finit le tour de table.`);
+    }
+    this.current = (this.current + 1) % this.players.length;
+    if (this.current === 0) {
+      if (this.endReason) {
+        this.over = true;
+        const scores = this.players.map((p, i) => `${p.name} ${this.scoreOf(i)}`).join(', ');
+        this.say(`Fin de partie : ${this.endReason}. Scores : ${scores}.`);
+        return;
+      }
+      this.round++;
     }
   }
 
   private say(msg: string) {
-    this.log.unshift(`[T${this.turn}] ${msg}`);
+    const who = this.players?.length > 1 ? `${this.me.name} · ` : '';
+    this.log.unshift(`[T${this.turn}] ${who}${msg}`);
   }
 }

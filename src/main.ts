@@ -1,15 +1,38 @@
 import './style.css';
+import { apply, type Command } from './engine/commands.ts';
 import { BASE, Game, SETUP } from './engine/game.ts';
 import { progress } from './engine/quartiers.ts';
 import { ACTION_FAMILY, ACTIONS, MATERIALS, type ActionId, type Card } from './engine/types.ts';
-import { ACTION_NAME, FAM_ICON, FAM_NAME, MAT_ICON, MAT_NAME, backText, conditionText, effectText, scoreBadge, scoreText } from './ui/text.ts';
+import { Net, newRoomCode, type Seat } from './net.ts';
+import {
+  ACTION_NAME,
+  FAM_ICON,
+  FAM_NAME,
+  MAT_ICON,
+  MAT_NAME,
+  backText,
+  conditionText,
+  effectText,
+  scoreBadge,
+  scoreText,
+} from './ui/text.ts';
 
 const app = document.getElementById('app')!;
 const newSeed = () => Math.floor(Math.random() * 1_000_000);
 
-let game = new Game(newSeed());
+// ------------------------------------------------------------------ état de l'écran
+
+let game: Game | null = null;
+/** Ma place à la table. */
+let seat = 0;
+let net: Net | null = null;
+let lobby: Seat[] = [];
+let status = '';
 let selected = new Set<number>();
 let error = '';
+let playerName = localStorage.getItem('monstres.name') ?? '';
+
+const myTurn = () => !!game && !game.over && game.current === seat;
 
 // ------------------------------------------------------------------ cartes
 
@@ -40,38 +63,40 @@ function back(card: Card, cls = '', hidden = false): string {
   </div>`;
 }
 
-// ------------------------------------------------------------------ zones
+// ------------------------------------------------------------------ zones (partie)
 
-function actionValue(a: ActionId, monsterId?: number): string {
+function actionValue(g: Game, a: ActionId, monsterId?: number): string {
   if (a === 'ramasser') {
-    const s = game.ramasserStats(monsterId);
+    const s = g.ramasserStats(monsterId);
     return `pioche ${s.draw}, garde ${s.keep}`;
   }
   if (a === 'fouiller') {
-    const s = game.fouillerStats(monsterId);
+    const s = g.fouillerStats(monsterId);
     return `regarde ${s.look}, prend ${s.take}`;
   }
   if (a === 'creer') return 'main ou rivière';
-  const s = game.reposStats(monsterId);
+  const s = g.reposStats(monsterId);
   return `+${s.draw} ressource${s.draw > 1 ? 's' : ''}${s.bonus ? ` (dont ${s.bonus} de cycle)` : ''}${s.trophies ? `, +${s.trophies} 🏆` : ''}`;
 }
 
-function actionsZone(): string {
+function actionsZone(g: Game): string {
+  const mine = g.players[seat];
   return ACTIONS.map((a) => {
     const fam = ACTION_FAMILY[a];
-    const ok = game.canPlay(a);
-    return `<button class="action fam-${fam} ${game.available[a] ? '' : 'used'}" data-act="action" data-action="${a}"
-      ${ok ? '' : 'disabled'} title="${game.whyNot(a) ?? ''}">
+    const ok = myTurn() && g.canPlay(a);
+    return `<button class="action fam-${fam} ${mine.available[a] ? '' : 'used'}" data-act="action" data-action="${a}"
+      ${ok ? '' : 'disabled'} title="${myTurn() ? (g.whyNot(a) ?? '') : 'Ce n’est pas ton tour.'}">
       <span class="fam">${FAM_ICON[fam]}</span>
       <span class="aname">${ACTION_NAME[a]}</span>
-      <span class="aval">${game.available[a] ? actionValue(a) : 'utilisée'}</span>
+      <span class="aval">${!mine.available[a] ? 'utilisée' : myTurn() ? actionValue(g, a) : ''}</span>
     </button>`;
   }).join('');
 }
 
-function pendingZone(): string {
-  const p = game.pending;
+function pendingZone(g: Game): string {
+  const p = g.pending;
   if (!p) return '';
+  if (!myTurn()) return `<section class="pending"><h3>${g.me.name} réfléchit…</h3></section>`;
   if (p.type === 'ramasser') {
     return `<section class="pending">
       <h3>Ramasser : garde ${p.keep} carte(s) comme ressources <small>(les autres vont au cimetière)</small></h3>
@@ -88,15 +113,13 @@ function pendingZone(): string {
     return `<section class="pending">
       <h3>Fouiller : prends jusqu’à ${p.take} idée(s) de monstre</h3>
       <div class="row">${p.looked
-        .map(
-          (c) => `<div class="pick ${selected.has(c.id) ? 'sel' : ''}" data-act="select" data-id="${c.id}">${front(c)}</div>`,
-        )
+        .map((c) => `<div class="pick ${selected.has(c.id) ? 'sel' : ''}" data-act="select" data-id="${c.id}">${front(c)}</div>`)
         .join('')}</div>
       <button class="primary" data-act="take" ${selected.size <= p.take ? '' : 'disabled'}>Prendre (${selected.size}/${p.take})</button>
     </section>`;
   }
-  const by = p.monsterId === undefined ? '' : ` par ${game.monster(p.monsterId)!.card.name}`;
-  const n = game.buildOptions(p.monsterId).length;
+  const by = p.monsterId === undefined ? '' : ` par ${g.monster(p.monsterId)!.card.name}`;
+  const n = g.buildOptions(p.monsterId).length;
   return `<section class="pending">
     <h3>Créer${by} : clique sur un monstre en surbrillance (main ou rivière)</h3>
     <p>${n ? `${n} monstre(s) constructible(s).` : 'Aucun monstre constructible avec tes ressources.'}</p>
@@ -104,10 +127,10 @@ function pendingZone(): string {
   </section>`;
 }
 
-function buildButton(card: Card): { cls: string; extra: string } {
-  const p = game.pending;
-  if (p?.type !== 'creer') return { cls: '', extra: '' };
-  const opt = game.buildOptions(p.monsterId).find((o) => o.card.id === card.id);
+function buildButton(g: Game, card: Card): { cls: string; extra: string } {
+  const p = g.pending;
+  if (p?.type !== 'creer' || !myTurn()) return { cls: '', extra: '' };
+  const opt = g.buildOptions(p.monsterId).find((o) => o.card.id === card.id);
   if (!opt) return { cls: 'dim', extra: '' };
   const pay = opt.payment.used.map((c) => backText(c.back)).join(' + ') || 'rien';
   const ign = opt.payment.ignored.length ? ` · ignore ${opt.payment.ignored.map((m) => MAT_ICON[m]).join('')}` : '';
@@ -118,114 +141,161 @@ function buildButton(card: Card): { cls: string; extra: string } {
   };
 }
 
-function tableauZone(): string {
-  if (!game.tableau.length) return '<p class="empty">Aucun monstre pour l’instant.</p>';
-  return game.tableau
+function tableauZone(g: Game): string {
+  const mine = g.players[seat];
+  if (!mine.tableau.length) return '<p class="empty">Aucun monstre pour l’instant.</p>';
+  return mine.tableau
     .map((m) => {
-      const action = game.actionOf(m);
-      const placed = game.quartiers.find((q) => q.capturedBy === m.card.id);
+      const action = g.actionOf(m);
+      const now = g.pointsOf(m.card, seat);
+      const placed = g.quartiers.find((q) => q.capturedBy?.player === seat && q.capturedBy.monster === m.card.id);
       if (placed)
-        return front(m.card, {
-          cls: 'placed',
-          extra: `<div class="guard">🏴 Garde ${placed.quartier.name}</div>`,
-          now: game.pointsOf(m.card),
-        });
-      const ok = game.canPlay(action, m.card.id);
-      const captures = game.quartiers
-        .map((_, i) => (game.whyNotCapture(i, m.card.id) === null ? i : -1))
+        return front(m.card, { cls: 'placed', extra: `<div class="guard">🏴 Garde ${placed.quartier.name}</div>`, now });
+      if (!myTurn()) return front(m.card, { exhausted: m.exhausted, now });
+      const ok = g.canPlay(action, m.card.id);
+      const captures = g.quartiers
+        .map((_, i) => (g.whyNotCapture(i, m.card.id) === null ? i : -1))
         .filter((i) => i >= 0)
         .map(
           (i) =>
-            `<button class="small capture" data-act="capture" data-q="${i}" data-monster="${m.card.id}">🏴 Capturer ${game.quartiers[i].quartier.name} (+${game.quartiers[i].quartier.points})</button>`,
+            `<button class="small capture" data-act="capture" data-q="${i}" data-monster="${m.card.id}">🏴 Capturer ${g.quartiers[i].quartier.name} (+${g.quartiers[i].quartier.points})</button>`,
         )
         .join('');
       const extra = `<button class="small" data-act="action" data-action="${action}" data-monster="${m.card.id}"
-        ${ok ? '' : 'disabled'} title="${game.whyNot(action, m.card.id) ?? ''}">
-        ▶ ${ACTION_NAME[action]}${ok ? ` (${actionValue(action, m.card.id)})` : ''}</button>${captures}`;
-      return front(m.card, { exhausted: m.exhausted, extra, now: game.pointsOf(m.card) });
+        ${ok ? '' : 'disabled'} title="${g.whyNot(action, m.card.id) ?? ''}">
+        ▶ ${ACTION_NAME[action]}${ok ? ` (${actionValue(g, action, m.card.id)})` : ''}</button>${captures}`;
+      return front(m.card, { exhausted: m.exhausted, extra, now });
     })
     .join('');
 }
 
-function quartiersZone(): string {
-  return game.quartiers
+function quartiersZone(g: Game): string {
+  const myCards = g.players[seat].tableau.map((m) => m.card);
+  return g.quartiers
     .map((slot) => {
-      const [have, need] = progress(slot.quartier.condition, game.cards);
-      const by = slot.capturedBy === undefined ? undefined : game.monster(slot.capturedBy);
+      const [have, need] = progress(slot.quartier.condition, myCards);
+      const by = slot.capturedBy;
+      const who = by ? g.players[by.player] : undefined;
+      const monster = by ? who!.tableau.find((m) => m.card.id === by.monster) : undefined;
       return `<div class="quartier ${by ? 'taken' : have >= need ? 'ready' : ''}">
         <div class="qhead"><span class="qname">${slot.quartier.name}</span><span class="qpts">+${slot.quartier.points}</span></div>
         <div class="qcond">${conditionText(slot.quartier.condition)}</div>
-        <div class="qprog">${by ? `🏴 ${by.card.name}` : `${Math.min(have, need)} / ${need}`}</div>
+        <div class="qprog">${by ? `🏴 ${monster?.card.name ?? ''}${g.players.length > 1 ? ` (${who!.name})` : ''}` : `toi : ${Math.min(have, need)} / ${need}`}</div>
       </div>`;
     })
     .join('');
 }
 
-function resourcesZone(): string {
+function resourcesZone(g: Game): string {
+  const res = g.players[seat].resources;
   const count = Object.fromEntries(MATERIALS.map((m) => [m, 0]));
-  for (const r of game.resources) if (r.back.length === 1) count[r.back[0]]++;
-  const duals = game.resources.filter((r) => r.back.length > 1).length;
+  for (const r of res) if (r.back.length === 1) count[r.back[0]]++;
+  const duals = res.filter((r) => r.back.length > 1).length;
   const summary = MATERIALS.map((m) => `${MAT_ICON[m]} ${count[m]}`).join('  ') + (duals ? `  · doubles ${duals}` : '');
-  return `<div class="ressum">${summary}</div><div class="row small-cards">${game.resources.map((c) => back(c)).join('')}</div>`;
+  return `<div class="ressum">${summary}</div><div class="row small-cards">${res.map((c) => back(c)).join('')}</div>`;
 }
 
-function render() {
-  const top = game.deck[game.deck.length - 1];
-  const grave = game.graveyard[game.graveyard.length - 1];
-  const river = game.river.map((c) => {
-    const b = buildButton(c);
+function playersZone(g: Game): string {
+  if (g.players.length === 1) return '';
+  return `<section class="zone"><h2>Joueurs <small>tour ${g.round}</small></h2><div class="row players">${g.players
+    .map((p, i) => {
+      const ready = p.tableau.filter((m) => !m.exhausted && !m.quartier).length;
+      return `<div class="player ${i === g.current && !g.over ? 'turn' : ''} ${i === seat ? 'me' : ''}">
+        <div class="pname">${i === g.current && !g.over ? '▶ ' : ''}${p.name}${i === seat ? ' (toi)' : ''}</div>
+        <div>Score <b>${g.scoreOf(i)}</b> · 🏆 ${p.trophies}</div>
+        <div>${p.tableau.length} monstre(s) dont ${ready} prêt(s)</div>
+        <div>${p.resources.length} ressource(s) · ${p.hand.length} idée(s)</div>
+        <div class="muted">${p.tableau.map((m) => FAM_ICON[m.card.family]).join(' ')}</div>
+      </div>`;
+    })
+    .join('')}</div></section>`;
+}
+
+function endDialog(g: Game): string {
+  const order = g.players.map((_, i) => i).sort((a, b) => g.scoreOf(b) - g.scoreOf(a));
+  const detail = (i: number) => {
+    const p = g.players[i];
+    return `<table class="breakdown">${p.tableau
+      .map((m) => `<tr><td>${FAM_ICON[m.card.family]} ${m.card.name}</td><td>${scoreText(m.card.score)}</td><td><b>${g.pointsOf(m.card, i)}</b></td></tr>`)
+      .join('')}${g.quartiers
+      .filter((q) => q.capturedBy?.player === i)
+      .map((q) => `<tr><td>🏴 ${q.quartier.name}</td><td>quartier capturé</td><td><b>${q.quartier.points}</b></td></tr>`)
+      .join('')}<tr><td>🏆 Trophées</td><td></td><td><b>${p.trophies}</b></td></tr></table>`;
+  };
+  return `<div class="overlay"><div class="dialog">
+    <h2>Fin de partie</h2>
+    <p>Fin : ${g.endReason}, en ${g.round} tour(s) de table.</p>
+    ${
+      g.players.length === 1
+        ? `<p class="big">${g.scoreOf(0)} points</p>${detail(0)}`
+        : order.map((i, rank) => `<h3>${rank + 1}. ${g.players[i].name} — ${g.scoreOf(i)} pts</h3>${i === seat ? detail(i) : ''}`).join('')
+    }
+    <button class="primary" data-act="home">Retour à l’accueil</button>
+  </div></div>`;
+}
+
+function renderGame(g: Game) {
+  const top = g.deck[g.deck.length - 1];
+  const grave = g.graveyard[g.graveyard.length - 1];
+  const mine = g.players[seat];
+  const river = g.river.map((c) => {
+    const b = buildButton(g, c);
     return front(c, { cls: b.cls, extra: b.extra });
   });
-  const hand = game.hand.map((c) => {
-    const b = buildButton(c);
+  const hand = mine.hand.map((c) => {
+    const b = buildButton(g, c);
     return front(c, { cls: b.cls, extra: b.extra });
   });
+  const turnInfo = g.players.length > 1 ? `<span class="${myTurn() ? 'yourturn' : ''}">${myTurn() ? 'À toi de jouer !' : `Tour de ${g.me.name}`}</span>` : '';
 
   app.innerHTML = `
   <header>
-    <h1>Monstres <small>prototype solo</small></h1>
+    <h1>Monstres <small>${net ? `salle ${net.code}` : 'solo'}</small></h1>
     <div class="stats">
-      <span>Tour <b>${game.turn}</b></span>
-      <span>Score <b>${game.score}</b></span>
-      <span title="Trophées gagnés / restant dans la réserve">🏆 ${game.trophies} · réserve <b>${game.trophyPool}</b></span>
-      <span title="La partie s’arrête à la ${SETUP.deckExhaustions}e fois">Pioche épuisée <b>${game.deckExhausted}/${SETUP.deckExhaustions}</b></span>
-      <span>Graine ${game.seed}</span>
-      <button data-act="new">Nouvelle partie</button>
+      ${turnInfo}
+      <span>Tour <b>${g.round}</b></span>
+      <span>Score <b>${g.scoreOf(seat)}</b></span>
+      <span title="Tes trophées / restant dans la réserve">🏆 ${mine.trophies} · réserve <b>${g.trophyPool}</b></span>
+      <span title="La partie s’arrête à la ${SETUP.deckExhaustions}e fois">Pioche épuisée <b>${g.deckExhausted}/${SETUP.deckExhaustions}</b></span>
+      <button data-act="home">Accueil</button>
     </div>
   </header>
 
   ${error ? `<div class="error">${error}</div>` : ''}
+  ${status && net ? `<div class="status">${status}</div>` : ''}
+
+  ${playersZone(g)}
 
   <div class="board">
     <section class="zone">
-      <h2>Pioche <small>${game.deck.length} carte(s)</small></h2>
+      <h2>Pioche <small>${g.deck.length} carte(s)</small></h2>
       ${top ? back(top, 'deck', true) : '<div class="card empty-slot">vide</div>'}
     </section>
     <section class="zone grow">
-      <h2>Rivière <small>monstres disponibles · la plus vieille (à gauche) part au cimetière au repos</small></h2>
+      <h2>Rivière <small>la plus vieille (à gauche) part au cimetière à chaque repos</small></h2>
       <div class="row">${river.join('')}</div>
     </section>
     <section class="zone">
-      <h2>Cimetière <small>${game.graveyard.length} carte(s)</small></h2>
+      <h2>Cimetière <small>${g.graveyard.length} carte(s)</small></h2>
       ${grave ? front(grave, { cls: 'mini' }) : '<div class="card empty-slot">vide</div>'}
     </section>
   </div>
 
   <section class="zone">
     <h2>Quartiers <small>envoie un monstre prêt capturer un quartier dont tu remplis la condition · la partie s’arrête quand tous sont pris</small></h2>
-    <div class="row">${quartiersZone()}</div>
+    <div class="row">${quartiersZone(g)}</div>
   </section>
 
   <section class="zone">
     <h2>Actions <small>une carte par tour : une carte action ou un monstre prêt (▶) · le repos récupère tout</small></h2>
-    <div class="row actions">${actionsZone()}</div>
+    <div class="row actions">${actionsZone(g)}</div>
   </section>
 
-  ${pendingZone()}
+  ${pendingZone(g)}
 
   <section class="zone">
-    <h2>Mes monstres <small>${game.tableau.length} · chacun est un ouvrier : le jouer l’épuise et coupe son passif jusqu’au repos</small></h2>
-    <div class="row">${tableauZone()}</div>
+    <h2>Mes monstres <small>${mine.tableau.length} · chacun est un ouvrier : le jouer l’épuise et coupe son passif jusqu’au repos</small></h2>
+    <div class="row">${tableauZone(g)}</div>
   </section>
 
   <div class="board">
@@ -235,7 +305,7 @@ function render() {
     </section>
     <section class="zone grow">
       <h2>Ressources <small>morceaux de monstres (dos des cartes)</small></h2>
-      ${resourcesZone()}
+      ${resourcesZone(g)}
     </section>
   </div>
 
@@ -247,34 +317,137 @@ function render() {
       <li>Les ✚ Dormeurs n’ont pas de passif, un actif plus fort, et ne s’épuisent jamais.</li>
       <li><b>Ramasser</b> : pioche ${BASE.ramasserDraw}, garde ${BASE.ramasserKeep} comme ressources, le reste au cimetière. <b>Fouiller</b> : regarde ${BASE.fouillerLook} cartes du cimetière, prends-en ${BASE.fouillerTake} en main.</li>
       <li><b>Créer</b> : un monstre de ta main ou de la rivière, payé avec tes ressources (elles vont au cimetière).</li>
-      <li><b>Se reposer</b> : récupère tout, pioche ${BASE.reposDraw} ressource <b>+1 par carte récupérée au-delà de ${BASE.reposThreshold}</b> (cartes action et monstres épuisés). La plus vieille carte de la rivière part au cimetière.</li>
-      <li><b>Capturer</b> (un tour) : envoie un monstre prêt sur un quartier dont tu remplis la condition. Il ne travaillera plus, mais compte toujours pour ton score et les conditions.</li>
-      <li>Fin de partie quand : tous les quartiers sont capturés, <b>ou</b> la réserve de ${SETUP.trophyPool} 🏆 est vide, <b>ou</b> la pioche s’épuise pour la ${SETUP.deckExhaustions}e fois.</li>
+      <li><b>Se reposer</b> : récupère tout, pioche ${BASE.reposDraw} ressource <b>+1 par carte récupérée au-delà de ${BASE.reposThreshold}</b>. La plus vieille carte de la rivière part au cimetière.</li>
+      <li><b>Capturer</b> (un tour) : envoie un monstre prêt sur un quartier dont tu remplis la condition. Il ne travaillera plus, mais compte toujours.</li>
+      <li>Fin quand : tous les quartiers sont capturés, <b>ou</b> la réserve de 🏆 (${SETUP.trophiesPerPlayer} par joueur) est vide, <b>ou</b> la pioche s’épuise pour la ${SETUP.deckExhaustions}e fois. En multi, on finit le tour de table.</li>
       <li>Score = points des monstres + 🏆 + quartiers capturés. Pas de limite de main.</li>
     </ul>
   </details>
 
-  <section class="zone log"><h2>Journal</h2>${game.log
-    .slice(0, 12)
+  <section class="zone log"><h2>Journal</h2>${g.log
+    .slice(0, 14)
     .map((l) => `<div>${l}</div>`)
     .join('')}</section>
 
-  ${
-    game.over
-      ? `<div class="overlay"><div class="dialog">
-          <h2>Fin de partie</h2>
-          <p class="big">${game.score} points</p>
-          <table class="breakdown">${game.tableau
-            .map((m) => `<tr><td>${FAM_ICON[m.card.family]} ${m.card.name}</td><td>${scoreText(m.card.score)}</td><td><b>${game.pointsOf(m.card)}</b></td></tr>`)
-            .join('')}${game.quartiers
-            .filter((q) => q.capturedBy !== undefined)
-            .map((q) => `<tr><td>🏴 ${q.quartier.name}</td><td>quartier capturé</td><td><b>${q.quartier.points}</b></td></tr>`)
-            .join('')}<tr><td>🏆 Trophées</td><td></td><td><b>${game.trophies}</b></td></tr></table>
-          <p>Fin : ${game.endReason}. ${game.tableau.length} monstre(s) en ${game.turn - 1} tours.</p>
-          <button class="primary" data-act="new">Nouvelle partie</button>
-        </div></div>`
-      : ''
-  }`;
+  ${g.over ? endDialog(g) : ''}`;
+}
+
+// ------------------------------------------------------------------ accueil
+
+function renderHome() {
+  const params = new URLSearchParams(location.search);
+  const code = params.get('salle') ?? '';
+  const inLobby = net && !game;
+  app.innerHTML = `
+  <div class="home">
+    <h1>Monstres</h1>
+    <p class="muted">Prototype · engine-building où tes monstres sont tes ouvriers.</p>
+    ${error ? `<div class="error">${error}</div>` : ''}
+    ${
+      inLobby
+        ? `<section class="zone">
+            <h2>Salle ${net!.code}</h2>
+            <p>Lien à partager : <code>${location.origin}${location.pathname}?salle=${net!.code}</code></p>
+            <ul class="lobby">${lobby.map((p, i) => `<li>${i === 0 ? '👑 ' : ''}${p.name}${p.id === net!.selfId ? ' (toi)' : ''}</li>`).join('') || '<li class="muted">…</li>'}</ul>
+            <p class="muted">${status}</p>
+            ${
+              net!.isHost
+                ? `<button class="primary" data-act="start" ${lobby.length >= 2 ? '' : 'disabled'}>Lancer la partie (${lobby.length} joueurs)</button>`
+                : '<p>En attente du lancement par l’hôte…</p>'
+            }
+            <button data-act="home">Quitter</button>
+          </section>`
+        : `<section class="zone">
+            <label>Ton nom <input id="name" value="${playerName}" placeholder="Pseudo" maxlength="16" /></label>
+            <div class="row">
+              <button class="primary" data-act="solo">Partie solo</button>
+              <button data-act="host">Créer une salle</button>
+            </div>
+            <div class="row">
+              <input id="code" value="${code}" placeholder="CODE" maxlength="5" style="text-transform:uppercase" />
+              <button data-act="join">Rejoindre</button>
+            </div>
+            <p class="muted">Multijoueur en pair-à-pair (WebRTC) : pas de serveur, les navigateurs se connectent directement.
+              Sur certains réseaux d’entreprise, la connexion peut échouer.</p>
+          </section>`
+    }
+  </div>`;
+}
+
+function render() {
+  if (game) renderGame(game);
+  else renderHome();
+}
+
+// ------------------------------------------------------------------ réseau
+
+function readName(): string | null {
+  const input = document.getElementById('name') as HTMLInputElement | null;
+  const name = (input?.value ?? playerName).trim();
+  if (!name) {
+    error = 'Choisis un nom.';
+    return null;
+  }
+  playerName = name;
+  localStorage.setItem('monstres.name', name);
+  return name;
+}
+
+function openRoom(code: string, isHost: boolean) {
+  const name = readName();
+  if (!name) return;
+  net?.leave();
+  lobby = [];
+  status = 'Connexion…';
+  net = new Net(code, name, isHost, {
+    onLobby(players) {
+      lobby = players;
+      render();
+    },
+    onStart(seed, players, log) {
+      game = new Game(
+        seed,
+        players.map((p) => p.name),
+      );
+      seat = Math.max(
+        0,
+        players.findIndex((p) => p.id === net!.selfId),
+      );
+      for (const cmd of log) apply(game, cmd);
+      selected = new Set();
+      render();
+    },
+    onCommand(_n, cmd) {
+      if (!game) return;
+      try {
+        apply(game, cmd);
+      } catch (e) {
+        error = `Désynchronisation : ${(e as Error).message}`;
+      }
+      render();
+    },
+    onStatus(text) {
+      status = text;
+      render();
+    },
+  });
+  history.replaceState(null, '', `?salle=${code}`);
+}
+
+function goHome() {
+  net?.leave();
+  net = null;
+  game = null;
+  lobby = [];
+  status = '';
+  history.replaceState(null, '', location.pathname);
+}
+
+/** Joue une commande chez soi, puis la diffuse aux autres. */
+function dispatch(cmd: Command) {
+  if (!game) return;
+  apply(game, cmd);
+  net?.command(cmd);
 }
 
 // ------------------------------------------------------------------ clics
@@ -286,12 +459,29 @@ app.addEventListener('click', (ev) => {
   error = '';
   try {
     switch (el.dataset.act) {
-      case 'new':
-        game = new Game(newSeed());
+      case 'solo':
+        if (!readName()) break;
+        game = new Game(newSeed(), [playerName]);
+        seat = 0;
+        break;
+      case 'host':
+        openRoom(newRoomCode(), true);
+        break;
+      case 'join': {
+        const code = (document.getElementById('code') as HTMLInputElement).value.trim().toUpperCase();
+        if (code.length !== 5) error = 'Le code fait 5 lettres.';
+        else openRoom(code, false);
+        break;
+      }
+      case 'start':
+        net?.start();
+        break;
+      case 'home':
+        goHome();
         break;
       case 'action': {
         const monster = el.dataset.monster === undefined ? undefined : Number(el.dataset.monster);
-        game.play(el.dataset.action as ActionId, monster);
+        dispatch({ t: 'play', action: el.dataset.action as ActionId, monster });
         selected = new Set();
         break;
       }
@@ -300,22 +490,22 @@ app.addEventListener('click', (ev) => {
         else selected.add(id!);
         break;
       case 'keep':
-        game.keep([...selected]);
+        dispatch({ t: 'keep', ids: [...selected] });
         selected = new Set();
         break;
       case 'take':
-        game.take([...selected]);
+        dispatch({ t: 'take', ids: [...selected] });
         selected = new Set();
         break;
       case 'build':
-        game.build(id!);
+        dispatch({ t: 'build', id: id! });
         selected = new Set();
         break;
       case 'capture':
-        game.capture(Number(el.dataset.q), Number(el.dataset.monster));
+        dispatch({ t: 'capture', quartier: Number(el.dataset.q), monster: Number(el.dataset.monster) });
         break;
       case 'cancel':
-        game.cancel();
+        dispatch({ t: 'cancel' });
         break;
     }
   } catch (e) {

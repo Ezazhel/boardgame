@@ -1,4 +1,6 @@
-# Monstres — prototype solo
+# Monstres — prototype
+
+Jouer en ligne : https://ezazhel.github.io/monsters/ (solo, ou salle pair-à-pair entre amis).
 
 Jeu de cartes engine-building : on assemble des monstres à partir de morceaux.
 Chaque carte a deux faces : **recto** = un monstre, **verso** = une ressource (🫀 Corps, 💀 Tête, 🦶 Pied, ✋ Main, ou un dos double « X / Y »).
@@ -12,12 +14,12 @@ npm test         # tests du moteur
 npm run sim -- 2000   # 2000 parties d'un bot glouton (durée, sources de points, fins)
 ```
 
-## Règles du prototype solo
+## Règles du prototype
 
 > L'extrait en PDF (`docs/regles.pdf`) décrit la version précédente (actif posé sur un monstre, fin à 7 monstres).
 
 Mise en place : 48 cartes mélangées, rivière de 4 monstres, 3 ressources et 2 idées en main, 3 cartes au cimetière,
-3 quartiers révélés, réserve de 6 🏆.
+quartiers révélés (3 en solo, joueurs + 1 sinon), réserve de 12 🏆 par joueur.
 
 À ton tour, joue **une** carte : une de tes 4 cartes action, **ou un monstre prêt** (ton ouvrier), qui fait l'action
 de sa famille avec son actif en plus. Ou bien **capture un quartier**.
@@ -34,11 +36,17 @@ de sa famille avec son actif en plus. Ou bien **capture un quartier**.
 - **Capturer** : envoie un monstre prêt sur un quartier dont tu remplis la condition (3 Goules, une série des 4 familles,
   6 💀 dans tes coûts…). Il ne travaillera plus, mais compte toujours.
 - **Fin** quand tous les quartiers sont capturés, **ou** la réserve de 🏆 est vide, **ou** la pioche s'épuise une 2e fois.
-- **Score** = points des monstres (fixes, quelques multiplicateurs ×💀 / ×●) + 🏆 + quartiers capturés.
+  En multijoueur, on finit le tour de table.
+- **Score** = points des monstres (fixes ; 4 monstres rares à 4 matériaux comptent par ✋, 🦶, ▲ ou ✚) + 🏆 + quartiers capturés.
+- **🏆 déclencheurs** (passifs) : « quand tu crées un ▲ / un monstre avec 🫀 / un monstre à 4 matériaux », « quand tu ramasses et gardes un 💀 », « quand tu fouilles et prends un ● »… Les Dormeurs en gagnent aussi au repos.
 - Pas de limite de main. Les 6 pouvoirs : Ramasser · Fouiller · Substitution · Ignorer · Créer, puis… (ressource,
-  monstre, cimetière ou 🏆) · Repos +ressources / +🏆.
+  monstre ou cimetière) · Repos +ressources / +🏆 · Déclencheurs de 🏆.
 
 ## Code
 
 - `src/engine/` : moteur pur, sans DOM (`cards.ts` = les 48 cartes, `quartiers.ts` = les quartiers, `game.ts` = règles, `payment.ts` = calcul du paiement, `bot.ts` = joueur automatique).
 - `src/main.ts`, `src/ui/`, `src/style.css` : interface web.
+- `src/engine/commands.ts` + `src/net.ts` : multijoueur. Le moteur est déterministe (graine) : l'hôte envoie la graine,
+  puis chaque joueur diffuse ses commandes, que tous rejouent dans le même ordre. Connexion WebRTC via
+  [Trystero](https://github.com/dmotz/trystero) (signalisation par relais Nostr publics, aucun serveur à héberger).
+- Déploiement : `.github/workflows/deploy.yml` publie sur GitHub Pages à chaque push sur `main`.

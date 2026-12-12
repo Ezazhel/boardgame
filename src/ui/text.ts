@@ -1,5 +1,5 @@
 import type { Condition } from '../engine/quartiers.ts';
-import type { ActionId, DrawSource, Effect, Family, Material, Score } from '../engine/types.ts';
+import type { ActionId, DrawSource, Effect, Family, Material, Score, TrophyWhen } from '../engine/types.ts';
 
 export const MAT_ICON: Record<Material, string> = { corps: '🫀', tete: '💀', pied: '🦶', main: '✋' };
 export const MAT_NAME: Record<Material, string> = { corps: 'Corps', tete: 'Tête', pied: 'Pied', main: 'Main' };
@@ -23,7 +23,6 @@ const DRAW_SOURCE: Record<DrawSource, string> = {
   ressource: 'ressource',
   monstre: 'monstre (en main)',
   cimetiere: 'du cimetière (en main)',
-  trophee: '🏆 si le monstre a 4 matériaux',
 };
 
 const mat = (m: Material | '*') => (m === '*' ? 'n’importe quel matériau' : MAT_ICON[m]);
@@ -39,11 +38,28 @@ export function effectText(e: Effect): string {
     case 'ignore':
       return `Créer : ignore 1 ${mat(e.material)}`;
     case 'buildDraw':
-      return e.from === 'trophee' ? `Créer, puis +1 ${DRAW_SOURCE[e.from]}` : `Créer, puis pioche 1 ${DRAW_SOURCE[e.from]}`;
+      return `Créer, puis pioche 1 ${DRAW_SOURCE[e.from]}`;
     case 'rest':
       return `Repos : ${[e.draw && `+${e.draw} ressource${e.draw > 1 ? 's' : ''}`, e.trophies && `+${e.trophies} 🏆`]
         .filter(Boolean)
         .join(', ')}`;
+    case 'trophy':
+      return `${trophyWhenText(e.when)} : +${e.points} 🏆`;
+  }
+}
+
+function trophyWhenText(w: TrophyWhen): string {
+  switch (w.on) {
+    case 'buildFamily':
+      return `Quand tu crées un ${FAM_ICON[w.family]}`;
+    case 'buildMaterial':
+      return `Quand tu crées un monstre avec ${MAT_ICON[w.material]}`;
+    case 'buildBig':
+      return 'Quand tu crées un monstre à 4 matériaux';
+    case 'keep':
+      return `Quand tu ramasses et gardes un ${MAT_ICON[w.material]}`;
+    case 'take':
+      return `Quand tu fouilles et prends un ${FAM_ICON[w.family]}`;
   }
 }
 
