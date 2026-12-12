@@ -11,7 +11,9 @@ const Y = (symbol: Family, fear = 0): Effect => ({ kind: 'envoyer', fear, symbol
 /** Goule : de la Frayeur. */
 const Fe = (fear: number): Effect => ({ kind: 'envoyer', fear });
 const S = (from: Material, to: Material | '*'): Effect => ({ kind: 'substitute', from, to });
-const I = (material: Material | '*'): Effect => ({ kind: 'ignore', material });
+const I = (material: Material | '*', count = 1): Effect => (count > 1 ? { kind: 'ignore', material, count } : { kind: 'ignore', material });
+/** Le même pouvoir, qui rapporte aussi des 🏆 quand il sert. */
+const T = (e: Effect, trophies: number): Effect => ({ ...e, trophies });
 const D = (from: DrawSource): Effect => ({ kind: 'buildDraw', from });
 const Z = (draw: number, trophies = 0): Effect => ({ kind: 'rest', draw, trophies });
 
@@ -48,11 +50,11 @@ const ROND: Def[] = [
   ['Blaireau Fouisseur', 'PP', Re(4, 3)],
   ['Ramasse-Os', 'CCM', Pi(3, 'corps')],
   ['Hyène de Crypte', 'TPX', Re(5, 4)],
-  ['Vautour Gris', 'TMX', Pi(3, 'pied')],
+  ['Vautour Gris', 'TMX', T(Pi(2), 1)],
   ['Vautrin', 'CTP', Pi(3, 'tete')],
   ['Mille-Poches', 'CTPM', Pi(4, 'main')],
   ['Grand Récupérateur', 'TTPM', Re(7, 5)],
-  ['Roi des Rats', 'CCPM', Pi(4, 'tete')],
+  ['Roi des Rats', 'CCPM', T(Pi(3, 'tete'), 1)],
 ];
 
 /** ▲ Triangle — Goules : Mission. On les active, leur bonus s'ajoute, puis l'équipe part sans elles. */
@@ -72,10 +74,10 @@ const TRIANGLE: Def[] = [
   ['Exhumeur', 'CT', Fe(2)],
   ["Liseur d'Épitaphes", 'TTM', Y('rond', 2)],
   ['Veuve Grise', 'TPX', Y('carre', 2)],
-  ['Croque-Mort', 'CCT', Fe(3)],
+  ['Croque-Mort', 'CCT', T(Fe(2), 1)],
   ['Spectre Curieux', 'TPP', Y('croix', 2)],
   ['Grande Goule', 'CCTM', Fe(5)],
-  ['Reine des Goules', 'TTPM', Y('triangle', 4)],
+  ['Reine des Goules', 'TTPM', T(Y('triangle', 3), 1)],
   ['Nécrophage Ancien', 'CTPP', Y('rond', 4)],
 ];
 
@@ -97,10 +99,10 @@ const CARRE: Def[] = [
   ['Assembleur', 'CTM', I('*')],
   ['Chimère Boulonnée', 'CPP', I('*')],
   ['Golem de Fer', 'CCM', I('*')],
-  ['Horloger Mort', 'TPX', I('*')],
-  ['Béhémoth', 'CCTP', I('*')],
-  ['Colosse', 'CTTM', I('*')],
-  ['Golem Primordial', 'CTPP', I('*')],
+  ['Horloger Mort', 'TPX', T(I('*'), 1)],
+  ['Béhémoth', 'CCTP', I('*', 2)],
+  ['Colosse', 'CTTM', T(I('*'), 2)],
+  ['Golem Primordial', 'CTPP', I('*', 3)],
 ];
 
 /** ✚ Croix — Dormeurs : Repos. Leur repos donne des cartes ; les trophées viennent des plus chers. */

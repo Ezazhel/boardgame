@@ -91,8 +91,13 @@ export function formatEffect(tpl: string): string {
 const cards = (n: number) => '{card}'.repeat(n);
 const tok = (m: Material | '*') => `{${m === '*' ? 'X' : MAT_LETTER[m]}}`;
 
-/** Le gabarit du pouvoir d'un monstre. */
+/** Le gabarit du pouvoir d'un monstre (avec ses 🏆, hors repos où ils sont déjà dans le gabarit). */
 export function effectTemplate(e: Effect): string {
+  const base = coreTemplate(e);
+  return e.kind !== 'rest' && e.trophies ? `${base} +${e.trophies}{trophy}` : base;
+}
+
+function coreTemplate(e: Effect): string {
   switch (e.kind) {
     case 'piocher':
       return cards(e.cards) + (e.plus ? ` + ${tok(e.plus)}` : '');
@@ -103,7 +108,7 @@ export function effectTemplate(e: Effect): string {
     case 'creer':
       return '{create}';
     case 'ignore':
-      return `{create} −${tok(e.material)}`;
+      return `{create} −${tok(e.material).repeat(e.count ?? 1)}`;
     case 'substitute':
       return `{create} ${tok(e.from)}→${tok(e.to)}`;
     case 'buildDraw':

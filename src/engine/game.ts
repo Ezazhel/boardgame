@@ -379,10 +379,11 @@ export class Game {
       case 'piocher': {
         const e = this.monster(monsterId!)!.card.effect;
         this.use(monsterId);
-        if (e.kind === 'regard') return this.startRegard(e.look, e.keep, by);
+        if (e.kind === 'regard') return this.startRegard(e.look, e.keep, by, this.powerTrophies(monsterId));
         const n = e.kind === 'piocher' ? e.cards : 2;
         const need = e.kind === 'piocher' ? e.plus : undefined;
-        this.say(`Pioche${by} : ${n} carte(s)${need ? ', puis 1 carte visible qui donne ce morceau' : ''}.`);
+        const won = this.powerTrophies(monsterId);
+        this.say(`Pioche${by} : ${n} carte(s)${need ? ', puis 1 carte visible qui donne ce morceau' : ''}${won ? `, +${won} 🏆` : ''}.`);
         this.pending = { type: 'piocher', left: n, need };
         this.endDrawIfDone();
         return;
@@ -408,10 +409,10 @@ export class Game {
   }
 
   /** Regarde N, garde K : les cartes du dessus de la pioche attendent le choix du joueur. */
-  private startRegard(look: number, keep: number, by = '') {
+  private startRegard(look: number, keep: number, by = '', won = 0) {
     const cards = this.drawMany(look);
     if (!cards.length) return this.endTurn();
-    this.say(`Regarde${by} ${cards.length} carte(s), en garde ${Math.min(keep, cards.length)}.`);
+    this.say(`Regarde${by} ${cards.length} carte(s), en garde ${Math.min(keep, cards.length)}${won ? `, +${won} 🏆` : ''}.`);
     this.pending = { type: 'regard', cards, keep: Math.min(keep, cards.length) };
   }
 
@@ -505,9 +506,10 @@ export class Game {
     this.tableau = this.tableau.filter((m) => !team.includes(m));
     this.me.children.push(child);
     this.refillKids();
+    const won = this.powerTrophies(p.monsterId);
     const lead = p.monsterId === undefined ? '' : ` (avec ${this.monster(p.monsterId)!.card.name})`;
     this.say(
-      `${team.map((m) => m.card.name).join(' + ')}${lead} ${team.length > 1 ? 'effraient' : 'effraie'} ${child.name} (Frayeur ${fear}) : +${child.points}. ` +
+      `${team.map((m) => m.card.name).join(' + ')}${lead} ${team.length > 1 ? 'effraient' : 'effraie'} ${child.name} (Frayeur ${fear}) : +${child.points}${won ? `, +${won} 🏆` : ''}. ` +
         `${team.length > 1 ? 'Ils restent bloqués' : 'Il reste bloqué'} sous l’enfant.`,
     );
     this.pending = null;
@@ -552,6 +554,7 @@ export class Game {
       opt.payment = custom;
     }
     const draws = this.effects(p.monsterId).flatMap((e) => (e.kind === 'buildDraw' ? [e.from] : []));
+    const won = this.powerTrophies(p.monsterId);
 
     this.use(p.monsterId);
     const src = opt.from === 'hand' ? this.hand : this.river;
@@ -571,7 +574,8 @@ export class Game {
     this.say(
       `Créé : ${opt.card.name}, en sacrifiant ${opt.payment.used.map((c) => c.name).join(', ') || 'rien'}` +
         (opt.payment.swapped.length ? ` (${opt.payment.swapped.length} morceau(x) obtenu(s) en transformant 2 cartes)` : '') +
-        (opt.payment.ignored.length ? `, ${opt.payment.ignored.length} matériau(x) ignoré(s).` : '.'),
+        (opt.payment.ignored.length ? `, ${opt.payment.ignored.length} matériau(x) ignoré(s)` : '') +
+        (won ? `, +${won} 🏆.` : '.'),
     );
     // Créer, puis pioche 1 (après paiement : le cimetière contient les cartes sacrifiées).
     for (const from of draws) {
@@ -627,6 +631,13 @@ export class Game {
   /** Activer un monstre le grise jusqu'au repos. */
   private use(monsterId?: number) {
     if (monsterId !== undefined) this.monster(monsterId)!.exhausted = true;
+  }
+
+  /** Les 🏆 que le pouvoir du monstre activé donne (hors Dormeurs, comptés avec le repos). */
+  private powerTrophies(monsterId?: number): number {
+    let n = 0;
+    for (const e of this.effects(monsterId)) if (e.kind !== 'rest') n += e.trophies ?? 0;
+    return n ? this.takeTrophies(n) : 0;
   }
 
   private takeTrophies(n: number): number {

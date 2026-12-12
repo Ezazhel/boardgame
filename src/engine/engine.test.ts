@@ -425,6 +425,47 @@ describe('partie', () => {
     expect(g.scoreOf(0)).toBe(4 * 2 + 4 + 0 + g.players[0].trophies);
   });
 
+  it('un Golem à 4 ignore plusieurs morceaux', () => {
+    const g = new Game(31);
+    const primordial = byName('Golem Primordial'); // Créer : ignore 3 morceaux au choix
+    const big = byName('Roi des Rats'); // CCPM
+    g.tableau.push({ card: primordial, exhausted: false });
+    const part = { ...big, id: 930, back: ['main' as const] };
+    g.hand.splice(0, g.hand.length, big, part);
+    g.play('creer', primordial.id);
+    g.build(big.id);
+    expect(g.hand).toHaveLength(0);
+    expect(g.tableau.some((m) => m.card.id === big.id)).toBe(true);
+  });
+
+  it('des 🏆 sur d’autres pouvoirs que le repos : Golem, Goule, Charognard', () => {
+    const g = new Game(32);
+    const colosse = byName('Colosse'); // Créer : ignore 1, +2 🏆
+    const asticot = byName('Asticot'); // coût ❔
+    const part = { ...asticot, id: 940, back: ['pied' as const] };
+    g.tableau.push({ card: colosse, exhausted: false });
+    g.hand.splice(0, g.hand.length, asticot, part);
+    g.play('creer', colosse.id);
+    g.build(asticot.id);
+    expect(g.trophies).toBe(2);
+
+    const h = new Game(33);
+    const croque = byName('Croque-Mort'); // Mission +2 😱, +1 🏆
+    const roi = byName('Roi des Rats'); // 😱3
+    h.tableau.push({ card: croque, exhausted: false }, { card: roi, exhausted: false });
+    h.kidRiver = [kid(1, 5)];
+    h.play('envoyer', croque.id);
+    expect(h.trophies).toBe(0); // seulement si la mission réussit
+    h.send(501, [roi.id]);
+    expect(h.trophies).toBe(1);
+
+    const k = new Game(34);
+    const vautour = byName('Vautour Gris'); // Pioche 2, +1 🏆
+    k.tableau.push({ card: vautour, exhausted: false });
+    k.play('piocher', vautour.id);
+    expect(k.trophies).toBe(1);
+  });
+
   it('la réserve de trophées vide termine la partie', () => {
     const g = new Game(13);
     const momie = byName('Momie Lasse'); // Repos : +1 🏆

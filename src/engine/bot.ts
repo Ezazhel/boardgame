@@ -26,12 +26,16 @@ function actors(game: Game, action: ActionId): (number | undefined)[] {
 
 /** 🏆 que ce monstre devrait rapporter sur la partie (estimation). */
 function trophyPotential(card: Card): number {
-  return card.effect.kind === 'rest' ? card.effect.trophies * 3 : 0;
+  return (card.effect.trophies ?? 0) * 3;
 }
 
 /** Ce que rapporte son pouvoir (en gros). */
 function powerValue(card: Card): number {
   const e = card.effect;
+  return corePower(e) + (e.kind === 'rest' ? 0 : (e.trophies ?? 0));
+}
+
+function corePower(e: Card['effect']): number {
   switch (e.kind) {
     case 'envoyer':
       return e.fear * 1.2 + (e.symbol ? 1.2 : 0);
@@ -39,8 +43,9 @@ function powerValue(card: Card): number {
       return e.cards - 1 + (e.plus ? 0.8 : 0);
     case 'regard':
       return e.keep - 0.6 + e.look * 0.15;
-    case 'substitute':
     case 'ignore':
+      return 1.2 * (e.count ?? 1);
+    case 'substitute':
     case 'buildDraw':
       return 1.2;
     case 'rest':

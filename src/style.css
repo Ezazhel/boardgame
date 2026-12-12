@@ -112,6 +112,8 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
 .mat-main { --mat: #c98a2b; }
 .mat-pied { --mat: #6b4a2e; }
 .mat-any { --mat: #f4ecdc; color: var(--ink); }
+/* Sur le bandeau clair, le « ? » crème ne se verrait pas : on le fonce. */
+.mc-eff .mat-any { --mat: #8a7b6c; color: white; }
 .tok.fam { border: 0.14em solid white; background: var(--fam); color: white; border-radius: 0.3em; box-shadow: 0 0.08em 0.2em rgba(0, 0, 0, 0.35); }
 .tok.fam.fam-rond { border-radius: 50%; }
 .fam-rond { --fam: var(--rond); --tint: rgba(95, 143, 78, 0.16); }

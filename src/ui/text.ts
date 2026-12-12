@@ -15,6 +15,13 @@ const cartes = (n: number) => `${n} carte${n > 1 ? 's' : ''}`;
 
 /** Le pouvoir en mots (bulles d'aide, journal). */
 export function effectText(e: Effect): string {
+  const base = coreText(e);
+  if (e.kind === 'rest' || !e.trophies) return base;
+  const when = e.kind === 'envoyer' ? ' si la mission réussit' : e.kind === 'piocher' || e.kind === 'regard' ? '' : ' en créant';
+  return `${base}, et +${e.trophies} trophée(s)${when}`;
+}
+
+function coreText(e: Effect): string {
   switch (e.kind) {
     case 'piocher':
       return `Pioche ${e.cards}${e.plus ? `, puis 1 carte visible qui donne : ${MAT_LABEL[e.plus]}` : ''}`;
@@ -29,7 +36,9 @@ export function effectText(e: Effect): string {
     case 'substitute':
       return `Créer : ${MAT_LABEL[e.from]} peut remplacer ${mat(e.to)}`;
     case 'ignore':
-      return `Créer : ignore 1 ${mat(e.material)}`;
+      return (e.count ?? 1) > 1
+        ? `Créer : ignore ${e.count} ${e.material === '*' ? 'morceaux au choix' : `${MAT_LABEL[e.material]}s`}`
+        : `Créer : ignore 1 ${mat(e.material)}`;
     case 'buildDraw':
       return `Créer, puis prends 1 carte ${e.from === 'pioche' ? 'de la pioche' : 'du cimetière'}`;
     case 'rest':

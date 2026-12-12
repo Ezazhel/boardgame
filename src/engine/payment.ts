@@ -18,7 +18,7 @@ export function rulesFrom(effects: Effect[]): PayRules {
   const rules: PayRules = { substitutes: [], ignores: [] };
   for (const e of effects) {
     if (e.kind === 'substitute') rules.substitutes.push({ from: e.from, to: e.to });
-    if (e.kind === 'ignore') rules.ignores.push(e.material);
+    if (e.kind === 'ignore') for (let i = 0; i < (e.count ?? 1); i++) rules.ignores.push(e.material);
   }
   return rules;
 }

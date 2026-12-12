@@ -28,7 +28,12 @@ export const FAMILY_ACTION: Record<Family, ActionId> = {
  * Le pouvoir d'un monstre : une version renforcée de l'action de sa famille.
  * Il sert quand on active le monstre (qui est ensuite grisé jusqu'au repos).
  */
-export type Effect =
+export type Effect = EffectCore & {
+  /** 🏆 gagnés quand le pouvoir sert : à l'activation (Pioche), en réussissant la mission (Goule), en créant (Golem), au repos (Dormeur). */
+  trophies?: number;
+};
+
+type EffectCore =
   /** Pioche N : N cartes, chacune du dessus de la pioche, de la rivière ou du dessus du cimetière ; puis, avec `plus`, 1 carte visible qui donne ce morceau. */
   | { kind: 'piocher'; cards: number; plus?: Material }
   /** Regarde N, garde K : les N cartes du dessus de la pioche ; les autres vont au cimetière. */
@@ -39,8 +44,8 @@ export type Effect =
   | { kind: 'creer' }
   /** Créer : un matériau `from` peut payer un `to` ('*' = n'importe lequel). */
   | { kind: 'substitute'; from: Material; to: Material | '*' }
-  /** Créer : ignorer un matériau du coût ('*' = au choix). */
-  | { kind: 'ignore'; material: Material | '*' }
+  /** Créer : ignorer `count` matériau(x) du coût (1 par défaut ; '*' = au choix). */
+  | { kind: 'ignore'; material: Material | '*'; count?: number }
   /** Créer, puis piocher 1 carte : de la pioche ou du cimetière. */
   | { kind: 'buildDraw'; from: DrawSource }
   /** Repos : +draw cartes et des trophées. */
