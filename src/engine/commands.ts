@@ -1,4 +1,4 @@
-import type { Game, Pile } from './game.ts';
+import type { Game } from './game.ts';
 import type { ActionId } from './types.ts';
 
 /**
@@ -6,10 +6,10 @@ import type { ActionId } from './types.ts';
  * liste de commandes donne la même partie chez tous les joueurs.
  */
 export type Command =
-  | { t: 'play'; action: ActionId; monster?: number; pile?: Pile }
+  | { t: 'play'; action: ActionId; monster?: number }
   | { t: 'keep'; ids: number[] }
   | { t: 'take'; ids: number[] }
-  | { t: 'build'; id: number }
+  | { t: 'build'; id: number; slot?: number }
   | { t: 'idea'; id: number }
   | { t: 'discard'; ids: number[] }
   | { t: 'cancel' };
@@ -17,13 +17,13 @@ export type Command =
 export function apply(game: Game, cmd: Command): void {
   switch (cmd.t) {
     case 'play':
-      return game.play(cmd.action, cmd.monster, cmd.pile);
+      return game.play(cmd.action, cmd.monster);
     case 'keep':
       return game.keep(cmd.ids);
     case 'take':
       return game.take(cmd.ids);
     case 'build':
-      return game.build(cmd.id);
+      return game.build(cmd.id, cmd.slot);
     case 'idea':
       return game.idea(cmd.id);
     case 'discard':

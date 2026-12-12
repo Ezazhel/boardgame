@@ -1,4 +1,4 @@
-import type { Game, Pile } from './game.ts';
+import { conditionCount, type Game } from './game.ts';
 import { type ActionId, type Card, type Effect, type Material } from './types.ts';
 
 /**
@@ -58,9 +58,22 @@ function trophyPotential(card: Card): number {
   return t;
 }
 
+/**
+ * Gain de grille : gain immédiat sur la meilleure case, plus un peu de potentiel
+ * (sa condition déjà fréquente dans la grille, ses points à lire plus tard).
+ */
+function gridGain(game: Game, card: Card): number {
+  const best = game.bestSlot(card);
+  if (!best) return -99;
+  const cards = [...game.cards, card];
+  const empty = game.freeSlots.length - 1;
+  const potential = empty > 0 ? (conditionCount(card.condition, cards) * 0.6 + card.points) * Math.min(1, empty / 4) : 0;
+  return best.gain + potential;
+}
+
 /** Ce que vaut ce monstre pour ce persona (plus c'est haut, plus il le veut). */
 function cardValue(game: Game, card: Card, persona: Persona): number {
-  const gain = game.scoreWith(card) - game.score;
+  const gain = gridGain(game, card);
   const n = card.cost.length;
   switch (persona) {
     case 'glouton':
@@ -79,13 +92,6 @@ function pick(ids: (number | undefined)[], score: (id: number | undefined) => nu
   return ids.reduce((a, b) => (score(b) > score(a) ? b : a));
 }
 
-/** Le dos du dessus des pioches est visible : on ramasse là où il y a ce qu'on cherche. */
-function choosePile(game: Game, need: Map<Material, number>): Pile {
-  const top = (p: Pile) => game.piles[p][game.piles[p].length - 1];
-  const v = (p: Pile) => (top(p) ? resourceValue(top(p), need) : -1);
-  return v(1) > v(0) ? 1 : 0;
-}
-
 /** Joue un tour complet pour le joueur courant. */
 export function botTurn(game: Game, persona: Persona = 'glouton'): void {
   if (game.over) return;
@@ -100,7 +106,8 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
   }
   if (best) {
     game.play('creer', best.by);
-    game.build(best.cardId);
+    const card = game.buildOptions(best.by).find((o) => o.card.id === best!.cardId)!.card;
+    game.build(best.cardId, game.bestSlot(card)!.slot);
     return;
   }
 
@@ -120,12 +127,12 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
     return;
   }
 
-  // 4. Ramasser des morceaux, dans la pioche dont le dessus est utile.
+  // 4. Ramasser des morceaux.
   const ramasseurs = actors(game, 'ramasser');
   if (ramasseurs.length) {
     const by = pick(ramasseurs, (id) => (id === undefined ? 0.5 : 0) + game.ramasserStats(id).keep * 2);
     const need = neededMaterials(game, persona);
-    game.play('ramasser', by, choosePile(game, need));
+    game.play('ramasser', by);
     const p = game.pending;
     if (p?.type === 'ramasser') {
       const sorted = [...p.drawn].sort((a, b) => resourceValue(b, need) - resourceValue(a, need));

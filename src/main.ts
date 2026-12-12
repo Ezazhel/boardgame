@@ -1,7 +1,7 @@
 import './style.css';
 import { apply, type Command } from './engine/commands.ts';
-import { BASE, Game, SETUP, type Pile } from './engine/game.ts';
-import { ACTION_FAMILY, ACTIONS, MATERIALS, type ActionId, type Card } from './engine/types.ts';
+import { BASE, Game, SETUP, gridLinks } from './engine/game.ts';
+import { ACTION_FAMILY, ACTIONS, GRID, MATERIALS, type ActionId, type Card, type Monster } from './engine/types.ts';
 import { Net, newRoomCode, type Seat } from './net.ts';
 import {
   ACTION_NAME,
@@ -11,8 +11,8 @@ import {
   MAT_NAME,
   backText,
   effectText,
-  scoreBadge,
-  scoreText,
+  conditionBadge,
+  conditionText,
 } from './ui/text.ts';
 
 const app = document.getElementById('app')!;
@@ -27,8 +27,8 @@ let net: Net | null = null;
 let lobby: Seat[] = [];
 let status = '';
 let selected = new Set<number>();
-/** Pioche choisie pour Ramasser (gauche 0, droite 1). */
-let pile: Pile = 0;
+/** Monstre choisi pendant Créer, en attente d'une case de la grille. */
+let building: number | null = null;
 let error = '';
 let playerName = localStorage.getItem('monstres.name') ?? '';
 
@@ -42,9 +42,12 @@ function front(card: Card, opts: { exhausted?: boolean; extra?: string; cls?: st
     <div class="head">
       <span class="fam" title="${FAM_NAME[card.family]}">${FAM_ICON[card.family]}</span>
       <span class="name">${card.name}</span>
-      <span class="pts" title="${scoreText(card.score)}">${scoreBadge(card.score)}</span>
     </div>
-    <div class="scoreline">${scoreText(card.score)}${opts.now === undefined || card.score.kind === 'fixed' ? '' : ` · <b>${opts.now} pt</b>`}</div>
+    <div class="edges">
+      <span class="edge left" title="Bord gauche : ${card.points} pt par occurrence de la condition de ton voisin de gauche">◀ ${card.points} pt</span>
+      <span class="edge right" title="Bord droit : ton voisin de droite marque ses points ${conditionText(card.condition)}">${conditionBadge(card.condition)} ▶</span>
+    </div>
+    ${opts.now === undefined ? '' : `<div class="scoreline">marque <b>${opts.now} pt</b></div>`}
     <div class="cost">${card.cost.map((m) => `<span title="${MAT_NAME[m]}">${MAT_ICON[m]}</span>`).join('')}</div>
     ${
       card.passive
@@ -138,7 +141,7 @@ function pendingZone(g: Game): string {
   const by = p.monsterId === undefined ? '' : ` par ${g.monster(p.monsterId)!.card.name}`;
   const n = g.buildOptions(p.monsterId).length;
   return `<section class="pending">
-    <h3>Créer${by} : clique sur un monstre en surbrillance (main ou rivière)</h3>
+    <h3>Créer${by} : choisis un monstre en surbrillance (main ou rivière), puis sa case dans ta grille</h3>
     <p>${n ? `${n} monstre(s) constructible(s).` : 'Aucun monstre constructible avec tes ressources.'}</p>
     <button data-act="cancel">Annuler</button>
   </section>`;
@@ -152,27 +155,47 @@ function buildButton(g: Game, card: Card): { cls: string; extra: string } {
   const pay = opt.payment.used.map((c) => backText(c.back)).join(' + ') || 'rien';
   const ign = opt.payment.ignored.length ? ` · ignore ${opt.payment.ignored.map((m) => MAT_ICON[m]).join('')}` : '';
   return {
-    cls: 'buildable',
-    extra: `<button class="primary small" data-act="build" data-id="${card.id}">Créer</button>
+    cls: building === card.id ? 'buildable chosen' : 'buildable',
+    extra: `<button class="primary small" data-act="build" data-id="${card.id}">${building === card.id ? '✔ Choisis une case ↓' : 'Créer'}</button>
       <div class="paywith">paie : ${pay}${ign}</div>`,
   };
 }
 
-function tableauZone(g: Game): string {
-  const mine = g.players[seat];
-  if (!mine.tableau.length) return '<p class="empty">Aucun monstre pour l’instant.</p>';
-  return mine.tableau
-    .map((m) => {
-      const action = g.actionOf(m);
-      const now = g.pointsOf(m.card, seat);
-      if (!myTurn()) return front(m.card, { exhausted: m.exhausted, now });
-      const ok = g.canPlay(action, m.card.id);
-      const extra = `<button class="small" data-act="action" data-action="${action}" data-monster="${m.card.id}"
-        ${ok ? '' : 'disabled'} title="${g.whyNot(action, m.card.id) ?? ''}">
-        ▶ ${ACTION_NAME[action]}${ok ? ` (${actionValue(g, action, m.card.id)})` : ''}</button>`;
-      return front(m.card, { exhausted: m.exhausted, extra, now });
-    })
-    .join('');
+function monsterCell(g: Game, m: Monster, owner: number): string {
+  const now = g.pointsOf(m.card, owner);
+  if (owner !== seat || !myTurn()) return front(m.card, { exhausted: m.exhausted, now });
+  const action = g.actionOf(m);
+  const ok = g.canPlay(action, m.card.id);
+  const extra = `<button class="small" data-act="action" data-action="${action}" data-monster="${m.card.id}"
+    ${ok ? '' : 'disabled'} title="${g.whyNot(action, m.card.id) ?? ''}">
+    ▶ ${ACTION_NAME[action]}${ok ? ` (${actionValue(g, action, m.card.id)})` : ''}</button>`;
+  return front(m.card, { exhausted: m.exhausted, extra, now });
+}
+
+/** La grille 3 × 3 : entre deux voisins d'une ligne, le lien « condition ▶ points ». */
+function gridZone(g: Game, owner = seat): string {
+  const tableau = g.players[owner].tableau;
+  const at = new Map(tableau.map((m) => [m.slot, m]));
+  const links = new Map(gridLinks(tableau).map((l) => [l.right.slot, l]));
+  const placing = owner === seat && myTurn() && building !== null && g.pending?.type === 'creer';
+  const card = placing ? [...g.hand, ...g.river].find((c) => c.id === building) : undefined;
+  let html = '';
+  for (let r = 0; r < GRID; r++) {
+    for (let c = 0; c < GRID; c++) {
+      const slot = r * GRID + c;
+      if (c > 0) {
+        const l = links.get(slot);
+        html += `<div class="link ${l ? 'on' : ''}">${l ? `${conditionBadge(l.left.card.condition)}×${l.count}<br>= <b>${l.points}</b>` : '·'}</div>`;
+      }
+      const m = at.get(slot);
+      if (m) html += `<div class="cell">${monsterCell(g, m, owner)}</div>`;
+      else if (card) {
+        const gain = g.scoreWith(card, slot) - g.score;
+        html += `<div class="cell"><button class="card empty-slot place" data-act="place" data-slot="${slot}">Poser ici<br><b>${gain >= 0 ? '+' : ''}${gain}</b></button></div>`;
+      } else html += `<div class="cell"><div class="card empty-slot">${c === 0 ? 'ne marque pas' : 'case'}</div></div>`;
+    }
+  }
+  return `<div class="grid">${html}</div>`;
 }
 
 function resourcesZone(g: Game): string {
@@ -205,7 +228,8 @@ function endDialog(g: Game): string {
   const detail = (i: number) => {
     const p = g.players[i];
     return `<table class="breakdown">${p.tableau
-      .map((m) => `<tr><td>${FAM_ICON[m.card.family]} ${m.card.name}</td><td>${scoreText(m.card.score)}</td><td><b>${g.pointsOf(m.card, i)}</b></td></tr>`)
+      .filter((m) => g.pointsOf(m.card, i) > 0)
+      .map((m) => `<tr><td>${FAM_ICON[m.card.family]} ${m.card.name}</td><td>${m.card.points} pt ${conditionText(gridLinks(p.tableau).find((l) => l.right === m)!.left.card.condition)}</td><td><b>${g.pointsOf(m.card, i)}</b></td></tr>`)
       .join('')}<tr><td>🏆 Trophées</td><td></td><td><b>${p.trophies}</b></td></tr></table>`;
   };
   return `<div class="overlay"><div class="dialog">
@@ -228,15 +252,6 @@ function renderGame(g: Game) {
       return front(c, { cls: 'buildable', extra: `<button class="primary small" data-act="idea" data-id="${c.id}">Prendre</button>` });
     const b = buildButton(g, c);
     return front(c, { cls: b.cls, extra: b.extra });
-  };
-  const pileZone = (p: Pile) => {
-    const cards = g.piles[p];
-    const top = cards[cards.length - 1];
-    return `<section class="zone pilezone ${pile === p ? 'chosen' : ''}">
-      <h2>Pioche ${p === 0 ? 'gauche' : 'droite'} <small>${cards.length} · remplit les cases ${p === 0 ? '1-3' : '4-6'}</small></h2>
-      ${top ? back(top, 'deck', true) : '<div class="card empty-slot">vide</div>'}
-      <button class="small" data-act="pile" data-pile="${p}" ${pile === p ? 'disabled' : ''}>${pile === p ? '✔ Ramasser ici' : 'Ramasser ici'}</button>
-    </section>`;
   };
   const hand = mine.hand.map((c) => {
     const b = buildButton(g, c);
@@ -262,8 +277,10 @@ function renderGame(g: Game) {
   ${playersZone(g)}
 
   <div class="board">
-    ${pileZone(0)}
-    ${pileZone(1)}
+    <section class="zone">
+      <h2>Pioche <small>${g.deck.length} carte(s)</small></h2>
+      ${g.deck.length ? back(g.deck[g.deck.length - 1], 'deck', true) : '<div class="card empty-slot">vide</div>'}
+    </section>
     <section class="zone">
       <h2>Cimetière <small>${g.graveyard.length} carte(s)</small></h2>
       ${grave ? front(grave, { cls: 'mini' }) : '<div class="card empty-slot">vide</div>'}
@@ -271,8 +288,8 @@ function renderGame(g: Game) {
   </div>
 
   <section class="zone">
-    <h2>Rivière <small>cases 1-3 ← pioche gauche · cases 4-6 ← pioche droite</small></h2>
-    <div class="row">${g.rivers[0].map(card).join('')}<div class="river-split"></div>${g.rivers[1].map(card).join('')}</div>
+    <h2>Rivière <small>${BASE.river} monstres</small></h2>
+    <div class="row">${g.river.map(card).join('')}</div>
   </section>
 
 
@@ -284,8 +301,8 @@ function renderGame(g: Game) {
   ${pendingZone(g)}
 
   <section class="zone">
-    <h2>Mes monstres <small>${mine.tableau.length} · l’activer donne son action en plus fort, mais l’épuise et coupe son passif jusqu’au repos</small></h2>
-    <div class="row">${tableauZone(g)}</div>
+    <h2>Ma grille <small>${mine.tableau.length}/${GRID * GRID} · ${g.monsterScoreOf(seat)} pts · dans chaque ligne, le voisin de droite marque ses points ◀ × la condition ▶ de son voisin de gauche (compté sur toute la grille) · activer un monstre l’épuise et coupe son passif jusqu’au repos</small></h2>
+    ${gridZone(g)}
   </section>
 
   <div class="board">
@@ -305,11 +322,12 @@ function renderGame(g: Game) {
       <li>À ton tour, fais <b>une</b> action : une des 4 <b>actions par défaut</b> (toujours disponibles), <b>ou active un monstre prêt</b> : il fait l’action de sa famille (● Ramasser, ▲ Fouiller, ■ Créer, ✚ Repos) avec son <b>actif</b> en plus.</li>
       <li>Un monstre activé est <b>épuisé</b> jusqu’au repos : il perd aussi son <b>passif</b>, qui sert toujours une <i>autre</i> action. Le jouer ou garder son passif ?</li>
       <li>Les ✚ Dormeurs n’ont pas de passif, un actif plus fort, et ne s’épuisent jamais.</li>
-      <li><b>Ramasser</b> : dans la pioche de ton choix (gauche ou droite : tu vois le dos du dessus), pioche ${BASE.ramasserDraw}, garde ${BASE.ramasserKeep} comme ressources, le reste au cimetière. <b>Fouiller</b> : regarde ${BASE.fouillerLook} cartes du cimetière (complété par la pioche s’il en manque), prends-en ${BASE.fouillerTake} en main.</li>
-      <li><b>Créer</b> : un monstre de ta main ou de la rivière, payé avec tes ressources (elles vont au cimetière).</li>
+      <li><b>Ramasser</b> : pioche ${BASE.ramasserDraw}, garde ${BASE.ramasserKeep} comme ressources, le reste au cimetière. <b>Fouiller</b> : regarde ${BASE.fouillerLook} cartes du cimetière (complété par la pioche s’il en manque), prends-en ${BASE.fouillerTake} en main.</li>
+      <li><b>Créer</b> : un monstre de ta main ou de la rivière, payé avec tes ressources (elles vont au cimetière), posé sur une case libre de ta <b>grille 3 × 3</b>.</li>
       <li><b>Se reposer</b> : tes monstres épuisés redeviennent prêts, prends <b>1 idée de monstre dans la rivière</b> (pas de ressource). Puis tu redescends à <b>${BASE.handLimit} cartes</b> (ressources + idées).</li>
-      <li>Fin quand : un joueur a <b>${SETUP.monstersToEnd} monstres</b>, <b>ou</b> la réserve de 🏆 (${SETUP.trophiesPerPlayer} par joueur) est vide. Quand les pioches sont vides, le cimetière est remélangé. En multi, on finit le tour de table.</li>
-      <li>Score = points des monstres + 🏆.</li>
+      <li>Fin quand : un joueur a rempli sa grille (<b>${SETUP.monstersToEnd} monstres</b>), <b>ou</b> la réserve de 🏆 (${SETUP.trophiesPerPlayer} par joueur) est vide. Quand la pioche est vide, le cimetière est remélangé. En multi, on finit le tour de table.</li>
+      <li><b>Score de grille</b> (façon Journey) : chaque carte a des <b>points à gauche</b> (◀ 1 ou 2 selon le coût) et une <b>condition à droite</b> (▶ un matériau pour les petits monstres, une famille pour les gros). Dans chaque ligne, les paires gauche + milieu et milieu + droite : le monstre de droite marque <b>ses points × le nombre de monstres de la grille qui remplissent la condition de son voisin de gauche</b>. Seules 6 cartes marquent (colonnes du milieu et de droite).</li>
+      <li>Score = grille + 🏆.</li>
     </ul>
   </details>
 
@@ -471,12 +489,13 @@ app.addEventListener('click', (ev) => {
       case 'action': {
         const monster = el.dataset.monster === undefined ? undefined : Number(el.dataset.monster);
         const action = el.dataset.action as ActionId;
-        dispatch({ t: 'play', action, monster, ...(action === 'ramasser' ? { pile } : {}) });
+        dispatch({ t: 'play', action, monster });
         selected = new Set();
         break;
       }
-      case 'pile':
-        pile = Number(el.dataset.pile) as Pile;
+      case 'place':
+        dispatch({ t: 'build', id: building!, slot: Number(el.dataset.slot) });
+        building = null;
         break;
       case 'select':
         if (selected.has(id!)) selected.delete(id!);
@@ -498,10 +517,11 @@ app.addEventListener('click', (ev) => {
         selected = new Set();
         break;
       case 'build':
-        dispatch({ t: 'build', id: id! });
+        building = id!;
         selected = new Set();
         break;
       case 'cancel':
+        building = null;
         dispatch({ t: 'cancel' });
         break;
     }

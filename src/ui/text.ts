@@ -1,4 +1,4 @@
-import type { ActionId, CostSlot, DrawSource, Effect, Family, Material, Score, TrophyWhen } from '../engine/types.ts';
+import type { ActionId, CostSlot, DrawSource, Effect, Family, Material, Condition, TrophyWhen } from '../engine/types.ts';
 
 export const MAT_ICON: Record<CostSlot, string> = { corps: '🫀', tete: '💀', pied: '🦶', main: '✋', any: '❔' };
 export const MAT_NAME: Record<CostSlot, string> = {
@@ -64,31 +64,15 @@ function trophyWhenText(w: TrophyWhen): string {
   }
 }
 
-/** Pastille de score : « 5 », « 1×💀 », « 1×● ». */
-export function scoreBadge(s: Score): string {
-  switch (s.kind) {
-    case 'fixed':
-      return `${s.points}`;
-    case 'perMaterial':
-      return `${s.points}×${MAT_ICON[s.material]}`;
-    case 'perFamily':
-      return `${s.points}×${FAM_ICON[s.family]}`;
-    case 'perMonster':
-      return `${s.points}×👾`;
-  }
+/** Bord droit : « ● » ou « 💀 ». */
+export function conditionBadge(c: Condition): string {
+  return c.kind === 'family' ? FAM_ICON[c.family] : MAT_ICON[c.material];
 }
 
-export function scoreText(s: Score): string {
-  switch (s.kind) {
-    case 'fixed':
-      return `${s.points} point${s.points > 1 ? 's' : ''}`;
-    case 'perMaterial':
-      return `${s.points} pt par ${MAT_ICON[s.material]} dans le coût de tes monstres`;
-    case 'perFamily':
-      return `${s.points} pt par monstre ${FAM_ICON[s.family]} ${FAM_NAME[s.family]}`;
-    case 'perMonster':
-      return `${s.points} pt par monstre posé`;
-  }
+export function conditionText(c: Condition): string {
+  return c.kind === 'family'
+    ? `par monstre ${FAM_ICON[c.family]} ${FAM_NAME[c.family]} de la grille`
+    : `par monstre de la grille avec ${MAT_ICON[c.material]} dans son coût`;
 }
 
 export const backText = (back: Material[]) => back.map((m) => MAT_ICON[m]).join(' / ');

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { botTurn } from './bot.ts';
 import { apply, type Command } from './commands.ts';
 import { buildDeck } from './cards.ts';
-import { Game, monsterPoints, type Pile } from './game.ts';
+import { Game, gridScore } from './game.ts';
 import { findPayment, rulesFrom } from './payment.ts';
 import { FAMILY_ACTION, effectAction, type ActionId, type Card, type Material } from './types.ts';
 
@@ -19,7 +19,8 @@ const res = (id: number, ...back: Material[]): Card => ({
   name: `r${id}`,
   family: 'rond',
   cost: [],
-  score: { kind: 'fixed', points: 0 },
+  points: 1,
+  condition: { kind: 'family', family: 'rond' },
   passive: null,
   active: { kind: 'rest', draw: 0, trophies: 0 },
   back,
@@ -77,23 +78,35 @@ describe('paiement', () => {
   });
 });
 
-describe('score', () => {
+describe('score en grille', () => {
   const deck = buildDeck();
   const byName = (n: string) => deck.find((c) => c.name === n)!;
+  const at = (slot: number, name: string) => ({ card: byName(name), slot, exhausted: false });
 
-  it('points fixes', () => {
-    expect(monsterPoints(byName('Vautrin').score, [byName('Vautrin')])).toBe(5);
+  it('petits monstres : 1 pt, condition matériau ; gros : 2 pts, condition famille', () => {
+    for (const c of deck) {
+      expect(c.points, c.name).toBe(c.cost.length <= 2 ? 1 : 2);
+      expect(c.condition.kind, c.name).toBe(c.cost.length <= 2 ? 'material' : 'family');
+    }
   });
 
-  it('par matériau dans le coût de ses monstres', () => {
-    // 1 pt par ✋ : Berceuse (TMM) + Chiffonnier (MM) = quatre ✋.
-    const cards = [byName('Berceuse'), byName('Chiffonnier')];
-    expect(monsterPoints({ kind: 'perMaterial', material: 'main', points: 1 }, cards)).toBe(4);
+  it('le voisin de droite marque ses points × la condition de son voisin de gauche', () => {
+    const left = deck.find((c) => c.condition.kind === 'family' && c.condition.family === 'rond')!;
+    const right = deck.find((c) => c.family === 'rond' && c.points === 2 && c.id !== left.id)!;
+    const third = deck.find((c) => c.family === 'triangle')!;
+    const g = [
+      { card: left, slot: 0, exhausted: false },
+      { card: right, slot: 1, exhausted: false },
+      { card: third, slot: 5, exhausted: false },
+    ];
+    const ronds = [left, right, third].filter((c) => c.family === 'rond').length;
+    // Paire 0-1 : right marque 2 × ronds. Case 5 (bord droit de la 2e ligne) n'a pas de voisin de gauche.
+    expect(gridScore(g)).toBe(2 * ronds);
   });
 
-  it('par famille', () => {
-    const cards = [byName('Hyène de Crypte'), byName('Rat-Glouton'), byName('Goule Pâle')];
-    expect(monsterPoints(byName('Hyène de Crypte').score, cards)).toBe(2);
+  it('seules les colonnes du milieu et de droite marquent ; pas de lien entre lignes', () => {
+    expect(gridScore([at(2, 'Vautrin'), at(3, 'Roi des Rats')])).toBe(0);
+    expect(gridScore([at(4, 'Vautrin')])).toBe(0);
   });
 });
 
@@ -101,7 +114,7 @@ describe('partie', () => {
   it('un monstre épuisé perd son passif', () => {
     const g = new Game(3);
     const rat = buildDeck().find((c) => c.name === 'Rat-Glouton')!; // passif : Fouiller +1 regardée
-    g.tableau.push({ card: rat, exhausted: false });
+    g.tableau.push({ card: rat, slot: g.tableau.length, exhausted: false });
     expect(g.fouillerStats().look).toBe(4);
     g.tableau[0].exhausted = true;
     expect(g.fouillerStats().look).toBe(3);
@@ -110,7 +123,7 @@ describe('partie', () => {
   it('activer un monstre : action plus forte, monstre épuisé jusqu’au repos', () => {
     const g = new Game(11);
     const rat = buildDeck().find((c) => c.name === 'Fouine Cousue')!; // actif : Ramasser +2 pioche, +1 gardée
-    g.tableau.push({ card: rat, exhausted: false });
+    g.tableau.push({ card: rat, slot: g.tableau.length, exhausted: false });
     g.play('ramasser', rat.id);
     const p = g.pending!;
     expect(p.type === 'ramasser' && p.keep).toBe(3);
@@ -124,19 +137,19 @@ describe('partie', () => {
   it('repos : pas de ressource, une idée de la rivière, puis limite de 6', () => {
     const g = new Game(12);
     const res = g.resources.length;
-    const pick = g.river[4];
+    const pick = g.river[3];
     g.play('repos');
     expect(g.pending?.type).toBe('repos');
     g.idea(pick.id);
     expect(g.resources).toHaveLength(res);
     expect(g.hand.map((c) => c.id)).toContain(pick.id);
-    expect(g.river).toHaveLength(6);
+    expect(g.river).toHaveLength(4);
     expect(g.pending).toBeNull(); // 3 ressources + 3 idées : pile 6
   });
 
   it('limite de main au repos : on défausse le surplus au choix', () => {
     const g = new Game(13);
-    g.resources.push(...g.piles[0].splice(-3)); // 6 ressources + 2 idées
+    g.resources.push(...g.deck.splice(-3)); // 6 ressources + 2 idées
     g.play('repos');
     g.idea(g.river[0].id);
     const p = g.pending!;
@@ -148,9 +161,8 @@ describe('partie', () => {
     expect(g.totalCards).toBe(80);
   });
 
-  it('points fixes ; les Dormeurs coûtent 3 ou 4 et n’ont pas de passif', () => {
+  it('les Dormeurs coûtent 3 ou 4 et n’ont pas de passif', () => {
     for (const c of buildDeck()) {
-      expect(c.score.kind, c.name).toBe('fixed');
       if (c.family === 'croix') {
         expect(c.cost.length, c.name).toBeGreaterThanOrEqual(3);
         expect(c.passive, c.name).toBeNull();
@@ -171,7 +183,7 @@ describe('partie', () => {
     const deck = buildDeck();
     const spectre = deck.find((c) => c.name === 'Spectre Curieux')!; // passif : créer un ●, +2 🏆
     const big = deck.find((c) => c.name === 'Vautrin')!; // CCTP
-    g.tableau.push({ card: spectre, exhausted: false });
+    g.tableau.push({ card: spectre, slot: g.tableau.length, exhausted: false });
     g.hand.push(big);
     g.resources.push(...(['corps', 'corps', 'tete', 'pied'] as const).map((m, i) => ({ ...big, id: 800 + i, back: [m] })));
     g.play('creer');
@@ -215,38 +227,38 @@ describe('partie', () => {
         orig(...args);
       };
     };
-    spy('play', (action: ActionId, monster?: number, pile?: Pile) => ({ t: 'play', action, monster, pile }));
+    spy('play', (action: ActionId, monster?: number) => ({ t: 'play', action, monster }));
     spy('keep', (ids: number[]) => ({ t: 'keep', ids }));
     spy('take', (ids: number[]) => ({ t: 'take', ids }));
     spy('idea', (id: number) => ({ t: 'idea', id }));
     spy('discard', (ids: number[]) => ({ t: 'discard', ids }));
-    spy('build', (id: number) => ({ t: 'build', id }));
+    spy('build', (id: number, slot?: number) => ({ t: 'build', id, slot }));
     for (let i = 0; i < 300 && !a.over; i++) botTurn(a);
     const b = new Game(77, names);
     for (const cmd of log) apply(b, cmd);
-    expect(JSON.stringify({ p: b.players, d: b.piles, r: b.rivers, t: b.trophyPool })).toBe(
-      JSON.stringify({ p: a.players, d: a.piles, r: a.rivers, t: a.trophyPool }),
+    expect(JSON.stringify({ p: b.players, d: b.deck, r: b.river, t: b.trophyPool })).toBe(
+      JSON.stringify({ p: a.players, d: a.deck, r: a.river, t: a.trophyPool }),
     );
     expect(a.over).toBe(true);
   });
 
-  it('un joueur à 12 monstres termine la partie', () => {
+  it('une grille pleine (9 monstres) termine la partie', () => {
     const g = new Game(46);
-    for (const c of buildDeck().filter((c) => c.family === 'rond').slice(0, 11)) g.tableau.push({ card: c, exhausted: false });
+    for (const c of buildDeck().filter((c) => c.family === 'rond').slice(0, 8)) g.tableau.push({ card: c, slot: g.tableau.length, exhausted: false });
     g.play('ramasser');
     const p = g.pending!;
     g.keep(p.type === 'ramasser' ? p.drawn.slice(0, p.keep).map((c) => c.id) : []);
     expect(g.over).toBe(false);
-    g.tableau.push({ card: buildDeck().find((c) => c.name === 'Gisant')!, exhausted: false });
+    g.tableau.push({ card: buildDeck().find((c) => c.name === 'Gisant')!, slot: g.tableau.length, exhausted: false });
     rest(g);
     expect(g.over).toBe(true);
-    expect(g.endReason).toBe('tu as 12 monstres');
+    expect(g.endReason).toBe('ta grille est pleine');
   });
 
   it('la réserve de trophées vide termine la partie', () => {
     const g = new Game(13);
     const momie = buildDeck().find((c) => c.name === 'Momie Lasse')!; // Repos : +1 🏆
-    g.tableau.push({ card: momie, exhausted: false });
+    g.tableau.push({ card: momie, slot: g.tableau.length, exhausted: false });
     g.trophyPool = 1;
     rest(g, momie.id);
     expect(g.trophies).toBe(1);
@@ -255,23 +267,19 @@ describe('partie', () => {
 
   it('mise en place', () => {
     const g = new Game(42);
-    expect(g.rivers[0]).toHaveLength(3);
-    expect(g.rivers[1]).toHaveLength(3);
+    expect(g.river).toHaveLength(4);
     expect(g.resources).toHaveLength(3);
     expect(g.hand).toHaveLength(2);
     expect(g.graveyard).toHaveLength(0);
-    expect(Math.abs(g.piles[0].length - g.piles[1].length)).toBeLessThanOrEqual(1);
     expect(g.totalCards).toBe(80);
   });
 
-  it('Ramasser pioche dans la pioche choisie', () => {
+  it('Ramasser pioche le dessus de la pioche', () => {
     const g = new Game(43);
-    const top = g.piles[1][g.piles[1].length - 1];
-    const left = g.piles[0].length;
-    g.play('ramasser', undefined, 1);
+    const top = g.deck[g.deck.length - 1];
+    g.play('ramasser');
     const p = g.pending!;
     expect(p.type === 'ramasser' && p.drawn[0].id).toBe(top.id);
-    expect(g.piles[0]).toHaveLength(left);
   });
 
   it('Fouiller marche dès le premier tour : le cimetière est complété par la pioche', () => {
@@ -287,16 +295,16 @@ describe('partie', () => {
     expect(g.totalCards).toBe(80);
   });
 
-  it('chaque moitié de rivière se remplit avec sa pioche', () => {
+  it('la rivière de 4 se remplit avec la pioche et n’est pas vidée au repos', () => {
     const g = new Game(45);
-    const rightIds = new Set(g.piles[1].map((c) => c.id));
-    const kept = g.rivers[0].map((c) => c.id);
+    const top = g.deck[g.deck.length - 1];
+    const kept = g.river.slice(1).map((c) => c.id);
     g.play('repos');
-    g.idea(g.rivers[1][0].id); // l'idée est prise à droite : la case se remplit avec la pioche droite
-    expect(rightIds.has(g.rivers[1][2].id)).toBe(true);
-    expect(g.rivers[0].map((c) => c.id)).toEqual(kept); // le repos ne vide pas la rivière
+    g.idea(g.river[0].id);
+    expect(g.river.map((c) => c.id)).toEqual([...kept, top.id]);
     expect(g.graveyard).toHaveLength(0);
   });
+
 
   it('les actions par défaut sont toujours disponibles', () => {
     const g = new Game(1);

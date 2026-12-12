@@ -82,25 +82,27 @@ export function effectAction(e: Effect): ActionId {
 /** Un emplacement de coût : un matériau précis, ou n'importe lequel. */
 export type CostSlot = Material | 'any';
 
-/** Comment un monstre rapporte des points en fin de partie. */
-export type Score =
-  /** Points fixes. */
-  | { kind: 'fixed'; points: number }
-  /** X points par matériau de ce type dans le coût de tes monstres (lui compris). */
-  | { kind: 'perMaterial'; material: Material; points: number }
-  /** X points par monstre de cette famille (lui compris). */
-  | { kind: 'perFamily'; family: Family; points: number }
-  /** X points par monstre posé (lui compris). */
-  | { kind: 'perMonster'; points: number };
+/**
+ * Condition d'un monstre (bord droit de la carte), façon Journey - Horizon :
+ * elle se lit avec les points (bord gauche) de son voisin de droite dans la grille,
+ * « N points par … » compté sur toute la grille.
+ */
+export type Condition =
+  /** Par monstre de cette famille dans la grille. */
+  | { kind: 'family'; family: Family }
+  /** Par monstre de la grille dont le coût contient ce matériau. */
+  | { kind: 'material'; material: Material };
 
 export interface Card {
   id: number;
   name: string;
   family: Family;
-  /** Matériaux requis pour créer le monstre (2 à 4). */
-  /** Matériaux à payer ; « any » = n'importe quel matériau. */
+  /** Matériaux à payer (1 à 4) ; « any » = n'importe quel matériau. */
   cost: CostSlot[];
-  score: Score;
+  /** Bord gauche : points par occurrence de la condition du voisin de gauche (1 ou 2 selon le coût). */
+  points: number;
+  /** Bord droit : la condition que lit le voisin de droite. */
+  condition: Condition;
   /** Les Dormeurs (✚) n'ont pas de passif. */
   passive: Effect | null;
   active: Effect;
@@ -108,8 +110,13 @@ export interface Card {
   back: Material[];
 }
 
+/** La grille de chaque joueur : 3 × 3 cases, numérotées ligne par ligne (0 à 8). */
+export const GRID = 3;
+
 export interface Monster {
   card: Card;
+  /** Case de la grille (ligne × 3 + colonne). */
+  slot: number;
   /**
    * Un monstre activé est épuisé jusqu'au prochain Repos : plus d'actif ni de passif.
    * Les Dormeurs (✚) ne s'épuisent jamais.

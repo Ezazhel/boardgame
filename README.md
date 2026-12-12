@@ -18,26 +18,30 @@ npm run sim -- 500    # parties de bots : solo par persona, puis tables rush pet
 
 > L'extrait en PDF (`docs/regles.pdf`) décrit la version précédente (actif posé sur un monstre, fin à 7 monstres).
 
-Mise en place : 80 cartes (20 par famille) mélangées en 2 pioches, rivière de 6 monstres (cases 1-3 remplies par la pioche gauche,
-4-6 par la droite), 3 ressources et 2 idées en main, cimetière vide,
-réserve de 12 🏆 par joueur.
+Mise en place : 80 cartes (20 par famille) mélangées en une pioche, rivière de 4 monstres, 3 ressources et 2 idées en main,
+cimetière vide, réserve de 12 🏆 par joueur. Chaque joueur a une **grille 3 × 3** vide.
 
 À ton tour, fais **une** action : une des 4 **actions par défaut** (toujours disponibles), **ou active un monstre prêt** :
 il fait l'action de sa famille avec son actif en plus (version plus forte).
 
 | Action par défaut | Famille | Effet |
 |---|---|---|
-| Ramasser des morceaux | ● Charognard | dans la pioche gauche ou droite (dos du dessus visible) : pioche 3, garde 2, le reste au cimetière |
+| Ramasser des morceaux | ● Charognard | pioche 3, garde 2, le reste au cimetière |
 | Fouiller le cimetière | ▲ Goule | regarde les 3 du dessus (complété par la pioche s'il en manque), prends-en 1 en main |
-| Créer un monstre | ■ Golem | crée un monstre de ta main ou de la rivière ; les ressources payées vont au cimetière |
+| Créer un monstre | ■ Golem | crée un monstre de ta main ou de la rivière et pose-le sur une case libre de ta grille ; les ressources payées vont au cimetière |
 | Se reposer | ✚ Dormeur | tes monstres épuisés redeviennent prêts, prends 1 idée de monstre dans la rivière (pas de ressource), puis redescends à 6 cartes (ressources + idées) |
 
 - Un monstre activé est **épuisé** jusqu'au repos et perd son **passif** (qui sert toujours une autre action).
 - Les ✚ Dormeurs n'ont pas de passif, un actif plus fort, et ne s'épuisent jamais.
-- **Fin** quand un joueur a 12 monstres, **ou** la réserve de 🏆 est vide. Les pioches vides sont rechargées avec le cimetière remélangé : elles ne terminent pas la partie.
+- **Fin** quand un joueur a rempli sa grille (9 monstres), **ou** la réserve de 🏆 est vide. La pioche vide est rechargée avec le cimetière remélangé : elle ne termine pas la partie.
   En multijoueur, on finit le tour de table.
 - **Coûts** de 1 à 4 matériaux. ❔ = n'importe quel matériau (monstres plus faciles, mais plus faibles).
-- **Score** = points fixes des monstres + 🏆. Les ✚ Dormeurs coûtent 3-4, valent 2-4 points, sans passif.
+- **Score de grille** (façon Journey - Horizon) : chaque carte a des **points à gauche** (◀ 1 pt pour un coût 1-2, 2 pts pour 3-4)
+  et une **condition à droite** (▶ un matériau pour les petits monstres, une famille pour les gros). Dans chaque ligne, les paires
+  gauche + milieu et milieu + droite : le monstre de droite marque **ses points × le nombre de monstres de la grille qui remplissent
+  la condition de son voisin de gauche** (famille, ou matériau dans le coût). Seules 6 cartes marquent (colonnes du milieu et de droite) ;
+  la colonne de gauche ne sert qu'à donner des conditions.
+- **Score** = grille + 🏆. Les ✚ Dormeurs coûtent 3-4, sans passif.
 - **🏆 déclencheurs** (passifs) : « quand tu crées un ▲ » (+1 ou +2), « quand tu crées un monstre avec 🫀 », « quand tu ramasses et gardes un 💀 »… Les Dormeurs en gagnent aussi au repos.
 - Limite de main : 6 cartes (ressources + idées), appliquée au repos. Les 6 pouvoirs : Ramasser · Fouiller · Substitution · Ignorer · Créer, puis… (ressource,
   monstre ou cimetière) · Repos +ressources / +🏆 · Déclencheurs de 🏆.

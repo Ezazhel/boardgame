@@ -1,5 +1,5 @@
-import type { Card, CostSlot, DrawSource, Effect, Family, Material, Score, TrophyWhen } from './types.ts';
-import { MATERIALS } from './types.ts';
+import type { Card, Condition, CostSlot, DrawSource, Effect, Family, Material, TrophyWhen } from './types.ts';
+import { FAMILIES, MATERIALS } from './types.ts';
 
 // Raccourcis pour écrire la liste des cartes.
 // Pouvoirs
@@ -10,8 +10,8 @@ const I = (material: Material | '*'): Effect => ({ kind: 'ignore', material });
 const D = (from: DrawSource): Effect => ({ kind: 'buildDraw', from });
 const Z = (draw: number, trophies = 0): Effect => ({ kind: 'rest', draw, trophies });
 const T = (when: TrophyWhen, points = 1): Effect => ({ kind: 'trophy', when, points });
-// Score
-const P = (points: number): Score => ({ kind: 'fixed', points });
+// Ancien score fixe (ignoré : le scoring se fait en grille)
+const P = (points: number): number => points;
 
 const LETTER: Record<string, CostSlot> = { C: 'corps', T: 'tete', P: 'pied', M: 'main', X: 'any' };
 const cost = (s: string): CostSlot[] => [...s].map((c) => LETTER[c]);
@@ -28,7 +28,7 @@ const cost = (s: string): CostSlot[] => [...s].map((c) => LETTER[c]);
  * jusqu'au repos. Les Dormeurs coûtent cher (3-4), n'ont pas de passif, mais un
  * actif fort, des points fixes, et ne s'épuisent jamais.
  */
-type Def = [string, string, Score, Effect | null, Effect];
+type Def = [string, string, number, Effect | null, Effect];
 
 /** ● Rond — Charognards. Actif sur Ramasser ; passifs sur Fouiller / Créer / Repos. */
 const ROND: Def[] = [
@@ -148,12 +148,26 @@ function backFor(index: number): Material[] {
   return [MATERIALS[singlesBefore % 4]];
 }
 
+/**
+ * Scoring en grille (façon Journey - Horizon) : petits monstres (coût 1-2) = 1 point,
+ * condition de matériau ; gros monstres (coût 3-4) = 2 points, condition de famille.
+ * Les conditions tournent pour être équilibrées sur le paquet.
+ */
+function conditionFor(cheap: boolean, k: number): Condition {
+  return cheap ? { kind: 'material', material: MATERIALS[k % 4] } : { kind: 'family', family: FAMILIES[k % 4] };
+}
+
 export function buildDeck(): Card[] {
   const cards: Card[] = [];
+  let cheapK = 0;
+  let bigK = 0;
   for (const [family, defs] of BY_FAMILY) {
-    for (const [name, c, score, passive, active] of defs) {
+    for (const [name, c, , passive, active] of defs) {
       const id = cards.length;
-      cards.push({ id, name, family, cost: cost(c), score, passive, active, back: backFor(id) });
+      const slots = cost(c);
+      const cheap = slots.length <= 2;
+      const condition = conditionFor(cheap, cheap ? cheapK++ : bigK++);
+      cards.push({ id, name, family, cost: slots, points: cheap ? 1 : 2, condition, passive, active, back: backFor(id) });
     }
   }
   return cards;
