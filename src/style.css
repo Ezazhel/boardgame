@@ -190,3 +190,12 @@ button.capture { background: #e8dcc4; }
 }
 .edge.left { border-radius: 0 8px 8px 0; }
 .edge.right { border-radius: 8px 0 0 8px; }
+.card .part {
+  margin-top: 4px;
+  font-size: 11px;
+  padding: 2px 6px;
+  border: 1px dashed currentColor;
+  border-radius: 6px;
+  opacity: 0.85;
+}
+.card.sacrificed { outline: 3px solid #b8432f; opacity: 0.8; }

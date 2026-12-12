@@ -44,13 +44,13 @@ const ROND: Def[] = [
   ['Mille-Poches', 'CTPM', P(4), F(1, 1), R(2, 2)],
   ['Vautrin', 'CCTP', P(5), Z(1), R(2, 1)],
   ['Grand Récupérateur', 'TTPM', P(4), T({ on: 'buildFamily', family: 'carre' }, 2), R(3, 2)],
-  ['Cafard', 'P', P(1), D('ressource'), R(1, 0)],
+  ['Cafard', 'P', P(1), D('pioche'), R(1, 0)],
   ['Musaraigne', 'M', P(1), F(1, 0), R(0, 1)],
   ['Goupil Recousu', 'CP', P(1), T({ on: 'buildMaterial', material: 'pied' }), R(1, 1)],
   ['Corneille', 'TX', P(1), Z(1), R(2, 0)],
   ['Blaireau Fouisseur', 'CPP', P(2), F(1, 0), R(2, 1)],
   ['Vautour Gris', 'TMX', P(2), T({ on: 'buildFamily', family: 'croix' }), R(1, 1)],
-  ['Ogre Ramasseur', 'CCPM', P(4), D('ressource'), R(2, 2)],
+  ['Ogre Ramasseur', 'CCPM', P(4), D('pioche'), R(2, 2)],
   ['Roi des Rats', 'TTMM', P(5), Z(1), R(3, 1)],
 ];
 
@@ -60,7 +60,7 @@ const TRIANGLE: Def[] = [
   ['Fossoyeur', 'P', P(1), T({ on: 'keep', material: 'tete' }), F(1, 0)],
   ['Ver de Caveau', 'X', P(0), R(1, 0), F(1, 0)],
   ['Taupe Nécrophage', 'PP', P(1), S('corps', 'pied'), F(1, 1)],
-  ['Creuse-Tombe', 'CM', P(1), D('monstre'), F(2, 1)],
+  ['Creuse-Tombe', 'CM', P(1), D('pioche'), F(2, 1)],
   ['Rôdeur des Tombes', 'XX', P(1), Z(1), F(1, 1)],
   ["Liseur d'Épitaphes", 'TTM', P(2), Z(0, 1), F(1, 1)],
   ['Exhumeur', 'CTP', P(2), T({ on: 'buildMaterial', material: 'corps' }), F(1, 1)],
@@ -82,9 +82,9 @@ const TRIANGLE: Def[] = [
 const CARRE: Def[] = [
   ["Golem d'Argile", 'C', P(1), R(1, 0), I('corps')],
   ['Rapiéceur', 'M', P(1), T({ on: 'keep', material: 'pied' }), I('main')],
-  ['Pantin', 'X', P(0), F(1, 0), D('ressource')],
+  ['Pantin', 'X', P(0), F(1, 0), D('pioche')],
   ['Couturier', 'MT', P(1), F(1, 0), S('main', '*')],
-  ['Greffeur', 'TC', P(1), F(0, 1), D('monstre')],
+  ['Greffeur', 'TC', P(1), F(0, 1), D('pioche')],
   ['Bricoleur', 'XX', P(1), Z(1), D('cimetiere')],
   ['Assembleur', 'CTM', P(2), R(0, 1), I('*')],
   ['Chimère Boulonnée', 'CPP', P(2), Z(1), I('*')],
@@ -96,10 +96,10 @@ const CARRE: Def[] = [
   ['Poupée Cousue', 'P', P(1), R(1, 0), D('cimetiere')],
   ['Golem de Chiffons', 'PM', P(1), T({ on: 'keep', material: 'corps' }), S('pied', '*')],
   ['Automate', 'CX', P(1), F(1, 0), I('*')],
-  ['Golem de Fer', 'CCM', P(2), R(1, 0), D('ressource')],
+  ['Golem de Fer', 'CCM', P(2), R(1, 0), D('pioche')],
   ['Horloger Mort', 'TPX', P(2), F(0, 1), I('*')],
   ['Béhémoth', 'CCTP', P(5), R(0, 1), I('*')],
-  ['Golem Primordial', 'CTPP', P(4), T({ on: 'keep', material: 'tete' }), D('monstre')],
+  ['Golem Primordial', 'CTPP', P(4), T({ on: 'keep', material: 'tete' }), D('pioche')],
 ];
 
 /** ✚ Croix — Dormeurs. Chers (3-4), points fixes, pas de passif ; actif fort sur Se reposer, jamais épuisés. */

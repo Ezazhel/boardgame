@@ -20,9 +20,9 @@ export const BASE = {
   ramasserKeep: 2,
   fouillerLook: 3,
   fouillerTake: 1,
-  /** Repos : on prend cette quantité d'idées de monstre dans la rivière (pas de ressource). */
+  /** Repos : on prend cette quantité de monstres de la rivière en main. */
   reposIdeas: 1,
-  /** Au repos, on redescend à ce nombre de cartes en main (ressources + idées). */
+  /** Au repos, on redescend à ce nombre de cartes en main. */
   handLimit: 6,
   /** Rivière de 4 cartes, remplie par la pioche. */
   river: 4,
@@ -30,10 +30,8 @@ export const BASE = {
 
 /** Mise en place. */
 export const SETUP = {
-  /** Par joueur. */
-  resources: 3,
-  /** Par joueur. */
-  hand: 2,
+  /** Cartes en main par joueur. Chaque carte est un monstre… et le morceau qu'on obtient en la sacrifiant. */
+  hand: 5,
   /** Le cimetière commence vide : Fouiller le complète avec la pioche. */
   graveyard: 0,
   /** Un joueur remplit sa grille 3 × 3 : la partie s'arrête. */
@@ -111,10 +109,11 @@ export interface BuildOption {
 
 export interface Player {
   name: string;
-  /** Idées de monstres (cartes côté recto). */
+  /**
+   * Main unique : chaque carte est un monstre à créer, ou un morceau à sacrifier
+   * (son matériau) pour payer la création d'un autre.
+   */
   hand: Card[];
-  /** Morceaux de monstres (cartes côté verso). */
-  resources: Card[];
   tableau: Monster[];
   trophies: number;
 }
@@ -149,13 +148,11 @@ export class Game {
     this.players = names.map((name) => ({
       name,
       hand: [],
-      resources: [],
       tableau: [],
       trophies: 0,
     }));
     this.refillRiver();
     for (const p of this.players) {
-      p.resources.push(...this.drawMany(SETUP.resources));
       p.hand.push(...this.drawMany(SETUP.hand));
     }
     this.graveyard.push(...this.drawMany(SETUP.graveyard));
@@ -169,9 +166,6 @@ export class Game {
   }
   get hand(): Card[] {
     return this.me.hand;
-  }
-  get resources(): Card[] {
-    return this.me.resources;
   }
   get tableau(): Monster[] {
     return this.me.tableau;
@@ -238,7 +232,7 @@ export class Game {
       this.deck.length +
       this.river.length +
       this.graveyard.length +
-      this.players.reduce((n, p) => n + p.hand.length + p.resources.length + p.tableau.length, 0) +
+      this.players.reduce((n, p) => n + p.hand.length + p.tableau.length, 0) +
       (this.pending?.type === 'ramasser' ? this.pending.drawn.length : 0)
     );
   }
@@ -343,11 +337,26 @@ export class Game {
       ['river', this.river],
     ] as const) {
       for (const card of cards) {
-        const payment = findPayment(card.cost, this.resources, rules);
+        // On paie avec les AUTRES cartes de la main ; par défaut on propose
+        // de sacrifier les petits monstres et de garder les doubles morceaux.
+        const payment = findPayment(
+          card.cost,
+          this.hand.filter((c) => c.id !== card.id),
+          rules,
+          (c) => 1 + c.cost.length / 10 + (c.back.length - 1) / 20,
+        );
         if (payment) out.push({ card, from, payment });
       }
     }
     return out;
+  }
+
+  /** Ces cartes de la main paient-elles exactement ce monstre (sans carte en trop) ? */
+  payWith(card: Card, ids: number[], monsterId?: number): Payment | null {
+    const chosen = this.hand.filter((c) => ids.includes(c.id) && c.id !== card.id);
+    if (chosen.length !== new Set(ids).size) return null;
+    const pay = findPayment(card.cost, chosen, rulesFrom(this.effects(monsterId)));
+    return pay && pay.used.length === chosen.length ? pay : null;
   }
 
   // ---------------------------------------------------------------- actions
@@ -391,11 +400,11 @@ export class Game {
         // Les Dormeurs ne s'épuisent pas : on peut en jouer un à chaque repos.
         for (const m of this.tableau) m.exhausted = false;
         const drawn = this.drawMany(draw);
-        this.resources.push(...drawn);
+        this.hand.push(...drawn);
         const won = this.takeTrophies(trophies);
         const log =
           `Repos${by} : tout est récupéré` +
-          (drawn.length ? `, +${drawn.length} ressource(s)` : '') +
+          (drawn.length ? `, +${drawn.length} carte(s)` : '') +
           (won ? `, +${won} 🏆` : '');
         // Puis on prend une idée de monstre dans la rivière.
         if (this.river.length) this.pending = { type: 'repos', monsterId, log };
@@ -405,14 +414,14 @@ export class Game {
     }
   }
 
-  /** Ramasser : on choisit les cartes gardées comme ressources ; le reste va au cimetière. */
+  /** Ramasser : on choisit les cartes gardées en main ; le reste va au cimetière. */
   keep(ids: number[]): void {
     const p = this.pending;
     if (p?.type !== 'ramasser') throw new Error('Rien à garder.');
     if (new Set(ids).size !== p.keep || ids.some((id) => !p.drawn.some((c) => c.id === id)))
       throw new Error(`Choisis exactement ${p.keep} carte(s).`);
     const kept = p.drawn.filter((c) => ids.includes(c.id));
-    for (const c of p.drawn) (ids.includes(c.id) ? this.resources : this.graveyard).push(c);
+    for (const c of p.drawn) (ids.includes(c.id) ? this.hand : this.graveyard).push(c);
     this.fireTrophies(this.effects(p.monsterId), undefined, kept);
     this.endTurn();
   }
@@ -433,12 +442,21 @@ export class Game {
     this.endTurn();
   }
 
-  /** Créer : construit un monstre de la main ou de la rivière et le pose sur une case libre de la grille. */
-  build(cardId: number, slot?: number): void {
+  /**
+   * Créer : construit un monstre de la main ou de la rivière, payé en sacrifiant
+   * des cartes de la main (`pay` : celles choisies ; sinon le paiement le plus simple),
+   * et le pose sur une case libre de la grille.
+   */
+  build(cardId: number, slot?: number, pay?: number[]): void {
     const p = this.pending;
     if (p?.type !== 'creer') throw new Error('Choisis d’abord l’action Créer.');
     const opt = this.buildOptions(p.monsterId).find((o) => o.card.id === cardId);
-    if (!opt) throw new Error('Pas assez de matériaux pour ce monstre.');
+    if (!opt) throw new Error('Pas assez de morceaux en main pour ce monstre.');
+    if (pay) {
+      const custom = this.payWith(opt.card, pay, p.monsterId);
+      if (!custom) throw new Error('Ces cartes ne paient pas exactement ce monstre.');
+      opt.payment = custom;
+    }
     const free = this.freeSlots;
     const where = slot ?? free[0];
     if (!free.includes(where)) throw new Error('Cette case de la grille est déjà prise.');
@@ -453,8 +471,8 @@ export class Game {
       1,
     );
     for (const used of opt.payment.used) {
-      this.resources.splice(
-        this.resources.findIndex((c) => c.id === used.id),
+      this.hand.splice(
+        this.hand.findIndex((c) => c.id === used.id),
         1,
       );
       this.graveyard.push(used);
@@ -462,19 +480,15 @@ export class Game {
     this.tableau.push({ card: opt.card, slot: where, exhausted: false });
     if (opt.from === 'river') this.refillRiver();
     this.say(
-      `Créé : ${opt.card.name} avec ${opt.payment.used.length} ressource(s)` +
+      `Créé : ${opt.card.name}, en sacrifiant ${opt.payment.used.map((c) => c.name).join(', ') || 'rien'}` +
         (opt.payment.ignored.length ? `, ${opt.payment.ignored.length} matériau(x) ignoré(s).` : '.'),
     );
-    // Créer, puis pioche 1 (après paiement : le cimetière contient les ressources payées).
+    // Créer, puis pioche 1 (après paiement : le cimetière contient les cartes sacrifiées).
     for (const from of draws) {
       const c = from === 'cimetiere' ? this.graveyard.pop() : this.drawOne();
       if (!c) continue;
-      (from === 'ressource' ? this.resources : this.hand).push(c);
-      this.say(
-        from === 'ressource'
-          ? 'Puis pioche 1 ressource.'
-          : `Puis pioche ${c.name} ${from === 'cimetiere' ? 'du cimetière' : 'de la pioche'} en main.`,
-      );
+      this.hand.push(c);
+      this.say(`Puis pioche ${c.name} ${from === 'cimetiere' ? 'du cimetière' : 'de la pioche'}.`);
     }
     this.fireTrophies(effects, opt.card);
     this.endTurn();
@@ -491,21 +505,19 @@ export class Game {
     this.afterIdea(`${p.log}, prend l’idée ${card.name}`);
   }
 
-  /** Repos : défausse des ressources ou des idées pour revenir à la limite de main. */
+  /** Repos : défausse des cartes pour revenir à la limite de main. */
   discard(ids: number[]): void {
     const p = this.pending;
     if (p?.type !== 'defausse') throw new Error('Rien à défausser.');
-    const mine = [...this.hand, ...this.resources];
-    if (new Set(ids).size !== p.count || ids.some((id) => !mine.some((c) => c.id === id)))
+    if (new Set(ids).size !== p.count || ids.some((id) => !this.hand.some((c) => c.id === id)))
       throw new Error(`Défausse exactement ${p.count} carte(s).`);
-    for (const list of [this.hand, this.resources])
-      for (let i = list.length - 1; i >= 0; i--) if (ids.includes(list[i].id)) this.graveyard.push(...list.splice(i, 1));
+    for (let i = this.hand.length - 1; i >= 0; i--) if (ids.includes(this.hand[i].id)) this.graveyard.push(...this.hand.splice(i, 1));
     this.finishRest(`${p.log}, défausse ${p.count} carte(s)`);
   }
 
-  /** Nombre de cartes en main (ressources + idées). */
+  /** Nombre de cartes en main. */
   get handSize(): number {
-    return this.hand.length + this.resources.length;
+    return this.hand.length;
   }
 
   private afterIdea(log: string) {

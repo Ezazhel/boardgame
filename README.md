@@ -18,7 +18,11 @@ npm run sim -- 500    # parties de bots : solo par persona, puis tables rush pet
 
 > L'extrait en PDF (`docs/regles.pdf`) décrit la version précédente (actif posé sur un monstre, fin à 7 monstres).
 
-Mise en place : 80 cartes (20 par famille) mélangées en une pioche, rivière de 4 monstres, 3 ressources et 2 idées en main,
+**Main unique** : chaque carte est un monstre, et porte le **morceau ✂** (🫀 💀 🦶 ✋, parfois deux au choix) qu'elle donne
+quand on la sacrifie. Pas de réserve de ressources : pour créer un monstre, on **sacrifie d'autres cartes de sa main**.
+« J'ai besoin d'un ✋ : je sacrifie ma Goule ou mon Wendigo ? »
+
+Mise en place : 80 cartes (20 par famille) mélangées en une pioche, rivière de 4 monstres, 5 cartes en main,
 cimetière vide, réserve de 12 🏆 par joueur. Chaque joueur a une **grille 3 × 3** vide.
 
 À ton tour, fais **une** action : une des 4 **actions par défaut** (toujours disponibles), **ou active un monstre prêt** :
@@ -26,10 +30,10 @@ il fait l'action de sa famille avec son actif en plus (version plus forte).
 
 | Action par défaut | Famille | Effet |
 |---|---|---|
-| Ramasser des morceaux | ● Charognard | pioche 3, garde 2, le reste au cimetière |
+| Piocher | ● Charognard | pioche 3, garde 2 en main, le reste au cimetière |
 | Fouiller le cimetière | ▲ Goule | regarde les 3 du dessus (complété par la pioche s'il en manque), prends-en 1 en main |
-| Créer un monstre | ■ Golem | crée un monstre de ta main ou de la rivière et pose-le sur une case libre de ta grille ; les ressources payées vont au cimetière |
-| Se reposer | ✚ Dormeur | tes monstres épuisés redeviennent prêts, prends 1 idée de monstre dans la rivière (pas de ressource), puis redescends à 6 cartes (ressources + idées) |
+| Créer un monstre | ■ Golem | crée un monstre de ta main ou de la rivière en sacrifiant des cartes de ta main (tu choisis lesquelles), et pose-le sur une case libre de ta grille ; les sacrifiées vont au cimetière, face visible |
+| Se reposer | ✚ Dormeur | tes monstres épuisés redeviennent prêts, prends 1 monstre de la rivière en main, puis redescends à 6 cartes |
 
 - Un monstre activé est **épuisé** jusqu'au repos et perd son **passif** (qui sert toujours une autre action).
 - Les ✚ Dormeurs n'ont pas de passif, un actif plus fort, et ne s'épuisent jamais.
@@ -43,7 +47,7 @@ il fait l'action de sa famille avec son actif en plus (version plus forte).
   la colonne de gauche ne sert qu'à donner des conditions.
 - **Score** = grille + 🏆. Les ✚ Dormeurs coûtent 3-4, sans passif.
 - **🏆 déclencheurs** (passifs) : « quand tu crées un ▲ » (+1 ou +2), « quand tu crées un monstre avec 🫀 », « quand tu ramasses et gardes un 💀 »… Les Dormeurs en gagnent aussi au repos.
-- Limite de main : 6 cartes (ressources + idées), appliquée au repos. Les 6 pouvoirs : Ramasser · Fouiller · Substitution · Ignorer · Créer, puis… (ressource,
+- Limite de main : 6 cartes, appliquée au repos. Les 6 pouvoirs : Ramasser · Fouiller · Substitution · Ignorer · Créer, puis… (ressource,
   monstre ou cimetière) · Repos +ressources / +🏆 · Déclencheurs de 🏆.
 
 ## Code

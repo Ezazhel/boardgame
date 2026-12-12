@@ -6,7 +6,7 @@ export interface PayRules {
 }
 
 export interface Payment {
-  /** Cartes ressources dépensées. */
+  /** Cartes de la main sacrifiées. */
   used: Card[];
   /** Matériaux du coût qui ont été ignorés. */
   ignored: CostSlot[];
@@ -28,10 +28,16 @@ export function canCover(res: Card, req: CostSlot, rules: PayRules): boolean {
 }
 
 /**
- * Cherche le paiement le moins cher : le moins de cartes possible,
- * en gardant de préférence les dos doubles (plus flexibles).
+ * Cherche le paiement le moins cher. Par défaut on garde de préférence les cartes
+ * à double morceau (plus flexibles) ; `weight` permet de dire ce que vaut une carte
+ * (un bot sacrifie d'abord les monstres qu'il veut le moins).
  */
-export function findPayment(cost: CostSlot[], resources: Card[], rules: PayRules): Payment | null {
+export function findPayment(
+  cost: CostSlot[],
+  resources: Card[],
+  rules: PayRules,
+  weight: (c: Card) => number = (c) => c.back.length,
+): Payment | null {
   let best: Payment | null = null;
   let bestWeight = Infinity;
   const seen = new Set<string>();
@@ -40,7 +46,7 @@ export function findPayment(cost: CostSlot[], resources: Card[], rules: PayRules
     const key = [...remaining].sort().join(',');
     if (seen.has(key)) return;
     seen.add(key);
-    const m = match(remaining, resources, rules);
+    const m = match(remaining, resources, rules, weight);
     if (m && m.weight < bestWeight) {
       bestWeight = m.weight;
       best = { used: m.used, ignored };
@@ -70,7 +76,12 @@ export function findPayment(cost: CostSlot[], resources: Card[], rules: PayRules
   return best;
 }
 
-function match(reqs: CostSlot[], resources: Card[], rules: PayRules): { used: Card[]; weight: number } | null {
+function match(
+  reqs: CostSlot[],
+  resources: Card[],
+  rules: PayRules,
+  weight: (c: Card) => number,
+): { used: Card[]; weight: number } | null {
   const cands = reqs.map((r) => resources.map((_, i) => i).filter((i) => canCover(resources[i], r, rules)));
   if (cands.some((c) => c.length === 0)) return null;
   const order = reqs.map((_, i) => i).sort((a, b) => cands[a].length - cands[b].length);
@@ -91,7 +102,7 @@ function match(reqs: CostSlot[], resources: Card[], rules: PayRules): { used: Ca
       if (used.has(i)) continue;
       used.add(i);
       pick.push(i);
-      rec(k + 1, w + resources[i].back.length);
+      rec(k + 1, w + weight(resources[i]));
       pick.pop();
       used.delete(i);
     }

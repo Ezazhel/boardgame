@@ -1,4 +1,5 @@
 import { conditionCount, type Game } from './game.ts';
+import { findPayment, rulesFrom, type Payment } from './payment.ts';
 import { type ActionId, type Card, type Effect, type Material } from './types.ts';
 
 /**
@@ -31,11 +32,22 @@ function wanted(game: Game, persona: Persona): Card[] {
   return [...game.hand, ...game.river].filter((c) => cardValue(game, c, persona) > 2);
 }
 
+/** Ce que coûte de sacrifier cette carte : le monstre qu'on ne créera pas (au moins un peu). */
+function sacrificeCost(game: Game, card: Card, persona: Persona): number {
+  return 1 + Math.max(0, cardValue(game, card, persona)) * 0.5;
+}
+
+/** Le paiement qui sacrifie les cartes les moins désirées. */
+export function cheapestPayment(game: Game, card: Card, persona: Persona, by?: number): Payment | null {
+  const others = game.hand.filter((c) => c.id !== card.id);
+  return findPayment(card.cost, others, rulesFrom(game.effects(by)), (c) => sacrificeCost(game, c, persona));
+}
+
 /** Matériaux qui manquent pour les monstres visés. */
 function neededMaterials(game: Game, persona: Persona): Map<Material, number> {
   const need = new Map<Material, number>();
   const have = new Map<Material, number>();
-  for (const r of game.resources) for (const m of r.back) have.set(m, (have.get(m) ?? 0) + 1 / r.back.length);
+  for (const r of game.hand) for (const m of r.back) have.set(m, (have.get(m) ?? 0) + 1 / r.back.length);
   for (const c of wanted(game, persona))
     for (const m of c.cost) if (m !== 'any') need.set(m, (need.get(m) ?? 0) + 1);
   for (const [m, n] of need) need.set(m, Math.max(0, n - (have.get(m) ?? 0)));
@@ -97,17 +109,20 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
   if (game.over) return;
 
   // 2. Créer le monstre que ce persona préfère.
-  let best: { by?: number; cardId: number; score: number } | null = null;
+  // On paie en sacrifiant les cartes de la main qu'on regrette le moins.
+  let best: { by?: number; card: Card; pay: Payment; score: number } | null = null;
   for (const by of actors(game, 'creer')) {
     for (const o of game.buildOptions(by)) {
-      const score = 10 + cardValue(game, o.card, persona) * 3 - o.payment.used.length * 0.5 - (by === undefined ? 0 : 1);
-      if (!best || score > best.score) best = { by, cardId: o.card.id, score };
+      const pay = cheapestPayment(game, o.card, persona, by);
+      if (!pay) continue;
+      const pain = pay.used.reduce((s, c) => s + sacrificeCost(game, c, persona), 0);
+      const score = 10 + cardValue(game, o.card, persona) * 3 - pain - (by === undefined ? 0 : 1);
+      if (!best || score > best.score) best = { by, card: o.card, pay, score };
     }
   }
   if (best) {
     game.play('creer', best.by);
-    const card = game.buildOptions(best.by).find((o) => o.card.id === best!.cardId)!.card;
-    game.build(best.cardId, game.bestSlot(card)!.slot);
+    game.build(best.card.id, game.bestSlot(best.card)!.slot, best.pay.used.map((c) => c.id));
     return;
   }
 
@@ -127,7 +142,7 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
     return;
   }
 
-  // 4. Ramasser des morceaux.
+  // 4. Ramasser (piocher des cartes).
   const ramasseurs = actors(game, 'ramasser');
   if (ramasseurs.length) {
     const by = pick(ramasseurs, (id) => (id === undefined ? 0.5 : 0) + game.ramasserStats(id).keep * 2);
@@ -135,7 +150,9 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
     game.play('ramasser', by);
     const p = game.pending;
     if (p?.type === 'ramasser') {
-      const sorted = [...p.drawn].sort((a, b) => resourceValue(b, need) - resourceValue(a, need));
+      // Une carte gardée vaut comme morceau, ou comme monstre à créer.
+      const v = (c: Card) => Math.max(resourceValue(c, need), cardValue(game, c, persona) / 2);
+      const sorted = [...p.drawn].sort((a, b) => v(b) - v(a));
       game.keep(sorted.slice(0, p.keep).map((c) => c.id));
     }
     return;
@@ -165,11 +182,10 @@ function finishRest(game: Game, persona: Persona) {
   }
   const p = game.pending;
   if (p?.type === 'defausse') {
-    // On garde ce qui sert : idées les plus désirées, ressources les plus utiles pour elles.
+    // On garde ce qui sert : monstres les plus désirés, ou morceaux les plus utiles.
     const need = neededMaterials(game, persona);
-    const keepValue = (c: Card) =>
-      game.hand.includes(c) ? cardValue(game, c, persona) / 2 : resourceValue(c, need) + 0.25;
-    const sorted = [...game.hand, ...game.resources].sort((x, y) => keepValue(x) - keepValue(y));
+    const keepValue = (c: Card) => Math.max(cardValue(game, c, persona) / 2, resourceValue(c, need));
+    const sorted = [...game.hand].sort((x, y) => keepValue(x) - keepValue(y));
     game.discard(sorted.slice(0, p.count).map((c) => c.id));
   }
 }

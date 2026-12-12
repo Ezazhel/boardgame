@@ -9,7 +9,7 @@ export type Command =
   | { t: 'play'; action: ActionId; monster?: number }
   | { t: 'keep'; ids: number[] }
   | { t: 'take'; ids: number[] }
-  | { t: 'build'; id: number; slot?: number }
+  | { t: 'build'; id: number; slot?: number; pay?: number[] }
   | { t: 'idea'; id: number }
   | { t: 'discard'; ids: number[] }
   | { t: 'cancel' };
@@ -23,7 +23,7 @@ export function apply(game: Game, cmd: Command): void {
     case 'take':
       return game.take(cmd.ids);
     case 'build':
-      return game.build(cmd.id, cmd.slot);
+      return game.build(cmd.id, cmd.slot, cmd.pay);
     case 'idea':
       return game.idea(cmd.id);
     case 'discard':

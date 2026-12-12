@@ -18,16 +18,15 @@ export const FAM_NAME: Record<Family, string> = {
 };
 
 export const ACTION_NAME: Record<ActionId, string> = {
-  ramasser: 'Ramasser des morceaux',
+  ramasser: 'Piocher',
   fouiller: 'Fouiller le cimetière',
   creer: 'Créer un monstre',
   repos: 'Se reposer',
 };
 
 const DRAW_SOURCE: Record<DrawSource, string> = {
-  ressource: 'ressource',
-  monstre: 'monstre (en main)',
-  cimetiere: 'du cimetière (en main)',
+  pioche: 'carte de la pioche',
+  cimetiere: 'carte du cimetière',
 };
 
 const mat = (m: Material | '*') => (m === '*' ? 'n’importe quel matériau' : MAT_ICON[m]);
@@ -45,7 +44,7 @@ export function effectText(e: Effect): string {
     case 'buildDraw':
       return `Créer, puis pioche 1 ${DRAW_SOURCE[e.from]}`;
     case 'rest':
-      return `Repos : ${[e.draw && `+${e.draw} ressource${e.draw > 1 ? 's' : ''}`, e.trophies && `+${e.trophies} 🏆`]
+      return `Repos : ${[e.draw && `+${e.draw} carte${e.draw > 1 ? 's' : ''}`, e.trophies && `+${e.trophies} 🏆`]
         .filter(Boolean)
         .join(', ')}`;
     case 'trophy':

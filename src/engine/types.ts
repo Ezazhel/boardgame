@@ -37,9 +37,9 @@ export type Effect =
   | { kind: 'substitute'; from: Material; to: Material | '*' }
   /** Créer : ignorer un matériau du coût ('*' = au choix). */
   | { kind: 'ignore'; material: Material | '*' }
-  /** Créer, puis piocher 1 carte : une ressource, une idée de monstre, ou le dessus du cimetière. */
+  /** Créer, puis piocher 1 carte : de la pioche ou du cimetière. */
   | { kind: 'buildDraw'; from: DrawSource }
-  /** Repos : piocher +draw ressources et gagner des trophées (points). */
+  /** Repos : piocher +draw cartes et gagner des trophées (points). */
   | { kind: 'rest'; draw: number; trophies: number }
   /** Déclencheur : gagner des 🏆 quand une condition se produit. */
   | { kind: 'trophy'; when: TrophyWhen; points: number };
@@ -50,16 +50,11 @@ export type TrophyWhen =
   | { on: 'buildFamily'; family: Family }
   /** Créer un monstre dont le coût contient ce matériau. */
   | { on: 'buildMaterial'; material: Material }
-  /** Ramasser : garder au moins une ressource de ce matériau. */
+  /** Ramasser : garder au moins une carte qui donne ce matériau. */
   | { on: 'keep'; material: Material };
 
-/**
- * Ce que donne « Créer, puis… » :
- * - ressource : dessus de la pioche, dans tes ressources ;
- * - monstre : dessus de la pioche, dans ta main (idée) ;
- * - cimetiere : dessus du cimetière, dans ta main (idée).
- */
-export type DrawSource = 'ressource' | 'monstre' | 'cimetiere';
+/** Ce que donne « Créer, puis pioche 1 » : le dessus de la pioche, ou celui du cimetière. */
+export type DrawSource = 'pioche' | 'cimetiere';
 
 /** L'action à laquelle un pouvoir s'applique. */
 export function effectAction(e: Effect): ActionId {
@@ -106,7 +101,7 @@ export interface Card {
   /** Les Dormeurs (✚) n'ont pas de passif. */
   passive: Effect | null;
   active: Effect;
-  /** Dos de la carte : la ressource qu'elle fournit (1 matériau, ou 2 au choix). */
+  /** Morceau que donne la carte quand on la sacrifie (1 matériau, ou 2 au choix). */
   back: Material[];
 }
 

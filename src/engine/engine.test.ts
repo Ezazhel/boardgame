@@ -11,7 +11,7 @@ const rest = (g: Game, monster?: number) => {
   g.play('repos', monster);
   if (g.pending?.type === 'repos') g.idea(g.river[0].id);
   const p = g.pending;
-  if (p?.type === 'defausse') g.discard([...g.resources, ...g.hand].slice(0, p.count).map((c) => c.id));
+  if (p?.type === 'defausse') g.discard(g.hand.slice(0, p.count).map((c) => c.id));
 };
 
 const res = (id: number, ...back: Material[]): Card => ({
@@ -134,28 +134,27 @@ describe('partie', () => {
     expect(g.canPlay('ramasser', rat.id)).toBe(true);
   });
 
-  it('repos : pas de ressource, une idée de la rivière, puis limite de 6', () => {
+  it('repos : un monstre de la rivière en main, puis limite de 6', () => {
     const g = new Game(12);
-    const res = g.resources.length;
     const pick = g.river[3];
     g.play('repos');
     expect(g.pending?.type).toBe('repos');
     g.idea(pick.id);
-    expect(g.resources).toHaveLength(res);
     expect(g.hand.map((c) => c.id)).toContain(pick.id);
+    expect(g.hand).toHaveLength(6);
     expect(g.river).toHaveLength(4);
-    expect(g.pending).toBeNull(); // 3 ressources + 3 idées : pile 6
+    expect(g.pending).toBeNull(); // 5 + 1 : pile 6
   });
 
   it('limite de main au repos : on défausse le surplus au choix', () => {
     const g = new Game(13);
-    g.resources.push(...g.deck.splice(-3)); // 6 ressources + 2 idées
+    g.hand.push(...g.deck.splice(-3)); // 8 cartes
     g.play('repos');
     g.idea(g.river[0].id);
     const p = g.pending!;
     expect(p.type === 'defausse' && p.count).toBe(3);
     expect(() => g.discard([g.hand[0].id])).toThrow();
-    g.discard([g.hand[0].id, g.resources[0].id, g.resources[1].id]);
+    g.discard(g.hand.slice(0, 3).map((c) => c.id));
     expect(g.handSize).toBe(6);
     expect(g.pending).toBeNull();
     expect(g.totalCards).toBe(80);
@@ -178,14 +177,31 @@ describe('partie', () => {
     expect(findPayment(['tete', 'any'], [res(902, 'tete'), res(903, 'main')], rulesFrom([]))?.used).toHaveLength(2);
   });
 
+  it('main unique : on paie en sacrifiant les cartes de son choix', () => {
+    const g = new Game(16);
+    const deck = buildDeck();
+    const big = deck.find((c) => c.name === 'Vautrin')!; // CCTP
+    const parts = (['corps', 'corps', 'tete', 'pied', 'pied'] as const).map((m, i) => ({ ...big, id: 900 + i, name: `m${i}`, back: [m] }));
+    g.hand.splice(0, g.hand.length, big, ...parts);
+    g.play('creer');
+    // 5 cartes en main pour 4 morceaux : une en trop, ça ne paie pas « exactement ».
+    expect(() => g.build(big.id, 0, parts.map((c) => c.id))).toThrow();
+    // Il manque un 🦶 :
+    expect(() => g.build(big.id, 0, [900, 901, 902])).toThrow();
+    g.build(big.id, 4, [900, 901, 902, 904]);
+    expect(g.hand.map((c) => c.id)).toEqual([903]); // le 1er 🦶 est gardé : c'est le joueur qui choisit
+    expect(g.graveyard.map((c) => c.id).sort()).toEqual([900, 901, 902, 904]);
+    expect(g.tableau[0].slot).toBe(4);
+  });
+
   it('déclencheur de trophées : créer un monstre d’une famille', () => {
     const g = new Game(14);
     const deck = buildDeck();
     const spectre = deck.find((c) => c.name === 'Spectre Curieux')!; // passif : créer un ●, +2 🏆
     const big = deck.find((c) => c.name === 'Vautrin')!; // CCTP
     g.tableau.push({ card: spectre, slot: g.tableau.length, exhausted: false });
-    g.hand.push(big);
-    g.resources.push(...(['corps', 'corps', 'tete', 'pied'] as const).map((m, i) => ({ ...big, id: 800 + i, back: [m] })));
+    g.hand.splice(0, g.hand.length, big);
+    g.hand.push(...(['corps', 'corps', 'tete', 'pied'] as const).map((m, i) => ({ ...big, id: 800 + i, back: [m] })));
     g.play('creer');
     g.build(big.id);
     expect(g.players[0].trophies).toBe(2);
@@ -232,7 +248,7 @@ describe('partie', () => {
     spy('take', (ids: number[]) => ({ t: 'take', ids }));
     spy('idea', (id: number) => ({ t: 'idea', id }));
     spy('discard', (ids: number[]) => ({ t: 'discard', ids }));
-    spy('build', (id: number, slot?: number) => ({ t: 'build', id, slot }));
+    spy('build', (id: number, slot?: number, pay?: number[]) => ({ t: 'build', id, slot, pay }));
     for (let i = 0; i < 300 && !a.over; i++) botTurn(a);
     const b = new Game(77, names);
     for (const cmd of log) apply(b, cmd);
@@ -268,8 +284,7 @@ describe('partie', () => {
   it('mise en place', () => {
     const g = new Game(42);
     expect(g.river).toHaveLength(4);
-    expect(g.resources).toHaveLength(3);
-    expect(g.hand).toHaveLength(2);
+    expect(g.hand).toHaveLength(5);
     expect(g.graveyard).toHaveLength(0);
     expect(g.totalCards).toBe(80);
   });
@@ -290,7 +305,7 @@ describe('partie', () => {
     const p = g.pending!;
     expect(p.type === 'fouiller' && p.looked).toHaveLength(3);
     g.take(p.type === 'fouiller' ? [p.looked[0].id] : []);
-    expect(g.hand).toHaveLength(3);
+    expect(g.hand).toHaveLength(6);
     expect(g.graveyard).toHaveLength(2);
     expect(g.totalCards).toBe(80);
   });
