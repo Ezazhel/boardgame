@@ -1,82 +1,94 @@
-import type { Card, Effect, Family, Material } from './types.ts';
+import type { Card, Effect, Family, Material, Score } from './types.ts';
 import { MATERIALS } from './types.ts';
 
 // Raccourcis pour écrire la liste des cartes.
+// Pouvoirs
 const R = (draw: number, keep: number): Effect => ({ kind: 'ramasser', draw, keep });
 const F = (look: number, take: number): Effect => ({ kind: 'fouiller', look, take });
 const S = (from: Material, to: Material | '*'): Effect => ({ kind: 'substitute', from, to });
 const I = (material: Material | '*'): Effect => ({ kind: 'ignore', material });
+const D = (draw: number): Effect => ({ kind: 'buildDraw', draw });
 const Z = (draw: number): Effect => ({ kind: 'rest', draw });
 const V = (points: number): Effect => ({ kind: 'trophy', points });
+// Score
+const P = (points: number): Score => ({ kind: 'fixed', points });
+const PM = (material: Material, points = 1): Score => ({ kind: 'perMaterial', material, points });
+const PF = (family: Family, points = 1): Score => ({ kind: 'perFamily', family, points });
+const PD = (points = 1): Score => ({ kind: 'perDistinctFamily', points });
 
 const LETTER: Record<string, Material> = { C: 'corps', T: 'tete', P: 'pied', M: 'main' };
 const cost = (s: string): Material[] => [...s].map((c) => LETTER[c]);
 
-/** [nom, coût (C=Corps T=Tête P=Pied M=Main), points, passif, actif] */
-type Def = [string, string, number, Effect, Effect];
+/**
+ * [nom, coût (C=Corps T=Tête P=Pied M=Main), score, passif, actif]
+ *
+ * Lien croisé : l'actif sert l'action de la famille, le passif sert
+ * toujours une AUTRE action. Chaque famille répartit ses passifs sur les 3 autres.
+ */
+type Def = [string, string, Score, Effect, Effect];
 
-/** ● Rond — Charognards. Actif sur l'action Ramasser. */
+/** ● Rond — Charognards. Actif sur Ramasser ; passifs sur Fouiller / Créer / Repos. */
 const ROND: Def[] = [
-  ['Rat-Glouton', 'CP', 1, R(1, 0), R(2, 1)],
-  ['Corbeau Recousu', 'TM', 1, Z(1), R(1, 1)],
-  ['Chiffonnier', 'MM', 1, S('pied', 'main'), R(2, 1)],
-  ['Pie Voleuse', 'TP', 1, F(1, 0), R(1, 1)],
-  ['Fouine Cousue', 'CTP', 2, R(0, 1), R(2, 1)],
-  ['Ramasse-Os', 'CCM', 2, R(1, 0), R(3, 1)],
-  ['Sac-à-Tripes', 'CPM', 3, Z(1), R(1, 1)],
-  ['Hyène de Crypte', 'TPM', 2, F(0, 1), R(2, 1)],
-  ['Glaneur', 'CTM', 3, R(1, 0), R(1, 1)],
-  ['Mille-Poches', 'CTPM', 4, R(1, 1), R(2, 2)],
-  ['Vautrin', 'CCTP', 5, Z(1), R(2, 1)],
-  ['Grand Récupérateur', 'TTPM', 4, R(0, 1), R(3, 2)],
+  ['Rat-Glouton', 'CP', P(1), F(1, 0), R(2, 1)],
+  ['Corbeau Recousu', 'TM', P(1), Z(1), R(1, 1)],
+  ['Chiffonnier', 'MM', P(1), S('pied', 'main'), R(2, 1)],
+  ['Pie Voleuse', 'TP', P(1), F(0, 1), R(1, 1)],
+  ['Fouine Cousue', 'CTP', P(2), Z(1), R(2, 1)],
+  ['Ramasse-Os', 'CCM', PM('corps'), I('corps'), R(3, 1)],
+  ['Sac-à-Tripes', 'CPM', P(3), F(1, 0), R(1, 1)],
+  ['Hyène de Crypte', 'TPM', PF('rond'), D(1), R(2, 1)],
+  ['Glaneur', 'CTM', P(3), S('tete', 'main'), R(1, 1)],
+  ['Mille-Poches', 'CTPM', PD(), F(1, 1), R(2, 2)],
+  ['Vautrin', 'CCTP', P(5), Z(1), R(2, 1)],
+  ['Grand Récupérateur', 'TTPM', PM('tete'), D(1), R(3, 2)],
 ];
 
-/** ▲ Triangle — Goules. Actif sur l'action Fouiller. */
+/** ▲ Triangle — Goules. Actif sur Fouiller ; passifs sur Ramasser / Créer / Repos. */
 const TRIANGLE: Def[] = [
-  ['Goule Pâle', 'CT', 1, F(1, 0), F(1, 1)],
-  ['Fossoyeur', 'PM', 1, R(1, 0), F(2, 1)],
-  ['Taupe Nécrophage', 'PP', 1, Z(1), F(1, 1)],
-  ['Ver de Caveau', 'CM', 1, S('corps', 'pied'), F(2, 1)],
-  ['Creuse-Tombe', 'CPM', 2, F(1, 0), F(2, 1)],
-  ["Liseur d'Épitaphes", 'TTM', 2, F(2, 0), F(1, 1)],
-  ['Exhumeur', 'CTP', 3, Z(1), F(1, 1)],
-  ['Veuve Grise', 'TPM', 2, S('main', 'tete'), F(2, 1)],
-  ['Chien de Crypte', 'CCP', 2, F(0, 1), F(1, 1)],
-  ['Archiviste Mort', 'CTTM', 4, F(1, 1), F(2, 2)],
-  ['Spectre Curieux', 'TPPM', 5, R(1, 0), F(1, 1)],
-  ['Grande Goule', 'CCTM', 4, F(0, 1), F(3, 2)],
+  ['Goule Pâle', 'CT', P(1), R(1, 0), F(1, 1)],
+  ['Fossoyeur', 'PM', P(1), Z(1), F(2, 1)],
+  ['Taupe Nécrophage', 'PP', P(1), S('corps', 'pied'), F(1, 1)],
+  ['Ver de Caveau', 'CM', P(1), D(1), F(2, 1)],
+  ['Creuse-Tombe', 'CPM', PM('pied'), R(1, 0), F(2, 1)],
+  ["Liseur d'Épitaphes", 'TTM', P(2), V(1), F(1, 1)],
+  ['Exhumeur', 'CTP', P(3), Z(1), F(1, 1)],
+  ['Veuve Grise', 'TPM', PF('triangle'), S('main', 'tete'), F(2, 1)],
+  ['Chien de Crypte', 'CCP', P(2), R(0, 1), F(1, 1)],
+  ['Archiviste Mort', 'CTTM', PD(), I('tete'), F(2, 2)],
+  ['Spectre Curieux', 'TPPM', P(5), R(1, 0), F(1, 1)],
+  ['Grande Goule', 'CCTM', PM('corps'), Z(2), F(3, 2)],
 ];
 
-/** ■ Carré — Golems. Actif sur l'action Créer. */
+/** ■ Carré — Golems. Actif sur Créer ; passifs sur Ramasser / Fouiller / Repos. */
 const CARRE: Def[] = [
-  ["Golem d'Argile", 'CC', 1, S('corps', 'pied'), I('*')],
-  ['Couturier', 'MT', 1, S('main', 'tete'), I('main')],
-  ['Rapiéceur', 'PM', 1, S('pied', 'corps'), I('*')],
-  ['Greffeur', 'TC', 1, S('tete', 'main'), I('tete')],
-  ['Assembleur', 'CTM', 2, S('pied', 'tete'), I('*')],
-  ['Chimère Boulonnée', 'CPP', 2, I('pied'), I('*')],
-  ['Homme-Charpente', 'TPM', 3, S('main', 'corps'), I('corps')],
-  ['Forgeron Cousu', 'CMM', 2, R(1, 0), I('*')],
-  ['Mécanos', 'CTP', 3, Z(1), I('*')],
-  ['Patchwork', 'CTPM', 4, S('main', '*'), I('*')],
-  ['Titan de Briques', 'CCPP', 5, I('corps'), I('*')],
-  ['Colosse', 'CTTM', 4, I('tete'), I('*')],
+  ["Golem d'Argile", 'CC', P(1), R(1, 0), I('*')],
+  ['Couturier', 'MT', P(1), F(1, 0), S('main', '*')],
+  ['Rapiéceur', 'PM', P(1), Z(1), I('*')],
+  ['Greffeur', 'TC', P(1), F(0, 1), D(2)],
+  ['Assembleur', 'CTM', P(2), R(0, 1), I('*')],
+  ['Chimère Boulonnée', 'CPP', PM('pied'), Z(1), I('*')],
+  ['Homme-Charpente', 'TPM', P(3), F(1, 0), D(2)],
+  ['Forgeron Cousu', 'CMM', PM('main'), R(1, 0), I('*')],
+  ['Mécanos', 'CTP', PF('carre'), V(1), I('*')],
+  ['Patchwork', 'CTPM', PD(), F(1, 1), I('*')],
+  ['Titan de Briques', 'CCPP', P(5), Z(1), I('*')],
+  ['Colosse', 'CTTM', PM('tete'), R(1, 1), D(3)],
 ];
 
-/** ✚ Croix — Dormeurs. Actif sur l'action Se reposer. */
+/** ✚ Croix — Dormeurs. Actif sur Se reposer ; passifs sur Ramasser / Fouiller / Créer. */
 const CROIX: Def[] = [
-  ['Somnambule', 'PT', 1, Z(1), Z(2)],
-  ['Momie Lasse', 'CM', 1, F(1, 0), V(1)],
-  ['Gisant', 'CC', 1, R(0, 1), Z(1)],
-  ['Veilleur', 'TT', 1, S('tete', 'pied'), Z(2)],
-  ['Linceul', 'CPM', 2, Z(1), V(1)],
-  ['Berceuse', 'TMM', 2, R(1, 0), Z(2)],
-  ['Dormeur du Caveau', 'CTP', 3, F(0, 1), V(1)],
-  ['Sœur Requiem', 'PPM', 2, S('corps', 'main'), Z(3)],
-  ['Vampire Repu', 'CTM', 3, Z(1), V(2)],
-  ['Liche Endormie', 'CTPM', 4, Z(2), V(2)],
-  ['Sablier', 'TPMM', 4, R(1, 1), Z(2)],
-  ['Grand Sommeil', 'CCTT', 5, Z(1), V(2)],
+  ['Somnambule', 'PT', P(1), R(1, 0), Z(2)],
+  ['Momie Lasse', 'CM', P(1), F(1, 0), V(1)],
+  ['Gisant', 'CC', P(1), S('tete', 'pied'), Z(2)],
+  ['Veilleur', 'TT', P(1), D(1), Z(2)],
+  ['Linceul', 'CPM', P(2), R(0, 1), V(1)],
+  ['Berceuse', 'TMM', PM('main'), F(0, 1), Z(2)],
+  ['Dormeur du Caveau', 'CTP', P(3), I('pied'), V(1)],
+  ['Sœur Requiem', 'PPM', PF('croix'), S('corps', 'main'), Z(3)],
+  ['Vampire Repu', 'CTM', P(2), R(1, 0), V(2)],
+  ['Liche Endormie', 'CTPM', PD(), F(1, 1), V(2)],
+  ['Sablier', 'TPMM', PM('pied'), R(1, 1), Z(2)],
+  ['Grand Sommeil', 'CCTT', P(5), D(1), V(2)],
 ];
 
 const BY_FAMILY: [Family, Def[]][] = [
@@ -99,9 +111,9 @@ function backFor(index: number): Material[] {
 export function buildDeck(): Card[] {
   const cards: Card[] = [];
   for (const [family, defs] of BY_FAMILY) {
-    for (const [name, c, points, passive, active] of defs) {
+    for (const [name, c, score, passive, active] of defs) {
       const id = cards.length;
-      cards.push({ id, name, family, cost: cost(c), points, passive, active, back: backFor(id) });
+      cards.push({ id, name, family, cost: cost(c), score, passive, active, back: backFor(id) });
     }
   }
   return cards;

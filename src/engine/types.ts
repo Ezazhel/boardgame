@@ -37,10 +37,40 @@ export type Effect =
   | { kind: 'substitute'; from: Material; to: Material | '*' }
   /** Créer : ignorer un matériau du coût ('*' = au choix). */
   | { kind: 'ignore'; material: Material | '*' }
+  /** Créer : après la création, piocher +draw ressources (façon Race for the Galaxy). */
+  | { kind: 'buildDraw'; draw: number }
   /** Repos : piocher +draw ressources. */
   | { kind: 'rest'; draw: number }
-  /** Gagner des trophées (points). */
+  /** Repos : gagner des trophées (points). */
   | { kind: 'trophy'; points: number };
+
+/** L'action à laquelle un pouvoir s'applique. */
+export function effectAction(e: Effect): ActionId {
+  switch (e.kind) {
+    case 'ramasser':
+      return 'ramasser';
+    case 'fouiller':
+      return 'fouiller';
+    case 'substitute':
+    case 'ignore':
+    case 'buildDraw':
+      return 'creer';
+    case 'rest':
+    case 'trophy':
+      return 'repos';
+  }
+}
+
+/** Comment un monstre rapporte des points en fin de partie. */
+export type Score =
+  /** Points fixes. */
+  | { kind: 'fixed'; points: number }
+  /** X points par matériau de ce type dans le coût de tes monstres (lui compris). */
+  | { kind: 'perMaterial'; material: Material; points: number }
+  /** X points par monstre de cette famille (lui compris). */
+  | { kind: 'perFamily'; family: Family; points: number }
+  /** X points par famille différente parmi tes monstres. */
+  | { kind: 'perDistinctFamily'; points: number };
 
 export interface Card {
   id: number;
@@ -48,7 +78,7 @@ export interface Card {
   family: Family;
   /** Matériaux requis pour créer le monstre (2 à 4). */
   cost: Material[];
-  points: number;
+  score: Score;
   passive: Effect;
   active: Effect;
   /** Dos de la carte : la ressource qu'elle fournit (1 matériau, ou 2 au choix). */
@@ -57,6 +87,6 @@ export interface Card {
 
 export interface Monster {
   card: Card;
-  /** Un monstre activé est inutilisable jusqu'au prochain Repos. */
+  /** Un monstre activé est épuisé jusqu'au prochain Repos : plus d'actif ni de passif. */
   exhausted: boolean;
 }

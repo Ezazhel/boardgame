@@ -1,4 +1,4 @@
-import type { ActionId, Effect, Family, Material } from '../engine/types.ts';
+import type { ActionId, Effect, Family, Material, Score } from '../engine/types.ts';
 
 export const MAT_ICON: Record<Material, string> = { corps: '🫀', tete: '💀', pied: '🦶', main: '✋' };
 export const MAT_NAME: Record<Material, string> = { corps: 'Corps', tete: 'Tête', pied: 'Pied', main: 'Main' };
@@ -30,10 +30,39 @@ export function effectText(e: Effect): string {
       return `Créer : ${MAT_ICON[e.from]} peut remplacer ${mat(e.to)}`;
     case 'ignore':
       return `Créer : ignore 1 ${mat(e.material)}`;
+    case 'buildDraw':
+      return `Créer : ensuite +${e.draw} ressource${e.draw > 1 ? 's' : ''}`;
     case 'rest':
       return `Repos : +${e.draw} ressource${e.draw > 1 ? 's' : ''}`;
     case 'trophy':
-      return `+${e.points} 🏆`;
+      return `Repos : +${e.points} 🏆`;
+  }
+}
+
+/** Pastille de score : « 5 », « 1×💀 », « 1×● », « 1×famille ». */
+export function scoreBadge(s: Score): string {
+  switch (s.kind) {
+    case 'fixed':
+      return `${s.points}`;
+    case 'perMaterial':
+      return `${s.points}×${MAT_ICON[s.material]}`;
+    case 'perFamily':
+      return `${s.points}×${FAM_ICON[s.family]}`;
+    case 'perDistinctFamily':
+      return `${s.points}×◆`;
+  }
+}
+
+export function scoreText(s: Score): string {
+  switch (s.kind) {
+    case 'fixed':
+      return `${s.points} point${s.points > 1 ? 's' : ''}`;
+    case 'perMaterial':
+      return `${s.points} pt par ${MAT_ICON[s.material]} dans le coût de tes monstres`;
+    case 'perFamily':
+      return `${s.points} pt par monstre ${FAM_ICON[s.family]} ${FAM_NAME[s.family]}`;
+    case 'perDistinctFamily':
+      return `${s.points} pt par famille différente`;
   }
 }
 

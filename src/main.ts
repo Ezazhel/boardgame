@@ -1,27 +1,29 @@
 import './style.css';
-import { BASE, Game } from './engine/game.ts';
+import { BASE, DEFAULT_GOAL, Game } from './engine/game.ts';
 import { ACTION_FAMILY, ACTIONS, MATERIALS, type ActionId, type Card } from './engine/types.ts';
-import { ACTION_NAME, FAM_ICON, FAM_NAME, MAT_ICON, MAT_NAME, backText, effectText } from './ui/text.ts';
+import { ACTION_NAME, FAM_ICON, FAM_NAME, MAT_ICON, MAT_NAME, backText, effectText, scoreBadge, scoreText } from './ui/text.ts';
 
 const app = document.getElementById('app')!;
 const newSeed = () => Math.floor(Math.random() * 1_000_000);
 
-let game = new Game(newSeed());
+let goal = DEFAULT_GOAL;
+let game = new Game(newSeed(), goal);
 let selected = new Set<number>();
 let error = '';
 
 // ------------------------------------------------------------------ cartes
 
-function front(card: Card, opts: { exhausted?: boolean; extra?: string; cls?: string } = {}): string {
+function front(card: Card, opts: { exhausted?: boolean; extra?: string; cls?: string; now?: number } = {}): string {
   return `
   <div class="card front fam-${card.family} ${opts.exhausted ? 'exhausted' : ''} ${opts.cls ?? ''}" data-id="${card.id}">
     <div class="head">
       <span class="fam" title="${FAM_NAME[card.family]}">${FAM_ICON[card.family]}</span>
       <span class="name">${card.name}</span>
-      <span class="pts">${card.points}</span>
+      <span class="pts" title="${scoreText(card.score)}">${scoreBadge(card.score)}</span>
     </div>
+    <div class="scoreline">${scoreText(card.score)}${opts.now === undefined || card.score.kind === 'fixed' ? '' : ` · <b>${opts.now} pt</b>`}</div>
     <div class="cost">${card.cost.map((m) => `<span title="${MAT_NAME[m]}">${MAT_ICON[m]}</span>`).join('')}</div>
-    <div class="power"><b>Passif</b> ${effectText(card.passive)}</div>
+    <div class="power ${opts.exhausted ? 'off' : ''}"><b>Passif</b> ${effectText(card.passive)}</div>
     <div class="power active"><b>Actif ${FAM_ICON[card.family]}</b> ${effectText(card.active)}</div>
     <div class="backhint">dos : ${backText(card.back)}</div>
     ${opts.extra ?? ''}
@@ -89,6 +91,15 @@ function pendingZone(): string {
       <button class="primary" data-act="take" ${selected.size <= p.take ? '' : 'disabled'}>Prendre (${selected.size}/${p.take})</button>
     </section>`;
   }
+  if (p.type === 'defausser') {
+    return `<section class="pending">
+      <h3>Limite de ${BASE.resourceLimit} ressources : défausse ${p.count} carte(s) au cimetière</h3>
+      <div class="row small-cards">${game.resources
+        .map((c) => `<div class="pick ${selected.has(c.id) ? 'sel' : ''}" data-act="select" data-id="${c.id}">${back(c)}</div>`)
+        .join('')}</div>
+      <button class="primary" data-act="discard" ${selected.size === p.count ? '' : 'disabled'}>Défausser (${selected.size}/${p.count})</button>
+    </section>`;
+  }
   const by = p.monsterId === undefined ? '' : ` avec ${game.monster(p.monsterId)!.card.name}`;
   const n = game.buildOptions(p.monsterId).length;
   return `<section class="pending">
@@ -121,7 +132,7 @@ function tableauZone(): string {
       const extra = `<button class="small" data-act="action" data-action="${action}" data-monster="${m.card.id}"
         ${ok ? '' : 'disabled'} title="${game.whyNot(action, m.card.id) ?? ''}">
         ⚡ ${ACTION_NAME[action]}${ok ? ` (${actionValue(action, m.card.id)})` : ''}</button>`;
-      return front(m.card, { exhausted: m.exhausted, extra });
+      return front(m.card, { exhausted: m.exhausted, extra, now: game.pointsOf(m.card) });
     })
     .join('');
 }
@@ -151,9 +162,11 @@ function render() {
     <h1>Monstres <small>prototype solo</small></h1>
     <div class="stats">
       <span>Tour <b>${game.turn}</b></span>
+      <span>Monstres <b>${game.tableau.length}/${game.goal}</b></span>
       <span>Score <b>${game.score}</b></span>
       <span>🏆 ${game.trophies}</span>
       <span>Graine ${game.seed}</span>
+      <label>Objectif <select id="goal">${[12, 7].map((g) => `<option ${g === goal ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
       <button data-act="new">Nouvelle partie</button>
     </div>
   </header>
@@ -206,8 +219,11 @@ function render() {
       <li><b>Fouiller</b> : regarde les ${BASE.fouillerLook} cartes du dessus du cimetière, prends-en ${BASE.fouillerTake} en main (idée de monstre).</li>
       <li><b>Créer</b> : construis un monstre de ta main ou de la rivière en dépensant des ressources. Les ressources payées vont au cimetière.</li>
       <li><b>Se reposer</b> : récupère tes actions, réveille tes monstres, pioche ${BASE.reposDraw} ressource. La plus vieille carte de la rivière part au cimetière.</li>
-      <li>Les <b>passifs</b> sont toujours actifs. Pour l’<b>actif</b>, pose l’action sur un monstre de sa famille (● Ramasser, ▲ Fouiller, ■ Créer, ✚ Repos) : il est épuisé jusqu’au repos.</li>
-      <li>La partie s’arrête quand la pioche est vide. Score = points des monstres + 🏆.</li>
+      <li>Pour l’<b>actif</b>, pose l’action sur un monstre de sa famille (● Ramasser, ▲ Fouiller, ■ Créer, ✚ Repos). Le <b>passif</b> d’un monstre sert toujours une <i>autre</i> action.</li>
+      <li>Un monstre activé est <b>épuisé</b> jusqu’au repos suivant : il perd aussi son passif. Un ✚ activé pendant un repos reste épuisé jusqu’au repos d’après.</li>
+      <li>Fin de tour : au-delà de ${BASE.resourceLimit} ressources, défausse l’excédent au cimetière.</li>
+      <li>Si la pioche est vide, le cimetière est remélangé.</li>
+      <li>La partie s’arrête dès que tu as <b>${game.goal} monstres</b>. Score = points des monstres (fixes ou multiplicateurs) + 🏆.</li>
     </ul>
   </details>
 
@@ -221,6 +237,9 @@ function render() {
       ? `<div class="overlay"><div class="dialog">
           <h2>Fin de partie</h2>
           <p class="big">${game.score} points</p>
+          <table class="breakdown">${game.tableau
+            .map((m) => `<tr><td>${FAM_ICON[m.card.family]} ${m.card.name}</td><td>${scoreText(m.card.score)}</td><td><b>${game.pointsOf(m.card)}</b></td></tr>`)
+            .join('')}<tr><td>🏆 Trophées</td><td></td><td><b>${game.trophies}</b></td></tr></table>
           <p>${game.tableau.length} monstre(s), ${game.trophies} 🏆, en ${game.turn - 1} tours.</p>
           <button class="primary" data-act="new">Nouvelle partie</button>
         </div></div>`
@@ -238,7 +257,7 @@ app.addEventListener('click', (ev) => {
   try {
     switch (el.dataset.act) {
       case 'new':
-        game = new Game(newSeed());
+        game = new Game(newSeed(), goal);
         break;
       case 'action': {
         const monster = el.dataset.monster === undefined ? undefined : Number(el.dataset.monster);
@@ -260,6 +279,11 @@ app.addEventListener('click', (ev) => {
         break;
       case 'build':
         game.build(id!);
+        selected = new Set();
+        break;
+      case 'discard':
+        game.discard([...selected]);
+        selected = new Set();
         break;
       case 'cancel':
         game.cancel();
@@ -268,6 +292,15 @@ app.addEventListener('click', (ev) => {
   } catch (e) {
     error = (e as Error).message;
   }
+  render();
+});
+
+app.addEventListener('change', (ev) => {
+  const el = ev.target as HTMLSelectElement;
+  if (el.id !== 'goal') return;
+  goal = Number(el.value);
+  game = new Game(newSeed(), goal);
+  selected = new Set();
   render();
 });
 

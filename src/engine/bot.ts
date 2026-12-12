@@ -26,13 +26,20 @@ function resourceValue(card: Card, need: Map<Material, number>): number {
 /** Un joueur glouton simple, pour simuler des parties et équilibrer les cartes. */
 export function botTurn(game: Game): void {
   if (game.over) return;
+  if (game.pending?.type === 'defausser') {
+    const need = neededMaterials(game);
+    const sorted = [...game.resources].sort((a, b) => resourceValue(a, need) - resourceValue(b, need));
+    game.discard(sorted.slice(0, game.pending.count).map((c) => c.id));
+    return;
+  }
 
   // 1. Créer le meilleur monstre possible.
   if (game.canPlay('creer')) {
     let best: { monsterId?: number; cardId: number; score: number } | null = null;
     for (const mid of readyFor(game, 'creer')) {
       for (const o of game.buildOptions(mid)) {
-        const score = o.card.points * 10 - o.payment.used.length - (mid === undefined ? 0 : 1);
+        const gain = game.scoreWith(o.card) - game.score;
+        const score = 10 + gain * 10 - o.payment.used.length - (mid === undefined ? 0 : 1);
         if (!best || score > best.score) best = { monsterId: mid, cardId: o.card.id, score };
       }
     }
@@ -68,7 +75,8 @@ export function botTurn(game: Game): void {
     game.play('fouiller', mid);
     const p = game.pending;
     if (p?.type === 'fouiller') {
-      const sorted = [...p.looked].sort((a, b) => b.points / b.cost.length - a.points / a.cost.length);
+      const value = (c: Card) => (game.scoreWith(c) - game.score) / c.cost.length;
+      const sorted = [...p.looked].sort((a, b) => value(b) - value(a));
       game.take(sorted.slice(0, p.take).map((c) => c.id));
     }
     return;

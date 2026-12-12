@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { botTurn } from './bot.ts';
 import { buildDeck } from './cards.ts';
-import { Game } from './game.ts';
+import { Game, monsterPoints } from './game.ts';
 import { findPayment, rulesFrom } from './payment.ts';
-import type { Card, Material } from './types.ts';
+import { FAMILY_ACTION, effectAction, type Card, type Material } from './types.ts';
 
 const res = (id: number, ...back: Material[]): Card => ({
   id,
   name: `r${id}`,
   family: 'rond',
   cost: [],
-  points: 0,
+  score: { kind: 'fixed', points: 0 },
   passive: { kind: 'rest', draw: 0 },
   active: { kind: 'rest', draw: 0 },
   back,
@@ -24,6 +24,13 @@ describe('deck', () => {
       expect(deck.filter((c) => c.family === f)).toHaveLength(12);
     for (const c of deck) expect(c.cost.length).toBeGreaterThanOrEqual(2);
     for (const c of deck) expect(c.cost.length).toBeLessThanOrEqual(4);
+  });
+
+  it('lien croisé : actif sur l’action de la famille, passif sur une autre', () => {
+    for (const c of buildDeck()) {
+      expect(effectAction(c.active), c.name).toBe(FAMILY_ACTION[c.family]);
+      expect(effectAction(c.passive), c.name).not.toBe(FAMILY_ACTION[c.family]);
+    }
   });
 });
 
@@ -60,7 +67,50 @@ describe('paiement', () => {
   });
 });
 
+describe('score', () => {
+  const deck = buildDeck();
+  const byName = (n: string) => deck.find((c) => c.name === n)!;
+
+  it('points fixes', () => {
+    expect(monsterPoints(byName('Vautrin').score, [byName('Vautrin')])).toBe(5);
+  });
+
+  it('par matériau dans le coût de ses monstres', () => {
+    // Ramasse-Os (CCM) : 1 pt par 🫀 ; Golem d'Argile (CC) ajoute deux 🫀.
+    const cards = [byName('Ramasse-Os'), byName("Golem d'Argile")];
+    expect(monsterPoints(byName('Ramasse-Os').score, cards)).toBe(4);
+  });
+
+  it('par famille et par famille différente', () => {
+    const cards = [byName('Hyène de Crypte'), byName('Rat-Glouton'), byName('Goule Pâle')];
+    expect(monsterPoints(byName('Hyène de Crypte').score, cards)).toBe(2);
+    expect(monsterPoints(byName('Mille-Poches').score, cards)).toBe(2);
+  });
+});
+
 describe('partie', () => {
+  it('un monstre épuisé perd son passif', () => {
+    const g = new Game(3);
+    const rat = buildDeck().find((c) => c.name === 'Rat-Glouton')!; // passif : Fouiller +1 regardée
+    g.tableau.push({ card: rat, exhausted: false });
+    expect(g.fouillerStats().look).toBe(4);
+    g.tableau[0].exhausted = true;
+    expect(g.fouillerStats().look).toBe(3);
+  });
+
+  it('la partie s’arrête à l’objectif de monstres', () => {
+    const g = new Game(5, 1);
+    g.resources.push(...g.river.flatMap((c) => [c]));
+    g.river.splice(0);
+    g.hand.splice(0);
+    const cheap = buildDeck().find((c) => c.name === "Golem d'Argile")!;
+    g.hand.push(cheap);
+    g.resources.push({ ...cheap, id: 900, back: ['corps'] }, { ...cheap, id: 901, back: ['corps'] });
+    g.play('creer');
+    g.build(cheap.id);
+    expect(g.over).toBe(true);
+  });
+
   it('mise en place', () => {
     const g = new Game(42);
     expect(g.river).toHaveLength(4);
@@ -89,6 +139,7 @@ describe('partie', () => {
         expect(g.totalCards).toBe(48);
       }
       expect(g.over).toBe(true);
+      expect(g.tableau.length).toBe(12);
     }
   });
 });
