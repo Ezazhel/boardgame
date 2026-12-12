@@ -26,7 +26,8 @@ const cost = (s: string): CostSlot[] => [...s].map((c) => LETTER[c]);
  * Coûts de 1 à 4. Pas de passif : un seul pouvoir, la version renforcée de l'action de sa famille,
  * plus forte quand le monstre coûte cher. Les deux monstres de départ font l'action de base.
  */
-type Def = [string, string, Effect];
+/** [nom, coût en morceaux, pouvoir, enfants à rendre] */
+type Def = [string, string, Effect, number?];
 
 /**
  * Courbe de coût, par famille de 20 : 6 à 1, 7 à 2, 4 à 3, 3 à 4. Le coût 2 est le cœur du jeu ;
@@ -52,7 +53,7 @@ const ROND: Def[] = [
   ['Hyène de Crypte', 'TPX', Re(5, 4)],
   ['Vautour Gris', 'TMX', T(Pi(2), 1)],
   ['Vautrin', 'CTP', Pi(3, 'tete')],
-  ['Mille-Poches', 'CTPM', Pi(4, 'main')],
+  ['Mille-Poches', 'CTP', T(Pi(4, 'main'), 1), 1],
   ['Grand Récupérateur', 'TTPM', Re(7, 5)],
   ['Roi des Rats', 'CCPM', T(Pi(3, 'tete'), 1)],
 ];
@@ -78,7 +79,7 @@ const TRIANGLE: Def[] = [
   ['Spectre Curieux', 'TPP', Y('croix', 2)],
   ['Grande Goule', 'CCTM', Fe(5)],
   ['Reine des Goules', 'TTPM', T(Y('triangle', 3), 1)],
-  ['Nécrophage Ancien', 'CTPP', Y('rond', 4)],
+  ['Nécrophage Ancien', 'CTP', T(Y('rond', 5), 1), 1],
 ];
 
 /** ■ Carré — Golems : Créer. */
@@ -100,7 +101,7 @@ const CARRE: Def[] = [
   ['Chimère Boulonnée', 'CPP', I('*')],
   ['Golem de Fer', 'CCM', I('*')],
   ['Horloger Mort', 'TPX', T(I('*'), 1)],
-  ['Béhémoth', 'CCTP', I('*', 2)],
+  ['Béhémoth', 'CTP', T(I('*', 2), 2), 1],
   ['Colosse', 'CTTM', T(I('*'), 2)],
   ['Golem Primordial', 'CTPP', I('*', 3)],
 ];
@@ -126,7 +127,7 @@ const CROIX: Def[] = [
   ['Sœur Requiem', 'PMM', Z(3)],
   ['Liche Endormie', 'CTPM', Z(2, 2)],
   ['Dame Blanche', 'TTMM', Z(1, 3)],
-  ['Morphée Cousu', 'CPMM', Z(4, 1)],
+  ['Morphée Cousu', 'CPM', Z(4, 2), 1],
 ];
 
 const BY_FAMILY: [Family, Def[]][] = [
@@ -158,10 +159,14 @@ export function starters(player: number): Card[] {
 export function buildDeck(): Card[] {
   const cards: Card[] = [];
   for (const [family, defs] of BY_FAMILY) {
-    for (const [name, c, effect] of defs) {
+    for (const [name, c, effect, kids] of defs) {
       const id = cards.length;
       const slots = cost(c);
-      cards.push({ id, name, family, cost: slots, fear: fearOf(slots), points: pointsOf(slots), effect, back: backFor(id) });
+      // Un enfant rendu compte comme un emplacement du coût (taille 4), et ajoute 2 points.
+      const size = Array<CostSlot>(slots.length + (kids ?? 0)).fill('any');
+      const card: Card = { id, name, family, cost: slots, fear: fearOf(size), points: pointsOf(size) + 2 * (kids ?? 0), effect, back: backFor(id) };
+      if (kids) card.kids = kids;
+      cards.push(card);
     }
   }
   return cards;

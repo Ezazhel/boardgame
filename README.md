@@ -24,6 +24,10 @@ Tu diriges une agence de monstres cousus main. But : **effrayer les enfants pas 
 quand on la sacrifie. Pas de réserve de ressources : pour créer un monstre, on **sacrifie d'autres cartes de sa main**.
 « J'ai besoin d'un ✋ : je sacrifie ma Goule ou mon Wendigo ? » **2 cartes quelconques** valent 1 morceau qui te manque.
 
+**Coût en enfants** (façon œufs de Wingspan) : un monstre par famille, parmi les plus chers, demande aussi de **rendre un enfant**
+effrayé (jeton rose dans le coût). On rend celui qui rapporte le moins : il quitte la partie (ses points et sa sorte aussi),
+et son équipe part **en retraite** : ses monstres comptent toujours. En échange, ces monstres valent 6 points.
+
 Mise en place : 80 cartes (20 par famille) en une pioche, rivière de 4 monstres, 5 cartes en main, cimetière vide.
 36 enfants en une pile, **rivière de 4 enfants**. Réserve de 12 🏆 par joueur.
 

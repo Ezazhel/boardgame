@@ -216,7 +216,9 @@ function bestBuild(game: Game, persona: Persona, by?: number) {
   for (const o of game.buildOptions(by)) {
     const pay = cheapestPayment(game, o.card, persona, by);
     if (!pay) continue;
-    const pain = pay.used.reduce((s, c) => s + sacrificeCost(game, c, persona), 0);
+    // Un enfant rendu : ses points sont perdus (son équipe, elle, compte toujours).
+    const kidLoss = game.kidsToSpend(o.card).reduce((s, k) => s + k.points, 0) * 2;
+    const pain = pay.used.reduce((s, c) => s + sacrificeCost(game, c, persona), 0) + kidLoss;
     const score = cardValue(game, o.card, persona) * 2 - pain;
     if (!best || score > best.score) best = { card: o.card, pay, score };
   }

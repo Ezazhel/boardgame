@@ -1,5 +1,5 @@
 import type { Card, Child } from '../engine/types.ts';
-import { FAM_GLYPH, FAM_LABEL, ICONS, MAT_ORDER, bonusTemplate, effectTemplate, famToken, formatEffect, matToken } from './effects.ts';
+import { FAM_GLYPH, FAM_LABEL, ICONS, MAT_ORDER, bonusTemplate, effectTemplate, famToken, formatEffect, kidToken, matToken } from './effects.ts';
 import { FAMILY_ACTION_NAME, KIND_NAME, bonusText, effectText } from './text.ts';
 
 /**
@@ -33,7 +33,7 @@ export function monsterCard(c: Card, o: CardOpts = {}): string {
   return `<div class="mc fam-${c.family} ${o.tired ? 'tired' : ''} ${o.cls ?? ''}" style="--w:${o.w ?? 150}px" data-zoom="m">
     <div class="mc-top">
       <div class="mc-rail" title="Coût : sacrifie des cartes qui donnent ces morceaux">
-        ${cost.length ? cost.map((m) => matToken(m)).join('') : '<span class="mc-start">Départ</span>'}
+        ${cost.length ? cost.map((m) => matToken(m)).join('') + kidToken().repeat(c.kids ?? 0) : '<span class="mc-start">Départ</span>'}
       </div>
       <div class="mc-main">
         <div class="mc-head">

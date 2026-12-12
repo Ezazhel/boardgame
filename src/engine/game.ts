@@ -105,6 +105,8 @@ export interface Player {
   tableau: Monster[];
   /** Enfants effrayés : tes points. */
   children: Child[];
+  /** Monstres en retraite : l'équipe d'un enfant rendu pour payer un monstre. Ils comptent au score. */
+  retired: Card[];
   trophies: number;
 }
 
@@ -145,6 +147,7 @@ export class Game {
       hand: [],
       tableau: starters(i).map((card) => ({ card, exhausted: false })),
       children: [],
+      retired: [],
       trophies: 0,
     }));
     this.refillRiver();
@@ -182,7 +185,7 @@ export class Game {
   /** Tous les monstres créés par un joueur : en jeu, et bloqués sous les enfants (sans ceux de départ). */
   monstersOf(i: number): Card[] {
     const p = this.players[i];
-    return [...p.tableau.map((m) => m.card).filter((c) => !c.starter), ...p.children.flatMap((c) => c.team)];
+    return [...p.tableau.map((m) => m.card).filter((c) => !c.starter), ...p.children.flatMap((c) => c.team), ...p.retired];
   }
   /** Points des monstres (selon leur coût), y compris ceux bloqués sous les enfants. */
   monsterScoreOf(i: number): number {
@@ -213,7 +216,7 @@ export class Game {
       this.river.length +
       this.graveyard.length +
       this.players.reduce(
-        (n, p) => n + p.hand.length + p.tableau.filter((m) => !m.card.starter).length + p.children.reduce((k, c) => k + c.team.length, 0),
+        (n, p) => n + p.hand.length + p.tableau.filter((m) => !m.card.starter).length + p.children.reduce((k, c) => k + c.team.length, 0) + p.retired.length,
         0,
       ) +
       (this.pending?.type === 'regard' ? this.pending.cards.length : 0)
@@ -311,6 +314,7 @@ export class Game {
       ['river', this.river],
     ] as const) {
       for (const card of cards) {
+        if ((card.kids ?? 0) > this.me.children.length) continue;
         // On paie avec les AUTRES cartes de la main ; par défaut on propose
         // de sacrifier les petits monstres et de garder les doubles morceaux.
         const payment = findPayment(
@@ -323,6 +327,13 @@ export class Game {
       }
     }
     return out;
+  }
+
+  /** Les enfants qu'on rendrait pour ce monstre : ceux qui rapportent le moins (le plus ancien d'abord). */
+  kidsToSpend(card: Card): Child[] {
+    const n = card.kids ?? 0;
+    if (!n) return [];
+    return [...this.me.children].sort((a, b) => a.points - b.points).slice(0, n);
   }
 
   /** Ces cartes de la main paient-elles exactement ce monstre (sans carte en trop) ? */
@@ -569,12 +580,19 @@ export class Game {
       );
       this.graveyard.push(used);
     }
+    // Coût en enfants : ils quittent la partie, leur équipe part en retraite (elle compte toujours).
+    const spent = this.kidsToSpend(opt.card);
+    for (const k of spent) {
+      this.me.children.splice(this.me.children.indexOf(k), 1);
+      this.me.retired.push(...k.team);
+    }
     this.tableau.push({ card: opt.card, exhausted: false });
     if (opt.from === 'river') this.refillRiver();
     this.say(
       `Créé : ${opt.card.name}, en sacrifiant ${opt.payment.used.map((c) => c.name).join(', ') || 'rien'}` +
         (opt.payment.swapped.length ? ` (${opt.payment.swapped.length} morceau(x) obtenu(s) en transformant 2 cartes)` : '') +
         (opt.payment.ignored.length ? `, ${opt.payment.ignored.length} matériau(x) ignoré(s)` : '') +
+        (spent.length ? `, en rendant ${spent.map((k) => `${k.name} (${k.points} pt)`).join(', ')} : son équipe part en retraite` : '') +
         (won ? `, +${won} 🏆.` : '.'),
     );
     // Créer, puis pioche 1 (après paiement : le cimetière contient les cartes sacrifiées).

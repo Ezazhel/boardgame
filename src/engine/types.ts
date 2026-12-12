@@ -81,6 +81,11 @@ export interface Card {
   family: Family;
   /** Matériaux à payer (1 à 4) ; « any » = n'importe quel matériau. */
   cost: CostSlot[];
+  /**
+   * Enfants à rendre en plus des morceaux (façon œufs de Wingspan) : on rend un enfant effrayé,
+   * il quitte la partie (ses points et sa sorte aussi) ; son équipe part en retraite et compte toujours.
+   */
+  kids?: number;
   /** Frayeur qu'apporte ce monstre dans une mission (1 à 3, selon son coût). */
   fear: number;
   /** Points en fin de partie (0 à 3, selon son coût) : un gros monstre vaut un enfant moyen. */

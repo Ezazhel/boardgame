@@ -42,13 +42,16 @@ describe('deck', () => {
   it('courbe de coût 2 > 1 > 3 > 4 dans chaque famille : 7, 6, 4, 3', () => {
     const deck = buildDeck();
     for (const f of ['rond', 'triangle', 'carre', 'croix']) {
-      const n = (k: number) => deck.filter((c) => c.family === f && c.cost.length === k).length;
+      const n = (k: number) => deck.filter((c) => c.family === f && c.cost.length + (c.kids ?? 0) === k).length;
       expect([n(1), n(2), n(3), n(4)], f).toEqual([6, 7, 4, 3]);
     }
   });
 
   it('un monstre à 4 vaut 4 points', () => {
-    for (const c of buildDeck()) expect(c.points).toBe(c.cost.length === 4 ? 4 : c.cost.length - 1);
+    for (const c of buildDeck()) {
+      const size = c.cost.length + (c.kids ?? 0);
+      expect(c.points, c.name).toBe((size === 4 ? 4 : size - 1) + 2 * (c.kids ?? 0));
+    }
   });
 
   it('chaque carte donne un seul morceau ; 5 de chaque morceau par famille', () => {
@@ -128,8 +131,9 @@ describe('enfants', () => {
 
   it('Frayeur des monstres : 1 (coût 1-2), 2 (coût 3), 3 (coût 4) ; points : 0, 1, 2, 4', () => {
     for (const c of deck) {
-      expect(c.fear, c.name).toBe(c.cost.length <= 2 ? 1 : c.cost.length - 1);
-      expect(c.points, c.name).toBe([0, 0, 1, 2, 4][c.cost.length]);
+      const size = c.cost.length + (c.kids ?? 0);
+      expect(c.fear, c.name).toBe(size <= 2 ? 1 : size - 1);
+      expect(c.points, c.name).toBe([0, 0, 1, 2, 4][size] + 2 * (c.kids ?? 0));
     }
   });
 
@@ -464,6 +468,32 @@ describe('partie', () => {
     k.tableau.push({ card: vautour, exhausted: false });
     k.play('piocher', vautour.id);
     expect(k.trophies).toBe(1);
+  });
+
+  it('coût en enfant : une carte par famille ; on rend l’enfant qui rapporte le moins, son équipe part en retraite', () => {
+    for (const f of ['rond', 'triangle', 'carre', 'croix'])
+      expect(deck.filter((c) => c.family === f && c.kids).map((c) => c.cost.length), f).toEqual([3]);
+    const g = new Game(35);
+    const mp = byName('Mille-Poches'); // CTP + 1 enfant, 6 pts
+    expect(mp.points).toBe(6);
+    const parts = (['corps', 'tete', 'pied'] as const).map((m, i) => ({ ...mp, id: 950 + i, kids: undefined, back: [m] }));
+    g.hand.splice(0, g.hand.length, mp, ...parts);
+    expect(g.buildOptions(CREER).some((o) => o.card.id === mp.id)).toBe(false); // pas d'enfant à rendre
+    const asticot = byName('Asticot');
+    g.players[0].children.push(kid(1, 4, { team: [asticot] }), kid(2, 2, { kind: 'menteur' }));
+    const before = g.totalCards;
+    g.play('creer', CREER);
+    g.build(mp.id);
+    expect(g.players[0].children.map((k) => k.id)).toEqual([501]); // le moins cher (2 pts) est rendu
+    expect(g.totalCards).toBe(before);
+    const h2 = new Game(36);
+    h2.hand.splice(0, h2.hand.length, mp, ...parts);
+    h2.players[0].children.push(kid(3, 1, { team: [asticot] }));
+    h2.play('creer', CREER);
+    h2.build(mp.id);
+    expect(h2.players[0].children).toHaveLength(0);
+    expect(h2.players[0].retired.map((c) => c.name)).toEqual(['Asticot']); // l'équipe compte toujours
+    expect(h2.monstersOf(0).map((c) => c.name)).toContain('Asticot');
   });
 
   it('la réserve de trophées vide termine la partie', () => {

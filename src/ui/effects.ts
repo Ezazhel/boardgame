@@ -63,6 +63,11 @@ export const ICONS: Record<string, string> = {
   ),
   bolt: svg('<path d="M13.5 2 4 13.5h6.5L9 22l10-12.5h-6.5Z"></path>', 'fill="#f2c14e" stroke="#2b2320" stroke-width="1.3" stroke-linejoin="round"', 'ico bolt'),
   tap: svg('<path d="M5 17A8 8 0 0 1 18 8"></path><path d="M19 3v5.5h-5.5"></path>', 'fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"'),
+  /** Un enfant : tête et corps (le coût « rends un enfant effrayé »). */
+  kid: svg(
+    '<circle cx="12" cy="7" r="4"></circle><path d="M4.5 21a7.5 7.5 0 0 1 15 0Z"></path>',
+    'fill="currentColor"',
+  ),
   scissors: svg(
     '<circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M8.2 7.8 20 18M8.2 16.2 20 6"></path>',
     'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"',
@@ -131,3 +136,6 @@ export function bonusTemplate(b: ChildBonus): string {
       return '{create}';
   }
 }
+
+/** Le jeton « rends un enfant effrayé », dans la colonne de coût. */
+export const kidToken = (cls = '') => `<span class="tok kidcost ${cls}" title="Rends un enfant que tu as effrayé : il quitte la partie (son équipe part en retraite et compte toujours)">${ICONS.kid}</span>`;
