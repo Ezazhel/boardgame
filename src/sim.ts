@@ -3,6 +3,10 @@
 // - tables : rush petites / rush trophées / glouton, places tournantes.
 import { botTurn, PERSONA_NAME, PERSONAS, type Persona } from './engine/bot.ts';
 import { Game } from './engine/game.ts';
+import { VARIANT } from './engine/types.ts';
+
+// RAMP=1 npm run sim : la variante « ramp » (voir VARIANT).
+if (process.env.RAMP) VARIANT.ramp = true;
 
 const n = Number(process.argv[2] ?? 1000);
 
@@ -126,3 +130,5 @@ versus(['petites', 'trophees', 'glouton']);
 versus(['petites', 'trophees']);
 versus(['petites', 'glouton']);
 versus(['trophees', 'glouton']);
+versus(['moteur', 'trophees']);
+versus(['moteur', 'petites']);

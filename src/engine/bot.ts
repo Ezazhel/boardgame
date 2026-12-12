@@ -1,20 +1,31 @@
 import { collectionScore, phobiaMet, type DrawFrom, type Game } from './game.ts';
 import { findPayment, type Payment } from './payment.ts';
-import { type ActionId, type Card, type Child, type Material, type Monster } from './types.ts';
+import { FAMILY_ACTION, VARIANT, type ActionId, type Card, type Child, type Family, type Material, type Monster } from './types.ts';
 
 /**
  * Personas de bot, pour simuler des stratégies :
  * - glouton : de gros monstres effrayants, les enfants qui rapportent le plus ;
  * - petites : beaucoup de petits monstres pas chers, les enfants faciles ;
- * - trophees : cherche les Dormeurs qui donnent des 🏆.
+ * - trophees : cherche les Dormeurs qui donnent des 🏆 ;
+ * - moteur : mise sur une famille (celle dont il a le plus de monstres), garde ses monstres prêts
+ *   (il ne les envoie pas en mission) et prend les passifs ∞.
  */
-export type Persona = 'glouton' | 'petites' | 'trophees';
-export const PERSONAS: Persona[] = ['glouton', 'petites', 'trophees'];
+export type Persona = 'glouton' | 'petites' | 'trophees' | 'moteur';
+export const PERSONAS: Persona[] = ['glouton', 'petites', 'trophees', 'moteur'];
 export const PERSONA_NAME: Record<Persona, string> = {
   glouton: 'Glouton',
   petites: 'Rush petites cartes',
   trophees: 'Rush trophées',
+  moteur: 'Moteur',
 };
+
+/** La famille sur laquelle le bot « moteur » mise : celle dont il a le plus de monstres (tableau, puis main). */
+export function engineFamily(game: Game): Family {
+  const n: Record<Family, number> = { rond: 0.5, carre: 0.4, triangle: 0, croix: 0 };
+  for (const m of game.tableau) if (!m.card.starter) n[m.card.family] += 2;
+  for (const c of game.hand) n[c.family] += 0.3;
+  return (Object.keys(n) as Family[]).reduce((a, b) => (n[b] > n[a] ? b : a));
+}
 
 /** Qui peut faire cette action : sans monstre (Envoyer, Repos), puis les monstres prêts de la bonne famille. */
 function actors(game: Game, action: ActionId): (number | undefined)[] {
@@ -76,6 +87,13 @@ function cardValue(game: Game, card: Card, persona: Persona): number {
       return base + (n <= 2 ? 3 : n === 3 ? 0 : -2);
     case 'trophees':
       return base * 0.6 + trophyPotential(card) + (card.cost.includes('any') ? 0.5 : 0);
+    case 'moteur': {
+      // Chaque monstre de plus dans la famille du moteur ajoute un bonus à chaque activation (variante).
+      const f = engineFamily(game);
+      const own = card.family === f ? 4 + (VARIANT.ramp ? 2 : 0) : 0;
+      const passive = card.effect.kind === 'passive' ? 3 : 0;
+      return base * 0.8 + own + passive + (n <= 2 ? 1 : 0);
+    }
   }
 }
 
@@ -130,14 +148,16 @@ interface Mission {
 }
 
 /** Ce qu'on perd en envoyant ce monstre : il ne revient pas (ses points restent, ses pouvoirs partent). */
-const lossOf = (card: Card) => powerValue(card) + 0.5;
+const baseLoss = (card: Card) => powerValue(card) + 0.5;
 
 /**
  * L'équipe la plus économe pour cet enfant : on prend d'abord un monstre qui remplit la phobie
  * (si la Goule activée ne la donne pas), puis les plus rentables (Frayeur / perte),
  * puis on retire ceux qui ne servent à rien. La Goule activée reste en retrait.
  */
-function teamFor(game: Game, child: Child, by?: number): number[] | null {
+function teamFor(game: Game, child: Child, by?: number, keep?: Family): number[] | null {
+  // Le moteur garde sa famille : il ne l'envoie qu'en dernier recours.
+  const lossOf = (c: Card) => baseLoss(c) + (keep && c.family === keep ? 6 : 0) + (c.effect.kind === 'passive' ? 4 : 0);
   const pool = game.senders(by);
   const bonus = game.envoyerBonus(by);
   const symbols = game.envoyerSymbols(by);
@@ -163,11 +183,18 @@ function teamFor(game: Game, child: Child, by?: number): number[] | null {
 
 function bestMission(game: Game, persona: Persona): Mission | null {
   let best: Mission | null = null;
+  const keep = persona === 'moteur' ? engineFamily(game) : undefined;
+  // Variante : seul le plus effrayant reste sous l'enfant, les autres reviennent.
+  const lost = (ids: number[]) => {
+    const cards = ids.map((id) => game.monster(id)!.card);
+    const stays = VARIANT.ramp ? [...cards].sort((a, b) => b.fear - a.fear).slice(0, 1) : cards;
+    return stays.reduce((s, c) => s + baseLoss(c) + (keep && c.family === keep ? 6 : 0), 0);
+  };
   for (const by of actors(game, 'envoyer')) {
     for (const child of game.kidRiver) {
-      const ids = teamFor(game, child, by);
+      const ids = teamFor(game, child, by, keep);
       if (!ids) continue;
-      const loss = ids.reduce((s, id) => s + lossOf(game.monster(id)!.card), 0);
+      const loss = lost(ids);
       const gain = child.points + (child.bonus ? 1.5 : 0);
       const worth = persona === 'petites' ? gain * 2 + 3 : gain * 3;
       const score = worth - loss * 1.2 - (by === undefined ? 0 : 0.5);
@@ -275,6 +302,9 @@ const REST_WHEN_EXHAUSTED = 3;
 export function botTurn(game: Game, persona: Persona = 'glouton'): void {
   if (game.over) return;
 
+  // 0. Moteur : faire tourner sa famille quand plusieurs de ses monstres sont prêts.
+  if (persona === 'moteur' && engineTurn(game)) return resolve(game, persona);
+
   // 1. Effrayer un enfant, si une équipe prête le peut.
   const mission = bestMission(game, persona);
   if (mission && mission.score > 2) {
@@ -307,6 +337,41 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
 
   // 4. Se reposer : les monstres redeviennent prêts.
   rest(game, persona);
+}
+
+/**
+ * Le moteur active sa famille quand au moins 2 de ses monstres sont prêts (l'activé + un bonus),
+ * en activant le plus fort. Renvoie vrai s'il a joué.
+ */
+function engineTurn(game: Game): boolean {
+  const f = engineFamily(game);
+  const action = FAMILY_ACTION[f];
+  const ready = game.tableau.filter((m) => !m.exhausted && m.card.family === f && m.card.effect.kind !== 'passive');
+  if (ready.length < 2) return false;
+  const by = ready.sort((a, b) => powerValue(b.card) - powerValue(a.card))[0].card.id;
+  if (!game.canPlay(action, by)) return false;
+  switch (action) {
+    case 'piocher':
+      if (game.hand.length >= 9) return false;
+      game.play('piocher', by);
+      return true;
+    case 'creer': {
+      const b = bestBuild(game, 'moteur', by);
+      if (!b || b.score <= -1) return false;
+      game.play('creer', by);
+      game.build(b.card.id, b.pay.used.map((c) => c.id));
+      return true;
+    }
+    case 'envoyer': {
+      const m = bestMission(game, 'moteur');
+      if (!m || m.score <= 0) return false;
+      game.play('envoyer', m.by);
+      game.send(m.child.id, m.ids);
+      return true;
+    }
+    case 'repos':
+      return false;
+  }
 }
 
 /** Se reposer, avec le meilleur Dormeur s'il y en a un. */
