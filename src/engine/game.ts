@@ -37,8 +37,6 @@ export const SETUP = {
   sameKindToEnd: 3,
   /** Réserve de trophées 🏆 par joueur : vide, la partie s'arrête. */
   trophiesPerPlayer: 12,
-  /** 🏆 au plus sur l'enfant qui attend. */
-  waitingTrophiesMax: 3,
 } as const;
 
 /**
@@ -506,12 +504,10 @@ export class Game {
     child.team = team.map((m) => m.card);
     this.tableau = this.tableau.filter((m) => !team.includes(m));
     this.me.children.push(child);
-    this.me.trophies += child.trophies;
     this.refillKids();
-    const bonus = child.trophies ? `, +${child.trophies} 🏆 (il attendait)` : '';
     const lead = p.monsterId === undefined ? '' : ` (avec ${this.monster(p.monsterId)!.card.name})`;
     this.say(
-      `${team.map((m) => m.card.name).join(' + ')}${lead} ${team.length > 1 ? 'effraient' : 'effraie'} ${child.name} (Frayeur ${fear}) : +${child.points}${bonus}. ` +
+      `${team.map((m) => m.card.name).join(' + ')}${lead} ${team.length > 1 ? 'effraient' : 'effraie'} ${child.name} (Frayeur ${fear}) : +${child.points}. ` +
         `${team.length > 1 ? 'Ils restent bloqués' : 'Il reste bloqué'} sous l’enfant.`,
     );
     this.pending = null;
@@ -698,10 +694,6 @@ export class Game {
         return;
       }
       this.round++;
-      // Façon Century : l'enfant qui attend depuis le plus longtemps prend 1 🏆 à chaque tour de table
-      // (jusqu'à 3). Ces 🏆 ne viennent pas de la réserve : ils ne rapprochent pas la fin.
-      const oldest = this.kidRiver[0];
-      if (oldest && oldest.trophies < SETUP.waitingTrophiesMax) oldest.trophies++;
     }
   }
 

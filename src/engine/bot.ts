@@ -160,7 +160,7 @@ function bestMission(game: Game, persona: Persona): Mission | null {
       const ids = teamFor(game, child, by);
       if (!ids) continue;
       const loss = ids.reduce((s, id) => s + lossOf(game.monster(id)!.card), 0);
-      const gain = child.points + child.trophies + (child.bonus ? 1.5 : 0);
+      const gain = child.points + (child.bonus ? 1.5 : 0);
       const worth = persona === 'petites' ? gain * 2 + 3 : gain * 3;
       const score = worth - loss * 1.2 - (by === undefined ? 0 : 0.5);
       if (!best || score > best.score) best = { by, child, ids, score };

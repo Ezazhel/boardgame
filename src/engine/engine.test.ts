@@ -35,8 +35,20 @@ describe('deck', () => {
     expect(deck).toHaveLength(80);
     for (const f of ['rond', 'triangle', 'carre', 'croix'])
       expect(deck.filter((c) => c.family === f)).toHaveLength(20);
-    for (const c of deck) expect(c.cost.length).toBeGreaterThanOrEqual(c.family === 'croix' ? 3 : 1);
+    for (const c of deck) expect(c.cost.length).toBeGreaterThanOrEqual(1);
     for (const c of deck) expect(c.cost.length).toBeLessThanOrEqual(4);
+  });
+
+  it('courbe de coût 2 > 1 > 3 > 4 dans chaque famille : 7, 6, 4, 3', () => {
+    const deck = buildDeck();
+    for (const f of ['rond', 'triangle', 'carre', 'croix']) {
+      const n = (k: number) => deck.filter((c) => c.family === f && c.cost.length === k).length;
+      expect([n(1), n(2), n(3), n(4)], f).toEqual([6, 7, 4, 3]);
+    }
+  });
+
+  it('un monstre à 4 vaut 4 points', () => {
+    for (const c of buildDeck()) expect(c.points).toBe(c.cost.length === 4 ? 4 : c.cost.length - 1);
   });
 
   it('chaque carte donne un seul morceau ; 5 de chaque morceau par famille', () => {
@@ -97,7 +109,6 @@ const kid = (id: number, fear: number, extra: Partial<Child> = {}): Child => ({
   kind: 'gourmand',
   fear,
   points: fear,
-  trophies: 0,
   team: [],
   ...extra,
 });
@@ -115,10 +126,10 @@ describe('enfants', () => {
     expect(new Set(kids.map((k) => k.bonus?.kind).filter(Boolean)).size).toBe(4);
   });
 
-  it('Frayeur des monstres : 1 (coût 1-2), 2 (coût 3), 3 (coût 4) ; points : coût − 1', () => {
+  it('Frayeur des monstres : 1 (coût 1-2), 2 (coût 3), 3 (coût 4) ; points : 0, 1, 2, 4', () => {
     for (const c of deck) {
       expect(c.fear, c.name).toBe(c.cost.length <= 2 ? 1 : c.cost.length - 1);
-      expect(c.points, c.name).toBe(c.cost.length - 1);
+      expect(c.points, c.name).toBe([0, 0, 1, 2, 4][c.cost.length]);
     }
   });
 
@@ -205,7 +216,7 @@ describe('partie', () => {
 
   it('Envoyer : la Frayeur et la phobie ; l’équipe reste bloquée sous l’enfant et compte au score', () => {
     const g = new Game(20);
-    const vautrin = byName('Vautrin'); // ● coût 4 : 😱3, 3 pts
+    const vautrin = byName('Roi des Rats'); // ● coût 4 : 😱3, 4 pts
     const asticot = byName('Asticot'); // ● coût 1 : 😱1, 0 pt
     const goule = byName('Goule Pâle'); // ▲ coût 1 : 😱1
     g.tableau.push(...[vautrin, asticot, goule].map((card) => ({ card, exhausted: false })));
@@ -221,29 +232,29 @@ describe('partie', () => {
     expect(child.team.map((c) => c.id)).toEqual([vautrin.id, asticot.id]);
     expect(g.tableau.map((m) => m.card.id)).toEqual([PIOCHE, CREER, goule.id]); // ils ne reviennent pas
     expect(g.childScoreOf(0)).toBe(4);
-    expect(g.monsterScoreOf(0)).toBe(3); // Vautrin compte toujours
+    expect(g.monsterScoreOf(0)).toBe(4); // il compte toujours
   });
 
   it('une Goule s’active (grisée), son bonus s’ajoute, puis seule l’équipe part', () => {
     const g = new Game(21);
-    const grande = byName('Grande Goule'); // Mission +4 😱
-    const vautrin = byName('Vautrin'); // 😱3
+    const grande = byName('Grande Goule'); // Mission +5 😱
+    const vautrin = byName('Roi des Rats'); // 😱3
     g.tableau.push({ card: grande, exhausted: false }, { card: vautrin, exhausted: false });
-    g.kidRiver = [kid(1, 7)];
+    g.kidRiver = [kid(1, 8)];
     g.play('envoyer', grande.id);
     expect(g.monster(grande.id)!.exhausted).toBe(true);
-    expect(g.teamFear([vautrin.id], grande.id)).toBe(7);
+    expect(g.teamFear([vautrin.id], grande.id)).toBe(8);
     expect(g.whyNotSend(501, [])).toMatch(/au moins un monstre/);
     expect(g.whyNotSend(501, [grande.id, vautrin.id])).toMatch(/ne part pas/);
     g.send(501, [vautrin.id]);
     expect(g.monster(grande.id)!.exhausted).toBe(true);
-    expect(g.players[0].children[0].team.map((c) => c.name)).toEqual(['Vautrin']);
+    expect(g.players[0].children[0].team.map((c) => c.name)).toEqual(['Roi des Rats']);
   });
 
   it('annuler une mission rend la Goule activée', () => {
     const g = new Game(24);
     const grande = byName('Grande Goule');
-    g.tableau.push({ card: grande, exhausted: false }, { card: byName('Vautrin'), exhausted: false });
+    g.tableau.push({ card: grande, exhausted: false }, { card: byName('Roi des Rats'), exhausted: false });
     g.play('envoyer', grande.id);
     g.cancel();
     expect(g.monster(grande.id)!.exhausted).toBe(false);
@@ -266,7 +277,7 @@ describe('partie', () => {
   it('bonus ⚡ des enfants : pioche, réactive, regarde, crée', () => {
     const setup = (seed: number, bonus: Child['bonus']) => {
       const g = new Game(seed);
-      const vautrin = byName('Vautrin');
+      const vautrin = byName('Roi des Rats');
       g.tableau.push({ card: vautrin, exhausted: false });
       g.monster(PIOCHE)!.exhausted = true;
       g.kidRiver = [kid(1, 1, { bonus }), kid(2, 9)];
@@ -306,10 +317,6 @@ describe('partie', () => {
     expect(g.totalCards).toBe(80);
   });
 
-  it('les Dormeurs coûtent 3 ou 4', () => {
-    for (const c of deck) if (c.family === 'croix') expect(c.cost.length, c.name).toBeGreaterThanOrEqual(3);
-  });
-
   it('❔ se paie avec n’importe quel matériau', () => {
     const asticot = byName('Asticot');
     expect(asticot.cost).toEqual(['any']);
@@ -319,8 +326,8 @@ describe('partie', () => {
 
   it('main unique : on paie en sacrifiant les cartes de son choix', () => {
     const g = new Game(16);
-    const big = byName('Vautrin'); // CCTP
-    const parts = (['corps', 'corps', 'tete', 'pied', 'pied'] as const).map((m, i) => ({ ...big, id: 900 + i, name: `m${i}`, back: [m] }));
+    const big = byName('Roi des Rats'); // CCPM
+    const parts = (['corps', 'corps', 'main', 'pied', 'pied'] as const).map((m, i) => ({ ...big, id: 900 + i, name: `m${i}`, back: [m] }));
     g.hand.splice(0, g.hand.length, big, ...parts);
     g.play('creer', CREER);
     // 5 cartes pour 4 morceaux : une en trop, ça ne paie pas « exactement ».
@@ -337,9 +344,9 @@ describe('partie', () => {
   it('un Golem renforcé ignore un morceau', () => {
     const g = new Game(17);
     const golem = byName("Golem d'Argile"); // Créer : ignore 1 Corps
-    const big = byName('Vautrin'); // CCTP
+    const big = byName('Roi des Rats'); // CCPM
     g.tableau.push({ card: golem, exhausted: false });
-    const parts = (['corps', 'tete', 'pied'] as const).map((m, i) => ({ ...big, id: 910 + i, back: [m] }));
+    const parts = (['corps', 'main', 'pied'] as const).map((m, i) => ({ ...big, id: 910 + i, back: [m] }));
     g.hand.splice(0, g.hand.length, big, ...parts);
     expect(g.buildOptions(CREER).some((o) => o.card.id === big.id)).toBe(false);
     g.play('creer', golem.id);
@@ -390,7 +397,7 @@ describe('partie', () => {
   it('3 enfants d’une même sorte terminent la partie', () => {
     const g = new Game(46);
     g.players[0].children.push(kid(8, 2), kid(9, 2));
-    const vautrin = byName('Vautrin');
+    const vautrin = byName('Roi des Rats');
     const colosse = byName('Colosse');
     g.tableau.push({ card: vautrin, exhausted: false }, { card: colosse, exhausted: false });
     g.kidRiver = [kid(1, 2, { kind: 'menteur' }), kid(2, 2)];
@@ -408,32 +415,14 @@ describe('partie', () => {
     const g = new Game(47);
     const kinds = ['gourmand', 'menteur', 'capricieux'] as const;
     g.players[0].children.push(...kinds.map((kind, i) => kid(10 + i, 2, { kind })));
-    const vautrin = byName('Vautrin');
+    const vautrin = byName('Roi des Rats');
     g.tableau.push({ card: vautrin, exhausted: false });
     g.kidRiver = [kid(1, 2, { kind: 'vandale' })];
     g.play('envoyer');
     g.send(501, [vautrin.id]);
     expect(g.endReason).toBe('tu as effrayé un enfant de chaque sorte');
-    // Score = enfants + monstres (Vautrin bloqué : 3) + collection + 🏆
-    expect(g.scoreOf(0)).toBe(4 * 2 + 3 + 0 + g.players[0].trophies);
-  });
-
-  it('l’enfant le plus ancien prend 1 🏆 par tour de table ; on les gagne en l’effrayant', () => {
-    const g = new Game(48, ['Ana', 'Bob']);
-    const oldest = g.kidRiver[0];
-    rest(g);
-    expect(oldest.trophies).toBe(0); // le tour de table n'est pas fini
-    rest(g);
-    expect(oldest.trophies).toBe(1);
-    for (let i = 0; i < 6; i++) rest(g);
-    expect(oldest.trophies).toBe(3); // 3 au plus
-    g.current = 0;
-    const vautrin = byName('Vautrin');
-    g.tableau.push({ card: vautrin, exhausted: false });
-    g.kidRiver[0] = { ...oldest, fear: 2, phobia: undefined, bonus: undefined };
-    g.play('envoyer');
-    g.send(oldest.id, [vautrin.id]);
-    expect(g.players[0].trophies).toBe(3);
+    // Score = enfants + monstres (Roi des Rats bloqué : 4) + collection + 🏆
+    expect(g.scoreOf(0)).toBe(4 * 2 + 4 + 0 + g.players[0].trophies);
   });
 
   it('la réserve de trophées vide termine la partie', () => {

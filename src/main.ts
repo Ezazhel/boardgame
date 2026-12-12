@@ -27,8 +27,10 @@ let error = '';
 let playerName = localStorage.getItem('monstres.name') ?? '';
 /** Partie contre l'automate : son style de jeu (null = pas d'automate). */
 let automate: Persona | null = null;
-/** Ce que l'automate vient de faire (lignes du journal de son dernier tour). */
-let automateDid: string[] = [];
+/** Le journal de l'automate : ses tours, du plus récent au plus ancien. */
+let automateLog: { round: number; lines: string[] }[] = [];
+/** Le journal complet de l'automate est déplié. */
+let automateLogOpen = false;
 let automateTimer = 0;
 /** Délai avant le tour de l'automate, pour voir le plateau changer. */
 const AUTOMATE_DELAY = 900;
@@ -155,7 +157,6 @@ const rules = () => `<ul>
   <li><b>⚡ Bonus immédiat</b> de certains enfants, quand tu les effraies : une 2e action dans le tour.</li>
   <li><b>Se reposer</b> : tes monstres redeviennent prêts, prends ${BASE.reposCards} carte, puis redescends à ${BASE.handLimit}. Un <b>✚ Dormeur</b> donne plus.</li>
   <li><b>Collection</b> de monstres (créés ou sous les enfants) : dans une famille, le ${COLLECTION.sameFrom}e et les suivants +${COLLECTION.same} ; chaque série ● ▲ ■ ✚ +${COLLECTION.set}.</li>
-  <li>L’enfant qui attend depuis le plus longtemps prend 1 🏆 par tour de table (${SETUP.waitingTrophiesMax} au plus).</li>
   <li>Fin : <b>${SETUP.sameKindToEnd} enfants d’une sorte</b> ou <b>un de chaque sorte</b> (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}), plus d’enfants, ou réserve de 🏆 vide. En multi, on finit le tour de table.</li>
   <li>Score = enfants + points des monstres + collection + 🏆.</li>
 </ul>
@@ -266,7 +267,7 @@ function renderGame(g: Game) {
   </header>
   ${error ? `<div class="error">${error}</div>` : ''}
   ${status && net ? `<div class="status">${status}</div>` : ''}
-  ${automate && automateDid.length ? `<div class="automate-did"><b>L’automate a joué :</b> ${automateDid.map((l) => l.replace(/^\[T\d+\] (Automate · )?/, '')).join(' · ')}</div>` : ''}
+  ${automate ? automateZone() : ''}
   ${playersZone(g)}
 
   <section class="row-kids">
@@ -368,6 +369,20 @@ function renderHome() {
   </div>`;
 }
 
+/** Le bandeau de l'automate : son dernier tour, et son journal complet à déplier. */
+function automateZone(): string {
+  if (!automateLog.length) return '';
+  const clean = (l: string) => l.replace(/^\[T\d+\] (Automate · )?/, '').replace(/\btes\b/g, 'ses');
+  const turn = (t: { round: number; lines: string[] }) =>
+    `<li><b>Tour ${t.round}</b><ul>${t.lines.map((l) => `<li>${clean(l)}</li>`).join('')}</ul></li>`;
+  const [last] = automateLog;
+  return `<div class="automate-did">
+    <div class="automate-last"><span><b>L’automate a joué (tour ${last.round}) :</b> ${last.lines.map(clean).join(' · ')}</span>
+      <button class="ghost small" data-act="automate-log">${automateLogOpen ? 'Masquer' : `Journal de l’automate (${automateLog.length} tours)`}</button></div>
+    ${automateLogOpen ? `<ol class="automate-log">${automateLog.map(turn).join('')}</ol>` : ''}
+  </div>`;
+}
+
 function render() {
   if (game) renderGame(game);
   else renderHome();
@@ -381,12 +396,13 @@ function scheduleAutomate() {
     automateTimer = 0;
     if (!automate || !game || game.over || game.current === seat) return;
     const before = game.log.length;
+    const round = game.round;
     try {
       botTurn(game, automate);
     } catch (e) {
       error = `L’automate s’est trompé : ${(e as Error).message}`;
     }
-    automateDid = game.log.slice(0, game.log.length - before).reverse();
+    automateLog.unshift({ round, lines: game.log.slice(0, game.log.length - before).reverse() });
     render();
   }, AUTOMATE_DELAY);
 }
@@ -450,7 +466,8 @@ function goHome() {
   clearTimeout(automateTimer);
   automateTimer = 0;
   automate = null;
-  automateDid = [];
+  automateLog = [];
+  automateLogOpen = false;
   net?.leave();
   net = null;
   game = null;
@@ -484,7 +501,8 @@ app.addEventListener('click', (ev) => {
         if (!readName()) break;
         const chosen = (document.getElementById('persona') as HTMLSelectElement).value as Persona | '';
         automate = chosen || PERSONAS[Math.floor(Math.random() * PERSONAS.length)];
-        automateDid = [];
+        automateLog = [];
+        automateLogOpen = false;
         game = new Game(newSeed(), [playerName, 'Automate']);
         seat = 0;
         break;
@@ -503,6 +521,9 @@ app.addEventListener('click', (ev) => {
         break;
       case 'home':
         goHome();
+        break;
+      case 'automate-log':
+        automateLogOpen = !automateLogOpen;
         break;
       case 'action': {
         const monster = el.dataset.monster === undefined ? undefined : Number(el.dataset.monster);

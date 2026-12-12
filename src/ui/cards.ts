@@ -75,7 +75,6 @@ export function childCard(k: Child, o: CardOpts = {}): string {
           ${k.bonus ? `${ICONS.bolt}<b>:</b>${formatEffect(bonusTemplate(k.bonus))}` : ''}
         </div>
         <div class="cc-right">
-          ${k.trophies ? `<span class="waiting" title="Trophées en attente : tu les gagnes en l’effrayant">${ICONS.trophy}+${k.trophies}</span>` : ''}
           ${diamond(k.points)}
         </div>
       </div>

@@ -111,8 +111,6 @@ export interface Child {
   bonus?: ChildBonus;
   /** Points rapportés. */
   points: number;
-  /** 🏆 posés dessus tant qu'il attend dans la rivière : on les gagne en l'effrayant. */
-  trophies: number;
   /** Une fois effrayé : les monstres de l'équipe, bloqués sous lui (ils comptent au score). */
   team: Card[];
 }

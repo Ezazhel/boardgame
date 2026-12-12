@@ -27,14 +27,12 @@ quand on la sacrifie. Pas de réserve de ressources : pour créer un monstre, on
 Mise en place : 80 cartes (20 par famille) en une pioche, rivière de 4 monstres, 5 cartes en main, cimetière vide.
 36 enfants en une pile, **rivière de 4 enfants**. Réserve de 12 🏆 par joueur.
 
-Chaque monstre a une **Frayeur 😱** : 1 (coût 1-2), 2 (coût 3), 3 (coût 4), et rapporte des points en fin de partie (coût − 1 : 0 à 3).
+Chaque monstre a une **Frayeur 😱** : 1 (coût 1-2), 2 (coût 3), 3 (coût 4), et rapporte des points en fin de partie (0, 1, 2 pour un coût de 1, 2, 3 ; 4 pour un coût de 4).
+Répartition par famille : 6 cartes à 1, 7 à 2, 4 à 3, 3 à 4 — les chères sont rares et fortes.
 Chaque enfant a une Frayeur à atteindre (1 à 6), parfois une **famille dont il a peur** (l'équipe doit en compter un),
 parfois un **bonus immédiat ⚡** quand on l'effraie (pioche, regarde/garde, réactive un monstre, crée un monstre : une 2e action
 dans le tour), et des points (sa Frayeur, +1 avec une peur, −1 avec un bonus). Il y a **4 sortes** d'enfants, 9 de chaque :
 🍭 Gourmand, 🤥 Menteur, 😤 Capricieux, 🖍️ Vandale.
-
-À chaque tour de table, l'enfant qui attend depuis le plus longtemps (le plus à gauche) prend **1 🏆** (3 au plus, hors réserve) :
-celui qui l'effraie les gagne. Façon Century, ça évite qu'un enfant difficile bloque la rivière.
 
 Chacun commence avec **deux monstres de départ** (façon Century) : un ● Charognard (Pioche 2) et un ■ Golem (Créer).
 Chaque monstre créé donne une action de plus. À ton tour, fais **une** action :

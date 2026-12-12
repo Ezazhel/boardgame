@@ -201,8 +201,6 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
 .cc-bonus .ico { width: 1.6em; height: 1.6em; }
 .cc-bonus .ico.bolt { width: 1.5em; height: 1.5em; }
 .cc-right { display: flex; align-items: center; gap: 0.5em; }
-.waiting { display: inline-flex; align-items: center; gap: 0.25em; font-weight: 700; color: #8a5a12; font-size: 1.05em; }
-.waiting .ico { width: 1.3em; height: 1.3em; }
 .cc .diamond { width: 2.6em; height: 2.6em; }
 .cc .diamond b { font-size: 1.25em; }
 
@@ -231,3 +229,8 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
 
 /* Ce que l'automate vient de jouer */
 .automate-did { margin: 0 0 0.5rem; padding: 0.45rem 0.8rem; border-radius: 10px; background: rgba(143, 208, 255, 0.12); border-left: 4px solid #8fd0ff; font-size: 0.9rem; }
+.automate-last { display: flex; align-items: center; gap: 1rem; justify-content: space-between; }
+.automate-did button.small { flex: none; padding: 0.25rem 0.7rem; font-size: 0.8rem; min-height: 0; }
+.automate-log { margin: 0.5rem 0 0.2rem; padding: 0.4rem 0 0 1.2rem; max-height: 14rem; overflow-y: auto; border-top: 1px solid rgba(143, 208, 255, 0.3); list-style: none; }
+.automate-log > li { margin-bottom: 0.35rem; }
+.automate-log ul { margin: 0.1rem 0 0; padding-left: 1.1rem; opacity: 0.9; }

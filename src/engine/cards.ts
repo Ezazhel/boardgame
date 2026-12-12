@@ -26,6 +26,11 @@ const cost = (s: string): CostSlot[] => [...s].map((c) => LETTER[c]);
  */
 type Def = [string, string, Effect];
 
+/**
+ * Courbe de coût, par famille de 20 : 6 à 1, 7 à 2, 4 à 3, 3 à 4. Le coût 2 est le cœur du jeu ;
+ * les cartes chères sont rares, et plus fortes (pouvoir et points).
+ */
+
 /** ● Rond — Charognards : Pioche. */
 const ROND: Def[] = [
   ['Rat-Glouton', 'C', Pi(2, 'tete')],
@@ -33,21 +38,21 @@ const ROND: Def[] = [
   ['Asticot', 'X', Re(3, 2)],
   ['Cafard', 'P', Pi(2, 'corps')],
   ['Musaraigne', 'M', Pi(2, 'tete')],
-  ['Corbeau Recousu', 'TM', Re(4, 2)],
+  ['Mulot Recousu', 'C', Pi(2, 'pied')],
+  ['Corbeau Recousu', 'TM', Re(4, 3)],
   ['Chiffonnier', 'MM', Pi(3)],
-  ['Charognard Errant', 'XX', Re(3, 2)],
+  ['Charognard Errant', 'XX', Re(4, 3)],
   ['Goupil Recousu', 'CP', Pi(3)],
-  ['Corneille', 'TX', Re(4, 2)],
-  ['Fouine Cousue', 'CTP', Pi(3, 'main')],
+  ['Corneille', 'TX', Pi(3)],
+  ['Fouine Cousue', 'CT', Pi(3)],
+  ['Blaireau Fouisseur', 'PP', Re(4, 3)],
   ['Ramasse-Os', 'CCM', Pi(3, 'corps')],
-  ['Hyène de Crypte', 'TPX', Re(5, 3)],
-  ['Blaireau Fouisseur', 'CPP', Pi(3, 'pied')],
-  ['Vautour Gris', 'TMX', Re(5, 3)],
-  ['Mille-Poches', 'CTPM', Pi(4)],
-  ['Vautrin', 'CCTP', Pi(3, 'tete')],
-  ['Grand Récupérateur', 'TTPM', Re(6, 4)],
-  ['Ogre Ramasseur', 'CCPM', Pi(4)],
-  ['Roi des Rats', 'TTMM', Pi(3, 'main')],
+  ['Hyène de Crypte', 'TPX', Re(5, 4)],
+  ['Vautour Gris', 'TMX', Pi(3, 'pied')],
+  ['Vautrin', 'CTP', Pi(3, 'tete')],
+  ['Mille-Poches', 'CTPM', Pi(4, 'main')],
+  ['Grand Récupérateur', 'TTPM', Re(7, 5)],
+  ['Roi des Rats', 'CCPM', Pi(4, 'tete')],
 ];
 
 /** ▲ Triangle — Goules : Mission. On les active, leur bonus s'ajoute, puis l'équipe part sans elles. */
@@ -55,71 +60,71 @@ const TRIANGLE: Def[] = [
   ['Goule Pâle', 'C', Y('carre')],
   ['Fossoyeur', 'P', Y('croix')],
   ['Ver de Caveau', 'X', Y('rond')],
+  ['Larve Blême', 'T', Y('triangle')],
+  ['Chauve-Souris', 'M', Fe(1)],
+  ['Feu Follet', 'X', Fe(1)],
   ['Taupe Nécrophage', 'PP', Fe(2)],
   ['Creuse-Tombe', 'CM', Y('carre', 1)],
   ['Rôdeur des Tombes', 'XX', Fe(2)],
-  ["Liseur d'Épitaphes", 'TTM', Y('rond', 1)],
-  ['Exhumeur', 'CTP', Fe(2)],
-  ['Veuve Grise', 'TPX', Y('carre', 1)],
-  ['Archiviste Mort', 'CTTM', Fe(3)],
-  ['Spectre Curieux', 'TPPM', Y('triangle', 2)],
-  ['Grande Goule', 'CCTM', Fe(4)],
-  ['Larve Blême', 'T', Y('rond')],
-  ['Chauve-Souris', 'M', Y('rond')],
-  ['Pilleur de Linceuls', 'TP', Y('triangle')],
-  ['Rat de Bibliothèque', 'MX', Y('carre')],
+  ['Pilleur de Linceuls', 'TP', Y('triangle', 1)],
+  ['Rat de Bibliothèque', 'MX', Y('croix', 1)],
+  ['Pleureuse', 'MM', Y('rond', 1)],
+  ['Exhumeur', 'CT', Fe(2)],
+  ["Liseur d'Épitaphes", 'TTM', Y('rond', 2)],
+  ['Veuve Grise', 'TPX', Y('carre', 2)],
   ['Croque-Mort', 'CCT', Fe(3)],
-  ['Pleureuse', 'PMM', Y('croix', 1)],
-  ['Nécrophage Ancien', 'CTPP', Y('rond', 2)],
-  ['Reine des Goules', 'TTPM', Fe(4)],
+  ['Spectre Curieux', 'TPP', Y('croix', 2)],
+  ['Grande Goule', 'CCTM', Fe(5)],
+  ['Reine des Goules', 'TTPM', Y('triangle', 4)],
+  ['Nécrophage Ancien', 'CTPP', Y('rond', 4)],
 ];
 
 /** ■ Carré — Golems : Créer. */
 const CARRE: Def[] = [
   ["Golem d'Argile", 'C', I('corps')],
   ['Rapiéceur', 'M', I('main')],
+  ['Boulon', 'T', I('tete')],
+  ['Pelote', 'P', I('pied')],
   ['Pantin', 'X', D('pioche')],
+  ['Poupée Cousue', 'P', D('cimetiere')],
   ['Couturier', 'MT', S('main', '*')],
   ['Greffeur', 'TC', D('pioche')],
   ['Bricoleur', 'XX', D('cimetiere')],
+  ['Golem de Chiffons', 'PM', S('pied', '*')],
+  ['Automate', 'CX', S('corps', '*')],
+  ['Ravaudeur', 'TP', S('tete', '*')],
+  ['Mécanos', 'MX', D('pioche')],
   ['Assembleur', 'CTM', I('*')],
   ['Chimère Boulonnée', 'CPP', I('*')],
-  ['Mécanos', 'CTX', I('*')],
-  ['Patchwork', 'CTPM', I('*')],
-  ['Titan de Briques', 'CCPP', I('*')],
-  ['Colosse', 'CTTM', I('*')],
-  ['Boulon', 'T', I('tete')],
-  ['Poupée Cousue', 'P', D('cimetiere')],
-  ['Golem de Chiffons', 'PM', S('pied', '*')],
-  ['Automate', 'CX', I('*')],
-  ['Golem de Fer', 'CCM', D('pioche')],
+  ['Golem de Fer', 'CCM', I('*')],
   ['Horloger Mort', 'TPX', I('*')],
   ['Béhémoth', 'CCTP', I('*')],
-  ['Golem Primordial', 'CTPP', D('pioche')],
+  ['Colosse', 'CTTM', I('*')],
+  ['Golem Primordial', 'CTPP', I('*')],
 ];
 
-/** ✚ Croix — Dormeurs : Repos. Chers (3-4) ; leur repos donne des cartes ou des trophées. */
+/** ✚ Croix — Dormeurs : Repos. Leur repos donne des cartes ; les trophées viennent des plus chers. */
 const CROIX: Def[] = [
-  ['Somnambule', 'CPT', Z(2)],
-  ['Momie Lasse', 'CMM', Z(1, 1)],
-  ['Gisant', 'CCT', Z(2)],
-  ['Veilleur', 'TTP', Z(1, 1)],
-  ['Linceul', 'CPM', Z(2, 1)],
-  ['Berceuse', 'TMM', Z(3)],
-  ['Dormeur du Caveau', 'CTX', Z(1, 1)],
-  ['Sœur Requiem', 'PPMM', Z(3)],
-  ['Vampire Repu', 'CTMM', Z(2, 1)],
+  ['Somnambule', 'C', Z(1)],
+  ['Rêveur', 'T', Z(1)],
+  ['Insomniaque', 'X', Z(1)],
+  ['Veilleur', 'P', Z(1)],
+  ['Berceuse', 'M', Z(1)],
+  ['Marmotte', 'X', Z(1)],
+  ['Momie Lasse', 'CM', Z(1, 1)],
+  ['Gisant', 'CT', Z(2)],
+  ['Linceul', 'PM', Z(1, 1)],
+  ['Marchand de Sable', 'TP', Z(2)],
+  ['Dormeur du Caveau', 'CX', Z(2)],
+  ['Sablier', 'TM', Z(2)],
+  ['Ours Hibernant', 'PP', Z(2)],
+  ['Vampire Repu', 'CTM', Z(2, 1)],
+  ['Belle Endormie', 'CPP', Z(3)],
+  ['Gardien du Tombeau', 'CCT', Z(2, 1)],
+  ['Sœur Requiem', 'PMM', Z(3)],
   ['Liche Endormie', 'CTPM', Z(2, 2)],
-  ['Sablier', 'TPMM', Z(3, 1)],
-  ['Grand Sommeil', 'CCTT', Z(1, 2)],
-  ['Rêveur', 'PPT', Z(2)],
-  ['Insomniaque', 'CMX', Z(1, 1)],
-  ['Marchand de Sable', 'TPM', Z(1, 1)],
-  ['Belle Endormie', 'CTPP', Z(2, 1)],
-  ['Ours Hibernant', 'CCPM', Z(3)],
-  ['Dame Blanche', 'TTMM', Z(1, 2)],
-  ['Gardien du Tombeau', 'CCTM', Z(2, 1)],
-  ['Morphée Cousu', 'CPMM', Z(3, 1)],
+  ['Dame Blanche', 'TTMM', Z(1, 3)],
+  ['Morphée Cousu', 'CPMM', Z(4, 1)],
 ];
 
 const BY_FAMILY: [Family, Def[]][] = [
@@ -134,8 +139,9 @@ function backFor(index: number): Material[] {
   return [MATERIALS[index % 4]];
 }
 
+/** Points : 0, 1, 2 pour un coût de 1, 2, 3 ; un monstre à 4 en vaut 4 (rare et fort). */
+export const pointsOf = (cost: CostSlot[]): number => (cost.length >= 4 ? 4 : cost.length - 1);
 /** Frayeur d'un monstre : 1 pour un coût de 1-2, 2 pour 3, 3 pour 4. */
-export const pointsOf = (cost: CostSlot[]): number => cost.length - 1;
 export const fearOf = (cost: CostSlot[]): number => (cost.length <= 2 ? 1 : cost.length - 1);
 
 /** Les deux monstres de départ d'un joueur : ● Pioche 2 et ■ Créer. Hors pioche, jamais sacrifiés ni envoyés. */
@@ -193,6 +199,6 @@ export function buildChildren(): Child[] {
     const kind = CHILD_KINDS[(id + Math.floor(id / 4)) % 4];
     // Une équipe ne revient pas : la Frayeur demandée est un cran sous la valeur imprimée.
     const points = Math.max(1, fear - 1 + (phobia ? 1 : 0) - (bonus ? 1 : 0));
-    return { id, name: CHILD_NAMES[id], kind, fear: fear - 1, phobia, bonus, points, trophies: 0, team: [] };
+    return { id, name: CHILD_NAMES[id], kind, fear: fear - 1, phobia, bonus, points, team: [] };
   });
 }
