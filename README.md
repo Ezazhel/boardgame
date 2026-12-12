@@ -1,6 +1,6 @@
 # Monstres — prototype
 
-Jouer en ligne : https://ezazhel.github.io/monsters/ (solo, ou salle pair-à-pair entre amis).
+Jouer en ligne : https://ezazhel.github.io/monsters/ (solo, 1 contre 1 contre l’automate, ou salle pair-à-pair entre amis).
 
 Jeu de cartes engine-building : on assemble des monstres à partir de morceaux, puis on les envoie effrayer des enfants.
 Chaque carte est un monstre, et donne un morceau quand on la sacrifie (Corps, Tête, Main ou Pied : un seul par carte).

@@ -1,3 +1,4 @@
+import { botTurn, PERSONA_NAME, PERSONAS, type Persona } from './engine/bot.ts';
 import './style.css';
 import { apply, type Command } from './engine/commands.ts';
 import { BASE, COLLECTION, Game, SETUP, familyCounts, setsOf } from './engine/game.ts';
@@ -24,6 +25,13 @@ let selected = new Set<number>();
 let building: number | null = null;
 let error = '';
 let playerName = localStorage.getItem('monstres.name') ?? '';
+/** Partie contre l'automate : son style de jeu (null = pas d'automate). */
+let automate: Persona | null = null;
+/** Ce que l'automate vient de faire (lignes du journal de son dernier tour). */
+let automateDid: string[] = [];
+let automateTimer = 0;
+/** Délai avant le tour de l'automate, pour voir le plateau changer. */
+const AUTOMATE_DELAY = 900;
 
 const myTurn = () => !!game && !game.over && game.current === seat;
 
@@ -244,7 +252,7 @@ function renderGame(g: Game) {
 
   app.innerHTML = `
   <header>
-    <h1>Monstres <small>${net ? `salle ${net.code}` : 'solo'}</small></h1>
+    <h1>Monstres <small>${net ? `salle ${net.code}` : automate ? `contre l’automate (${PERSONA_NAME[automate]})` : 'solo'}</small></h1>
     <div class="stats">
       ${turnInfo}
       <span>Tour <b>${g.round}</b></span>
@@ -258,6 +266,7 @@ function renderGame(g: Game) {
   </header>
   ${error ? `<div class="error">${error}</div>` : ''}
   ${status && net ? `<div class="status">${status}</div>` : ''}
+  ${automate && automateDid.length ? `<div class="automate-did"><b>L’automate a joué :</b> ${automateDid.map((l) => l.replace(/^\[T\d+\] (Automate · )?/, '')).join(' · ')}</div>` : ''}
   ${playersZone(g)}
 
   <section class="row-kids">
@@ -342,6 +351,13 @@ function renderHome() {
               <button data-act="host">Créer une salle</button>
             </div>
             <div class="row">
+              <select id="persona" aria-label="Style de l’automate">
+                <option value="">Automate au hasard</option>
+                ${PERSONAS.map((p) => `<option value="${p}">${PERSONA_NAME[p]}</option>`).join('')}
+              </select>
+              <button data-act="automate">1 contre 1 : contre l’automate</button>
+            </div>
+            <div class="row">
               <input id="code" value="${code}" placeholder="CODE" maxlength="5" style="text-transform:uppercase" />
               <button data-act="join">Rejoindre</button>
             </div>
@@ -355,6 +371,24 @@ function renderHome() {
 function render() {
   if (game) renderGame(game);
   else renderHome();
+  scheduleAutomate();
+}
+
+/** Si c'est au tour de l'automate, il joue un tour complet après un court délai. */
+function scheduleAutomate() {
+  if (!automate || !game || game.over || game.current === seat || automateTimer) return;
+  automateTimer = window.setTimeout(() => {
+    automateTimer = 0;
+    if (!automate || !game || game.over || game.current === seat) return;
+    const before = game.log.length;
+    try {
+      botTurn(game, automate);
+    } catch (e) {
+      error = `L’automate s’est trompé : ${(e as Error).message}`;
+    }
+    automateDid = game.log.slice(0, game.log.length - before).reverse();
+    render();
+  }, AUTOMATE_DELAY);
 }
 
 // ------------------------------------------------------------------ réseau
@@ -413,6 +447,10 @@ function openRoom(code: string, isHost: boolean) {
 }
 
 function goHome() {
+  clearTimeout(automateTimer);
+  automateTimer = 0;
+  automate = null;
+  automateDid = [];
   net?.leave();
   net = null;
   game = null;
@@ -442,6 +480,15 @@ app.addEventListener('click', (ev) => {
         game = new Game(newSeed(), [playerName]);
         seat = 0;
         break;
+      case 'automate': {
+        if (!readName()) break;
+        const chosen = (document.getElementById('persona') as HTMLSelectElement).value as Persona | '';
+        automate = chosen || PERSONAS[Math.floor(Math.random() * PERSONAS.length)];
+        automateDid = [];
+        game = new Game(newSeed(), [playerName, 'Automate']);
+        seat = 0;
+        break;
+      }
       case 'host':
         openRoom(newRoomCode(), true);
         break;
