@@ -1,12 +1,12 @@
-import { collectionScore, traitMet, type DrawFrom, type Game } from './game.ts';
+import { collectionScore, phobiaMet, type DrawFrom, type Game } from './game.ts';
 import { findPayment, rulesFrom, type Payment } from './payment.ts';
-import { type ActionId, type Card, type Child, type Effect, type Material, type Monster } from './types.ts';
+import { type ActionId, type Card, type Child, type Material, type Monster } from './types.ts';
 
 /**
  * Personas de bot, pour simuler des stratégies :
  * - glouton : de gros monstres effrayants, les enfants qui rapportent le plus ;
  * - petites : beaucoup de petits monstres pas chers, les enfants faciles ;
- * - trophees : cherche les déclencheurs de 🏆 et les Dormeurs qui en donnent.
+ * - trophees : cherche les Dormeurs qui donnent des 🏆.
  */
 export type Persona = 'glouton' | 'petites' | 'trophees';
 export const PERSONAS: Persona[] = ['glouton', 'petites', 'trophees'];
@@ -16,7 +16,7 @@ export const PERSONA_NAME: Record<Persona, string> = {
   trophees: 'Rush trophées',
 };
 
-/** Qui peut faire cette action : l'action par défaut (undefined), puis les monstres prêts de la bonne famille. */
+/** Qui peut faire cette action : sans monstre (Envoyer, Repos), puis les monstres prêts de la bonne famille. */
 function actors(game: Game, action: ActionId): (number | undefined)[] {
   const out: (number | undefined)[] = [];
   if (game.canPlay(action)) out.push(undefined);
@@ -24,28 +24,30 @@ function actors(game: Game, action: ActionId): (number | undefined)[] {
   return out;
 }
 
-const effectsOf = (c: Card): Effect[] => (c.passive ? [c.passive, c.active] : [c.active]);
-
 /** 🏆 que ce monstre devrait rapporter sur la partie (estimation). */
 function trophyPotential(card: Card): number {
-  let t = 0;
-  for (const e of effectsOf(card)) {
-    if (e.kind === 'trophy') t += e.points * (e.when.on === 'buildFamily' ? 2 : 2.5);
-    if (e.kind === 'rest') t += e.trophies * 3;
-  }
-  return t;
+  return card.effect.kind === 'rest' ? card.effect.trophies * 3 : 0;
 }
 
-/** Ce que rapportent ses pouvoirs (en gros). */
+/** Ce que rapporte son pouvoir (en gros). */
 function powerValue(card: Card): number {
-  let v = 0;
-  for (const e of effectsOf(card)) {
-    if (e.kind === 'envoyer') v += e.fear * 1.2 + (e.symbol ? 1.2 : 0);
-    if (e.kind === 'piocher') v += e.cards;
-    if (e.kind === 'substitute' || e.kind === 'ignore' || e.kind === 'buildDraw') v += 0.8;
-    if (e.kind === 'rest') v += e.draw * 0.5;
+  const e = card.effect;
+  switch (e.kind) {
+    case 'envoyer':
+      return e.fear * 1.2 + (e.symbol ? 1.2 : 0);
+    case 'piocher':
+      return e.cards - 1 + (e.plus ? 0.8 : 0);
+    case 'regard':
+      return e.keep - 0.6 + e.look * 0.15;
+    case 'substitute':
+    case 'ignore':
+    case 'buildDraw':
+      return 1.2;
+    case 'rest':
+      return e.draw * 0.5 + e.trophies;
+    case 'creer':
+      return 1;
   }
-  return v;
 }
 
 /** Ce que vaut ce monstre pour ce persona (plus c'est haut, plus il le veut). */
@@ -55,7 +57,10 @@ function cardValue(game: Game, card: Card, persona: Persona): number {
   const crowd = Math.max(0, game.tableau.length - 6) * 0.8;
   const mine = game.monstersOf(game.current);
   const collection = collectionScore([...mine, card]) - collectionScore(mine);
-  const base = card.fear * 2 + card.points * 1.5 + collection * 1.5 + powerValue(card) - crowd;
+  // Un monstre de la famille dont un enfant de la rivière a peur, quand on n'en a pas de prêt.
+  const have = new Set(game.senders().map((m) => m.card.family));
+  const phobia = game.kidRiver.some((k) => k.phobia === card.family && !have.has(card.family)) ? 3 : 0;
+  const base = card.fear * 2 + card.points * 1.5 + collection * 1.5 + powerValue(card) + phobia - crowd;
   switch (persona) {
     case 'glouton':
       return base * (3 / (n + 1)) + card.fear;
@@ -102,7 +107,7 @@ function keepValue(game: Game, card: Card, persona: Persona, need: Map<Material,
   return Math.max(cardValue(game, card, persona) / 3, partValue(card, need));
 }
 
-/** Préférer l'action par défaut (on garde le passif du monstre), sinon le meilleur monstre. */
+/** Le meilleur acteur selon ce score. */
 function pick(ids: (number | undefined)[], score: (id: number | undefined) => number): number | undefined {
   return ids.reduce((a, b) => (score(b) > score(a) ? b : a));
 }
@@ -125,14 +130,14 @@ const lossOf = (card: Card) => powerValue(card) + 0.5;
  * puis on retire ceux qui ne servent à rien. La Goule activée reste en retrait.
  */
 function teamFor(game: Game, child: Child, by?: number): number[] | null {
-  const pool = game.ready.filter((m) => m.card.id !== by);
+  const pool = game.senders(by);
   const bonus = game.envoyerBonus(by);
   const symbols = game.envoyerSymbols(by);
   const team: Monster[] = [];
   const fearOf = (t: Monster[]) => t.reduce((s, m) => s + m.card.fear, 0) + bonus;
-  const ok = (t: Monster[]) => traitMet(child, t.map((m) => m.card), symbols);
+  const ok = (t: Monster[]) => phobiaMet(child, t.map((m) => m.card), symbols);
   if (!ok(team)) {
-    const fit = pool.filter((m) => traitMet(child, [m.card])).sort((a, b) => lossOf(a.card) - lossOf(b.card))[0];
+    const fit = pool.filter((m) => phobiaMet(child, [m.card])).sort((a, b) => lossOf(a.card) - lossOf(b.card))[0];
     if (!fit) return null;
     team.push(fit);
   }
@@ -155,7 +160,7 @@ function bestMission(game: Game, persona: Persona): Mission | null {
       const ids = teamFor(game, child, by);
       if (!ids) continue;
       const loss = ids.reduce((s, id) => s + lossOf(game.monster(id)!.card), 0);
-      const gain = child.points + child.trophies;
+      const gain = child.points + child.trophies + (child.bonus ? 1.5 : 0);
       const worth = persona === 'petites' ? gain * 2 + 3 : gain * 3;
       const score = worth - loss * 1.2 - (by === undefined ? 0 : 0.5);
       if (!best || score > best.score) best = { by, child, ids, score };
@@ -169,8 +174,17 @@ function bestMission(game: Game, persona: Persona): Mission | null {
 /** Prend les cartes une à une : la rivière ou le cimetière si ça vaut le coup, sinon la pioche. */
 function drawAll(game: Game, persona: Persona) {
   while (game.pending?.type === 'piocher') {
+    const p = game.pending;
     const need = neededMaterials(game, persona);
     const v = (c: Card) => keepValue(game, c, persona, need);
+    const top = game.graveyard[game.graveyard.length - 1];
+    // Dernière carte : une carte visible qui donne le morceau demandé.
+    if (p.left === 0 && p.need) {
+      const opts = game.visibleWith(p.need).sort((a, b) => v(b) - v(a));
+      if (opts[0] === top) game.draw('cimetiere');
+      else game.draw('riviere', opts[0].id);
+      continue;
+    }
     let from: DrawFrom = 'pioche';
     let id: number | undefined;
     let bestV = 2.2; // une carte cachée vaut ça, en moyenne
@@ -180,7 +194,6 @@ function drawAll(game: Game, persona: Persona) {
         from = 'riviere';
         id = c.id;
       }
-    const top = game.graveyard[game.graveyard.length - 1];
     if (top && v(top) > bestV) {
       from = 'cimetiere';
       id = undefined;
@@ -192,8 +205,59 @@ function drawAll(game: Game, persona: Persona) {
   }
 }
 
+/** Créer le monstre que ce persona préfère (null si rien ne vaut le coup). */
+function bestBuild(game: Game, persona: Persona, by?: number) {
+  let best: { card: Card; pay: Payment; score: number } | null = null;
+  for (const o of game.buildOptions(by)) {
+    const pay = cheapestPayment(game, o.card, persona, by);
+    if (!pay) continue;
+    const pain = pay.used.reduce((s, c) => s + sacrificeCost(game, c, persona), 0);
+    const score = cardValue(game, o.card, persona) * 2 - pain;
+    if (!best || score > best.score) best = { card: o.card, pay, score };
+  }
+  return best;
+}
+
+/** Termine les choix en cours : pioches, Regarde/garde, bonus des enfants, défausse. */
+function resolve(game: Game, persona: Persona) {
+  for (let guard = 0; game.pending && guard < 20; guard++) {
+    const p = game.pending;
+    const need = neededMaterials(game, persona);
+    const kv = (c: Card) => keepValue(game, c, persona, need);
+    switch (p.type) {
+      case 'piocher':
+        drawAll(game, persona);
+        break;
+      case 'regard':
+        game.keep([...p.cards].sort((a, b) => kv(b) - kv(a)).slice(0, p.keep).map((c) => c.id));
+        break;
+      case 'reactive': {
+        const tired = game.tableau.filter((m) => m.exhausted).sort((a, b) => powerValue(b.card) - powerValue(a.card));
+        game.reactivate(tired[0].card.id);
+        break;
+      }
+      case 'creer': {
+        const b = bestBuild(game, persona, p.monsterId);
+        if (b && b.score > -1) game.build(b.card.id, b.pay.used.map((c) => c.id));
+        else game.cancel();
+        break;
+      }
+      case 'defausse': {
+        const sorted = [...game.hand].sort((x, y) => kv(x) - kv(y));
+        game.discard(sorted.slice(0, p.count).map((c) => c.id));
+        break;
+      }
+      case 'envoyer':
+        game.cancel();
+        break;
+    }
+  }
+}
+
 // ------------------------------------------------------------------ tour
 
+/** Main presque pleine : le bot crée plutôt que de se reposer. */
+const BASE_HAND_FULL = 9;
 /** Nombre de monstres épuisés à partir duquel le bot se repose. */
 const REST_WHEN_EXHAUSTED = 3;
 
@@ -206,40 +270,32 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
   if (mission && mission.score > 2) {
     game.play('envoyer', mission.by);
     game.send(mission.child.id, mission.ids);
-    return;
+    return resolve(game, persona);
   }
 
   // 2. Créer le monstre que ce persona préfère, en sacrifiant les cartes qu'il regrette le moins.
   let best: { by?: number; card: Card; pay: Payment; score: number } | null = null;
   for (const by of actors(game, 'creer')) {
-    for (const o of game.buildOptions(by)) {
-      const pay = cheapestPayment(game, o.card, persona, by);
-      if (!pay) continue;
-      const pain = pay.used.reduce((s, c) => s + sacrificeCost(game, c, persona), 0);
-      const score = cardValue(game, o.card, persona) * 2 - pain - (by === undefined ? 0 : 1);
-      if (!best || score > best.score) best = { by, card: o.card, pay, score };
-    }
+    const b = bestBuild(game, persona, by);
+    if (b && (!best || b.score > best.score)) best = { by, ...b };
   }
-  if (best && best.score > 0) {
+  // Main pleine : mieux vaut créer quelque chose que se reposer en boucle.
+  if (best && (best.score > 0 || game.hand.length >= BASE_HAND_FULL)) {
     game.play('creer', best.by);
     game.build(best.card.id, best.pay.used.map((c) => c.id));
-    return;
+    return resolve(game, persona);
   }
 
-  // 3. Se reposer quand plusieurs monstres sont épuisés : ils redeviennent prêts.
-  const tired = game.tableau.filter((m) => m.exhausted).length;
-  if (tired >= REST_WHEN_EXHAUSTED || (tired > 0 && game.ready.length === 0 && game.hand.length >= 5))
-    return rest(game, persona);
-
-  // 4. Piocher.
+  // 3. Piocher avec un Charognard prêt (le plus fort).
   const piocheurs = actors(game, 'piocher');
-  if (piocheurs.length) {
-    const by = pick(piocheurs, (id) => (id === undefined ? 0.5 : 0) + game.piocherStats(id) * 2);
+  const tired = game.tableau.filter((m) => m.exhausted).length;
+  if (piocheurs.length && game.hand.length < 9 && tired < REST_WHEN_EXHAUSTED + 1) {
+    const by = pick(piocheurs, (id) => powerValue(game.monster(id!)!.card));
     game.play('piocher', by);
-    drawAll(game, persona);
-    return;
+    return resolve(game, persona);
   }
 
+  // 4. Se reposer : les monstres redeviennent prêts.
   rest(game, persona);
 }
 
@@ -250,11 +306,5 @@ function rest(game: Game, persona: Persona) {
     return s.draw + s.trophies * (persona === 'trophees' ? 5 : 3);
   });
   game.play('repos', by);
-  drawAll(game, persona);
-  const p = game.pending;
-  if (p?.type === 'defausse') {
-    const need = neededMaterials(game, persona);
-    const sorted = [...game.hand].sort((x, y) => keepValue(game, x, persona, need) - keepValue(game, y, persona, need));
-    game.discard(sorted.slice(0, p.count).map((c) => c.id));
-  }
+  resolve(game, persona);
 }

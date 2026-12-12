@@ -47,8 +47,9 @@ function record(s: Stats, g: Game, i: number, won: boolean) {
   s.games++;
   if (won) s.wins++;
   s.score.push(g.scoreOf(i));
-  s.monsters.push(p.tableau.length);
-  if (p.tableau.length) s.cost.push(p.tableau.reduce((a, m) => a + m.card.cost.length, 0) / p.tableau.length);
+  const made = g.monstersOf(i);
+  s.monsters.push(made.length);
+  if (made.length) s.cost.push(made.reduce((a, c) => a + c.cost.length, 0) / made.length);
   s.kids.push(p.children.length);
   s.kidPts.push(g.childScoreOf(i));
   s.monPts.push(g.monsterScoreOf(i));

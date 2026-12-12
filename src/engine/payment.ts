@@ -111,23 +111,27 @@ function match(
   const used = new Set<number>();
   const pick: number[] = [];
 
-  const rec = (k: number, w: number) => {
-    if (w >= bestWeight) return;
+  // Borne : chaque emplacement restant coûtera au moins la carte la moins chère.
+  const minW = Math.min(...resources.map(weight));
+  const rec = (k: number, w: number, lastAny: number) => {
+    if (w + (order.length - k) * minW >= bestWeight) return;
     if (k === order.length) {
       bestWeight = w;
       bestSet = [...pick];
       return;
     }
+    // Les emplacements « n'importe lequel » sont interchangeables : on les remplit dans l'ordre des cartes.
+    const any = reqs[order[k]] === 'any';
     for (const i of cands[order[k]]) {
-      if (used.has(i)) continue;
+      if (used.has(i) || (any && i <= lastAny)) continue;
       used.add(i);
       pick.push(i);
-      rec(k + 1, w + weight(resources[i]));
+      rec(k + 1, w + weight(resources[i]), any ? i : lastAny);
       pick.pop();
       used.delete(i);
     }
   };
-  rec(0, 0);
+  rec(0, 0, -1);
 
   if (!bestSet) return null;
   return { used: (bestSet as number[]).map((i) => resources[i]), weight: bestWeight };

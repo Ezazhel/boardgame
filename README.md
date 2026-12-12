@@ -28,30 +28,32 @@ Mise en place : 80 cartes (20 par famille) en une pioche, rivière de 4 monstres
 36 enfants en une pile, **rivière de 4 enfants**. Réserve de 12 🏆 par joueur.
 
 Chaque monstre a une **Frayeur 😱** : 1 (coût 1-2), 2 (coût 3), 3 (coût 4), et rapporte des points en fin de partie (coût − 1 : 0 à 3).
-Chaque enfant a une Frayeur à atteindre (1 à 6), parfois une **phobie** (une famille ou un morceau que l'équipe doit avoir), et des points
-(sa Frayeur, +1 s'il a une phobie). Il y a **4 sortes** d'enfants, 9 de chaque : 🍭 Gourmand, 🤥 Menteur, 😤 Capricieux, 🖍️ Vandale.
+Chaque enfant a une Frayeur à atteindre (1 à 6), parfois une **famille dont il a peur** (l'équipe doit en compter un),
+parfois un **bonus immédiat ⚡** quand on l'effraie (pioche, regarde/garde, réactive un monstre, crée un monstre : une 2e action
+dans le tour), et des points (sa Frayeur, +1 avec une peur, −1 avec un bonus). Il y a **4 sortes** d'enfants, 9 de chaque :
+🍭 Gourmand, 🤥 Menteur, 😤 Capricieux, 🖍️ Vandale.
 
 À chaque tour de table, l'enfant qui attend depuis le plus longtemps (le plus à gauche) prend **1 🏆** (3 au plus, hors réserve) :
 celui qui l'effraie les gagne. Façon Century, ça évite qu'un enfant difficile bloque la rivière.
 
-À ton tour, fais **une** action, ou **active un monstre prêt** : il fait l'action de sa famille avec son actif en plus.
+Chacun commence avec **deux monstres de départ** (façon Century) : un ● Charognard (Pioche 2) et un ■ Golem (Créer).
+Chaque monstre créé donne une action de plus. À ton tour, fais **une** action :
 
-| Action | Famille | Effet |
+| Action | Comment | Effet |
 |---|---|---|
-| Piocher | ● Charognard | prends 2 cartes, une à une : la pioche (cachée), la rivière de monstres, ou le dessus du cimetière |
-| Envoyer en mission | ▲ Goule | choisis une équipe de monstres prêts ; si sa Frayeur atteint celle d'un enfant de la rivière (et qu'elle a sa phobie), tu le prends. L'équipe **ne revient pas** : elle reste bloquée sous l'enfant (ses points comptent en fin de partie). Une Goule activée **reste en retrait** (épuisée) et donne un symbole pour la phobie ou de la Frayeur : de quoi économiser tes monstres |
-| Créer un monstre | ■ Golem | crée un monstre de ta main ou de la rivière en sacrifiant des cartes de ta main ; elles vont au cimetière, face visible |
-| Se reposer | ✚ Dormeur | tes monstres redeviennent prêts, prends 1 carte (même choix que Piocher), puis redescends à 6 cartes |
+| Piocher | activer un ● Charognard | **Pioche N** : N cartes, chacune du dessus de la pioche, de la rivière ou du dessus du cimetière ; ou **Regarde N, garde K** ; certains prennent en plus 1 carte visible qui donne un morceau précis |
+| Créer | activer un ■ Golem | crée un monstre de ta main ou de la rivière en sacrifiant des cartes de ta main (2 cartes quelconques = 1 morceau manquant) ; les Golems renforcés ignorent ou remplacent un morceau, ou piochent ensuite |
+| Envoyer en mission | sans monstre, ou en activant une ▲ Goule | des monstres prêts effraient un enfant ; ils **restent sous lui** (perdus, comme les cubes de Century, mais leurs points comptent). Une Goule s'active d'abord : son bonus (Frayeur, famille) s'ajoute, puis l'équipe part sans elle. Les monstres de départ ne partent pas |
+| Se reposer | sans monstre, ou en activant un ✚ Dormeur | tes monstres redeviennent prêts, prends 1 carte (plus avec un Dormeur, parfois des 🏆), puis redescends à **10 cartes** |
 
-- Un monstre épuisé (activé) perd son **passif** jusqu'au repos.
-- Les ✚ Dormeurs n'ont pas de passif, un actif plus fort, et ne s'épuisent pas quand on les active pour se reposer.
+- Un monstre activé est **grisé** jusqu'au repos. Pas de passif : chaque monstre a un seul pouvoir, la version renforcée de l'action de sa famille.
 - **Fin** (façon Zenith) quand un joueur a effrayé **3 enfants d'une même sorte** ou **un de chaque sorte**, que la pile d'enfants est vide,
   ou que la réserve de 🏆 est vide. En multijoueur, on finit le tour de table.
 - **Collection de monstres** (créés ou bloqués sous les enfants) : dans une même famille, le 3e monstre et chacun des suivants
   rapportent **+1** ; chaque **série complète** (● ▲ ■ ✚) rapporte **+3**, et elles se cumulent.
 - **Score** = enfants effrayés + monstres (bloqués compris) + collection de monstres + 🏆.
-- **🏆 déclencheurs** (passifs) : « quand tu crées un ▲ », « quand tu crées un monstre avec 🫀 », « quand tu pioches un 💀 »… Les Dormeurs en gagnent aussi au repos.
-- **Coûts** de 1 à 4 morceaux. ❔ = n'importe quel morceau. Pouvoirs : Piocher +N · Mission +N 😱 · Substitution · Ignorer · Créer, puis pioche 1 · Repos +cartes / +🏆 · Déclencheurs de 🏆.
+- **Coûts** de 1 à 4 morceaux, en colonne à gauche de la carte, toujours dans l'ordre C · T · M · P · ? (? = n'importe quel morceau).
+- **Cartes** : les effets s'écrivent en gabarits à jetons (`{card}{card} + {T}`) que `src/ui/effects.ts` transforme en icônes.
 
 ## Code
 

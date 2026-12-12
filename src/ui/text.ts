@@ -1,84 +1,60 @@
-import type { ActionId, Child, ChildKind, Trait, CostSlot, DrawSource, Effect, Family, Material, TrophyWhen } from '../engine/types.ts';
-
-export const MAT_ICON: Record<CostSlot, string> = { corps: '🫀', tete: '💀', pied: '🦶', main: '✋', any: '❔' };
-export const MAT_NAME: Record<CostSlot, string> = {
-  corps: 'Corps',
-  tete: 'Tête',
-  pied: 'Pied',
-  main: 'Main',
-  any: 'N’importe quel matériau',
-};
-
-export const FAM_ICON: Record<Family, string> = { rond: '●', triangle: '▲', carre: '■', croix: '✚' };
-export const FAM_NAME: Record<Family, string> = {
-  rond: 'Charognard',
-  triangle: 'Goule',
-  carre: 'Golem',
-  croix: 'Dormeur',
-};
+import type { ActionId, ChildBonus, ChildKind, Effect, Family, Material } from '../engine/types.ts';
+import { FAM_GLYPH, FAM_LABEL, MAT_LABEL } from './effects.ts';
 
 export const ACTION_NAME: Record<ActionId, string> = {
   piocher: 'Piocher',
   envoyer: 'Envoyer en mission',
-  creer: 'Créer un monstre',
+  creer: 'Créer',
   repos: 'Se reposer',
 };
+/** Nom court de l'action d'une famille, dans le bandeau des cartes. */
+export const FAMILY_ACTION_NAME: Record<Family, string> = { rond: 'Piocher', triangle: 'Mission', carre: 'Créer', croix: 'Repos' };
 
-const DRAW_SOURCE: Record<DrawSource, string> = {
-  pioche: 'carte de la pioche',
-  cimetiere: 'carte du cimetière',
-};
+const mat = (m: Material | '*') => (m === '*' ? 'n’importe quel morceau' : MAT_LABEL[m]);
+const cartes = (n: number) => `${n} carte${n > 1 ? 's' : ''}`;
 
-const mat = (m: Material | '*') => (m === '*' ? 'n’importe quel matériau' : MAT_ICON[m]);
-
+/** Le pouvoir en mots (bulles d'aide, journal). */
 export function effectText(e: Effect): string {
   switch (e.kind) {
     case 'piocher':
-      return `Piocher : +${e.cards} carte${e.cards > 1 ? 's' : ''}`;
+      return `Pioche ${e.cards}${e.plus ? `, puis 1 carte visible qui donne : ${MAT_LABEL[e.plus]}` : ''}`;
+    case 'regard':
+      return `Regarde ${e.look} cartes de la pioche, garde-en ${e.keep}`;
     case 'envoyer':
-      return `Mission${e.symbol ? ` : compte comme ${symbolText(e.symbol)}` : ''}${e.fear ? `${e.symbol ? ',' : ' :'} +${e.fear} 😱` : ''}`;
+      return `Mission : ${[e.fear && `+${e.fear} Frayeur`, e.symbol && `ton équipe compte un ${FAM_GLYPH[e.symbol]} ${FAM_LABEL[e.symbol]} de plus`]
+        .filter(Boolean)
+        .join(', ')}`;
+    case 'creer':
+      return 'Crée un monstre en sacrifiant des cartes de ta main';
     case 'substitute':
-      return `Créer : ${MAT_ICON[e.from]} peut remplacer ${mat(e.to)}`;
+      return `Créer : ${MAT_LABEL[e.from]} peut remplacer ${mat(e.to)}`;
     case 'ignore':
       return `Créer : ignore 1 ${mat(e.material)}`;
     case 'buildDraw':
-      return `Créer, puis pioche 1 ${DRAW_SOURCE[e.from]}`;
+      return `Créer, puis prends 1 carte ${e.from === 'pioche' ? 'de la pioche' : 'du cimetière'}`;
     case 'rest':
-      return `Repos : ${[e.draw && `+${e.draw} carte${e.draw > 1 ? 's' : ''}`, e.trophies && `+${e.trophies} 🏆`]
-        .filter(Boolean)
-        .join(', ')}`;
-    case 'trophy':
-      return `${trophyWhenText(e.when)} : +${e.points} 🏆`;
+      return `Repos${e.draw ? `, et ${cartes(e.draw)} de plus` : ''}${e.trophies ? `, et +${e.trophies} trophée(s)` : ''}`;
   }
 }
 
-function trophyWhenText(w: TrophyWhen): string {
-  switch (w.on) {
-    case 'buildFamily':
-      return `Quand tu crées un ${FAM_ICON[w.family]}`;
-    case 'buildMaterial':
-      return `Quand tu crées un monstre avec ${MAT_ICON[w.material]}`;
-    case 'draw':
-      return `Quand tu pioches un ${MAT_ICON[w.material]}`;
+/** Le bonus immédiat d'un enfant en mots. */
+export function bonusText(b: ChildBonus): string {
+  switch (b.kind) {
+    case 'pioche':
+      return `Pioche ${b.cards}`;
+    case 'regard':
+      return `Regarde ${b.look}, garde ${b.keep}`;
+    case 'reactive':
+      return 'Réactive 1 monstre';
+    case 'creer':
+      return 'Crée 1 monstre';
   }
 }
 
-/** Ce qui terrifie un enfant, en plus de la Frayeur : « a peur des ▲ », « un 💀 dans l'équipe ». */
-export const symbolText = (t: Trait): string => (t.kind === 'family' ? `${FAM_ICON[t.family]} ${FAM_NAME[t.family]}` : MAT_ICON[t.material]);
-
-export function traitText(c: Child): string {
-  const t = c.trait;
-  if (!t) return '';
-  return t.kind === 'family' ? `a peur des ${FAM_ICON[t.family]} ${FAM_NAME[t.family]}s` : `un ${MAT_ICON[t.material]} dans l'équipe`;
-}
-
-export const backText = (back: Material[]) => back.map((m) => MAT_ICON[m]).join(' / ');
-
-
-export const KIND_ICON: Record<ChildKind, string> = { gourmand: '🍭', menteur: '🤥', capricieux: '😤', vandale: '🖍️' };
 export const KIND_NAME: Record<ChildKind, string> = {
   gourmand: 'Gourmand',
   menteur: 'Menteur',
   capricieux: 'Capricieux',
   vandale: 'Vandale',
 };
+export const KIND_ICON: Record<ChildKind, string> = { gourmand: '🍭', menteur: '🤥', capricieux: '😤', vandale: '🖍️' };

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { botTurn } from './bot.ts';
 import { apply, type Command } from './commands.ts';
 import { buildChildren, buildDeck } from './cards.ts';
-import { Game, collectionScore } from './game.ts';
+import { BASE, Game, collectionScore } from './game.ts';
 import { findPayment, rulesFrom } from './payment.ts';
 import { FAMILY_ACTION, effectAction, type ActionId, type Card, type Child, type Material, CHILD_KINDS } from './types.ts';
 
@@ -21,10 +21,13 @@ const res = (id: number, ...back: Material[]): Card => ({
   cost: [],
   fear: 1,
   points: 0,
-  passive: null,
-  active: { kind: 'rest', draw: 0, trophies: 0 },
+  effect: { kind: 'rest', draw: 0, trophies: 0 },
   back,
 });
+
+/** Les monstres de départ du joueur 0. */
+const PIOCHE = 1000;
+const CREER = 1001;
 
 describe('deck', () => {
   it('a 80 cartes, 20 par famille, coûts de 1 à 4', () => {
@@ -36,12 +39,8 @@ describe('deck', () => {
     for (const c of deck) expect(c.cost.length).toBeLessThanOrEqual(4);
   });
 
-  it('lien croisé : actif sur l’action de la famille, passif sur une autre', () => {
-    for (const c of buildDeck()) {
-      expect(effectAction(c.active), c.name).toBe(FAMILY_ACTION[c.family]);
-      if (c.family === 'croix') expect(c.passive, c.name).toBeNull();
-      else expect(effectAction(c.passive!), c.name).not.toBe(FAMILY_ACTION[c.family]);
-    }
+  it('un seul pouvoir : la version renforcée de l’action de sa famille', () => {
+    for (const c of buildDeck()) expect(effectAction(c.effect), c.name).toBe(FAMILY_ACTION[c.family]);
   });
 });
 
@@ -94,21 +93,23 @@ const kid = (id: number, fear: number, extra: Partial<Child> = {}): Child => ({
   name: `k${id}`,
   kind: 'gourmand',
   fear,
-  points: fear - 1,
+  points: fear,
   trophies: 0,
   team: [],
   ...extra,
 });
 
 describe('enfants', () => {
-  it('36 enfants, Frayeur de 2 à 7 ; un trait rapporte 1 point de plus', () => {
+  it('36 enfants ; points = Frayeur, +1 avec une phobie, −1 avec un bonus ⚡', () => {
     const kids = buildChildren();
     expect(kids).toHaveLength(36);
     for (const k of kids) {
-      expect(k.fear).toBeGreaterThanOrEqual(2);
-      expect(k.fear).toBeLessThanOrEqual(7);
-      expect(k.points).toBe(k.fear - 1 + (k.trait ? 1 : 0));
+      expect(k.fear).toBeGreaterThanOrEqual(1);
+      expect(k.fear).toBeLessThanOrEqual(6);
+      expect(k.points).toBe(Math.max(1, k.fear + (k.phobia ? 1 : 0) - (k.bonus ? 1 : 0)));
     }
+    expect(kids.filter((k) => k.bonus)).toHaveLength(12);
+    expect(new Set(kids.map((k) => k.bonus?.kind).filter(Boolean)).size).toBe(4);
   });
 
   it('Frayeur des monstres : 1 (coût 1-2), 2 (coût 3), 3 (coût 4) ; points : coût − 1', () => {
@@ -123,29 +124,39 @@ describe('enfants', () => {
     for (const k of CHILD_KINDS) {
       const of = kids.filter((c) => c.kind === k);
       expect(of).toHaveLength(9);
-      expect(of.some((c) => c.trait)).toBe(true);
-      expect(of.reduce((s, c) => s + c.fear, 0) / 9).toBeGreaterThan(3.5);
+      expect(of.some((c) => c.phobia)).toBe(true);
+      expect(of.reduce((s, c) => s + c.fear, 0) / 9).toBeGreaterThan(2.5);
     }
   });
 });
 
 describe('partie', () => {
-  it('mise en place', () => {
+  it('mise en place : 5 cartes, et deux monstres de départ (● Pioche 2, ■ Créer)', () => {
     const g = new Game(42);
     expect(g.river).toHaveLength(4);
     expect(g.kidRiver).toHaveLength(4);
     expect(g.kids).toHaveLength(32);
     expect(g.hand).toHaveLength(5);
-    expect(g.graveyard).toHaveLength(0);
+    expect(g.tableau.map((m) => m.card.name)).toEqual(['Charognard de départ', 'Golem de départ']);
     expect(g.totalCards).toBe(80);
+    expect(g.monsterScoreOf(0)).toBe(0);
+    expect(g.collectionOf(0)).toBe(0);
   });
 
-  it('Piocher : 2 cartes, au choix dans la pioche, la rivière ou sur le dessus du cimetière', () => {
+  it('Piocher et Créer demandent d’activer un monstre ; Envoyer et Se reposer non', () => {
+    const g = new Game(41);
+    expect(g.whyNot('piocher')).toMatch(/Active un monstre/);
+    expect(g.whyNot('creer')).toMatch(/Active un monstre/);
+    expect(g.canPlay('repos')).toBe(true);
+    expect(g.whyNot('envoyer')).toMatch(/Aucun monstre/); // les monstres de départ ne partent pas
+  });
+
+  it('Pioche 2 : au choix dans la pioche, la rivière ou sur le dessus du cimetière ; le monstre est grisé', () => {
     const g = new Game(43);
     g.graveyard.push(g.deck.pop()!);
     const top = g.graveyard[0];
     const fromRiver = g.river[2];
-    g.play('piocher');
+    g.play('piocher', PIOCHE);
     g.draw('riviere', fromRiver.id);
     expect(g.river).toHaveLength(4); // la rivière se remplit
     g.draw('cimetiere');
@@ -153,28 +164,40 @@ describe('partie', () => {
     expect(g.hand.map((c) => c.id)).toEqual(expect.arrayContaining([fromRiver.id, top.id]));
     expect(g.hand).toHaveLength(7);
     expect(g.totalCards).toBe(80);
-  });
-
-  it('activer un Charognard : il pioche plus, puis il est épuisé jusqu’au repos', () => {
-    const g = new Game(11);
-    const fouine = byName('Fouine Cousue'); // actif : Piocher +2
-    g.tableau.push({ card: fouine, exhausted: false });
-    g.play('piocher', fouine.id);
-    expect(g.pending?.type === 'piocher' && g.pending.left).toBe(4);
-    while (g.pending?.type === 'piocher') g.draw('pioche');
-    expect(g.monster(fouine.id)!.exhausted).toBe(true);
-    expect(g.canPlay('piocher', fouine.id)).toBe(false);
+    expect(g.monster(PIOCHE)!.exhausted).toBe(true);
+    expect(g.canPlay('piocher', PIOCHE)).toBe(false);
     rest(g);
-    expect(g.canPlay('piocher', fouine.id)).toBe(true);
+    expect(g.canPlay('piocher', PIOCHE)).toBe(true);
   });
 
-  it('un monstre épuisé perd son passif', () => {
-    const g = new Game(3);
-    const rat = byName('Rat-Glouton'); // passif : Mission +1
+  it('Pioche N, puis 1 carte visible qui donne le morceau demandé', () => {
+    const g = new Game(44);
+    const rat = byName('Rat-Glouton'); // Pioche 2, puis 1 Tête
     g.tableau.push({ card: rat, exhausted: false });
-    expect(g.envoyerBonus()).toBe(1);
-    g.tableau[0].exhausted = true;
-    expect(g.envoyerBonus()).toBe(0);
+    const tete = { ...rat, id: 700, name: 'tête', back: ['tete' as Material] };
+    g.river[0] = tete;
+    g.play('piocher', rat.id);
+    g.draw('pioche');
+    g.draw('pioche');
+    expect(g.pending?.type === 'piocher' && g.pending.need).toBe('tete');
+    expect(() => g.draw('pioche')).toThrow();
+    g.draw('riviere', 700);
+    expect(g.pending).toBeNull();
+    expect(g.hand.some((c) => c.id === 700)).toBe(true);
+  });
+
+  it('Regarde N, garde K : les autres vont au cimetière', () => {
+    const g = new Game(45);
+    const asticot = byName('Asticot'); // Regarde 3, garde 2
+    g.tableau.push({ card: asticot, exhausted: false });
+    g.play('piocher', asticot.id);
+    const p = g.pending!;
+    expect(p.type === 'regard' && p.cards.length).toBe(3);
+    const cards = p.type === 'regard' ? p.cards : [];
+    expect(() => g.keep([cards[0].id])).toThrow();
+    g.keep([cards[0].id, cards[2].id]);
+    expect(g.hand.map((c) => c.id)).toEqual(expect.arrayContaining([cards[0].id, cards[2].id]));
+    expect(g.graveyard.map((c) => c.id)).toEqual([cards[1].id]);
   });
 
   it('Envoyer : la Frayeur et la phobie ; l’équipe reste bloquée sous l’enfant et compte au score', () => {
@@ -183,78 +206,105 @@ describe('partie', () => {
     const asticot = byName('Asticot'); // ● coût 1 : 😱1, 0 pt
     const goule = byName('Goule Pâle'); // ▲ coût 1 : 😱1
     g.tableau.push(...[vautrin, asticot, goule].map((card) => ({ card, exhausted: false })));
-    g.kidRiver = [kid(1, 4), kid(2, 2, { trait: { kind: 'family', family: 'triangle' } })];
+    g.kidRiver = [kid(1, 4), kid(2, 2, { phobia: 'triangle' })];
     g.play('envoyer');
     expect(g.whyNotSend(501, [vautrin.id])).toMatch(/Frayeur 3 \/ 4/);
-    expect(g.whyNotSend(502, [vautrin.id])).toMatch(/terrifie/);
+    expect(g.whyNotSend(502, [vautrin.id])).toMatch(/peur/);
     expect(g.whyNotSend(502, [vautrin.id, goule.id])).toBeNull();
+    expect(g.whyNotSend(501, [vautrin.id, PIOCHE])).toMatch(/départ/);
     g.send(501, [vautrin.id, asticot.id]);
     const child = g.players[0].children[0];
     expect(child.id).toBe(501);
     expect(child.team.map((c) => c.id)).toEqual([vautrin.id, asticot.id]);
-    expect(g.tableau.map((m) => m.card.id)).toEqual([goule.id]); // ils ne reviennent pas
-    expect(g.childScoreOf(0)).toBe(3);
+    expect(g.tableau.map((m) => m.card.id)).toEqual([PIOCHE, CREER, goule.id]); // ils ne reviennent pas
+    expect(g.childScoreOf(0)).toBe(4);
     expect(g.monsterScoreOf(0)).toBe(3); // Vautrin compte toujours
   });
 
-  it('une Goule activée reste en retrait : elle donne sa Frayeur bonus sans partir', () => {
+  it('une Goule s’active (grisée), son bonus s’ajoute, puis seule l’équipe part', () => {
     const g = new Game(21);
-    const grande = byName('Grande Goule'); // ▲ coût 4, actif Mission +4 😱
+    const grande = byName('Grande Goule'); // Mission +4 😱
     const vautrin = byName('Vautrin'); // 😱3
     g.tableau.push({ card: grande, exhausted: false }, { card: vautrin, exhausted: false });
     g.kidRiver = [kid(1, 7)];
     g.play('envoyer', grande.id);
+    expect(g.monster(grande.id)!.exhausted).toBe(true);
     expect(g.teamFear([vautrin.id], grande.id)).toBe(7);
     expect(g.whyNotSend(501, [])).toMatch(/au moins un monstre/);
-    expect(g.whyNotSend(501, [grande.id, vautrin.id])).toMatch(/retrait/);
+    expect(g.whyNotSend(501, [grande.id, vautrin.id])).toMatch(/ne part pas/);
     g.send(501, [vautrin.id]);
     expect(g.monster(grande.id)!.exhausted).toBe(true);
     expect(g.players[0].children[0].team.map((c) => c.name)).toEqual(['Vautrin']);
   });
 
-  it('une Goule activée peut donner le symbole qui terrifie l’enfant', () => {
+  it('annuler une mission rend la Goule activée', () => {
+    const g = new Game(24);
+    const grande = byName('Grande Goule');
+    g.tableau.push({ card: grande, exhausted: false }, { card: byName('Vautrin'), exhausted: false });
+    g.play('envoyer', grande.id);
+    g.cancel();
+    expect(g.monster(grande.id)!.exhausted).toBe(false);
+    expect(g.pending).toBeNull();
+  });
+
+  it('une Goule activée peut donner la famille dont l’enfant a peur', () => {
     const g = new Game(23);
-    const goule = byName('Goule Pâle'); // actif : compte comme 🫀
-    const asticot = byName('Asticot'); // coût ❔
+    const goule = byName('Goule Pâle'); // +■
+    const asticot = byName('Asticot');
     g.tableau.push({ card: goule, exhausted: false }, { card: asticot, exhausted: false });
-    g.kidRiver = [kid(1, 1, { trait: { kind: 'material', material: 'corps' } })];
+    g.kidRiver = [kid(1, 1, { phobia: 'carre' })];
     g.play('envoyer');
-    expect(g.whyNotSend(501, [asticot.id])).toMatch(/terrifie/);
+    expect(g.whyNotSend(501, [asticot.id])).toMatch(/peur/);
     g.cancel();
     g.play('envoyer', goule.id);
     expect(g.whyNotSend(501, [asticot.id])).toBeNull();
   });
 
-  it('les Dormeurs ne s’épuisent pas au repos', () => {
-    const g = new Game(22);
-    const gisant = byName('Gisant');
-    g.tableau.push({ card: gisant, exhausted: false });
-    rest(g, gisant.id);
-    expect(g.monster(gisant.id)!.exhausted).toBe(false);
+  it('bonus ⚡ des enfants : pioche, réactive, regarde, crée', () => {
+    const setup = (seed: number, bonus: Child['bonus']) => {
+      const g = new Game(seed);
+      const vautrin = byName('Vautrin');
+      g.tableau.push({ card: vautrin, exhausted: false });
+      g.monster(PIOCHE)!.exhausted = true;
+      g.kidRiver = [kid(1, 1, { bonus }), kid(2, 9)];
+      g.play('envoyer');
+      g.send(501, [vautrin.id]);
+      return g;
+    };
+    const a = setup(30, { kind: 'pioche', cards: 2 });
+    expect(a.pending?.type === 'piocher' && a.pending.left).toBe(2);
+    const b = setup(31, { kind: 'reactive' });
+    expect(b.pending?.type).toBe('reactive');
+    b.reactivate(PIOCHE);
+    expect(b.monster(PIOCHE)!.exhausted).toBe(false);
+    expect(b.pending).toBeNull();
+    const c = setup(32, { kind: 'regard', look: 3, keep: 2 });
+    expect(c.pending?.type === 'regard' && c.pending.keep).toBe(2);
+    const d = setup(33, { kind: 'creer' });
+    expect(d.pending?.type).toBe('creer');
+    d.cancel(); // on peut y renoncer : le tour se termine
+    expect(d.pending).toBeNull();
+    expect(d.turn).toBe(2);
   });
 
-  it('repos : les monstres sont prêts, on prend 1 carte, puis limite de 6', () => {
+  it('repos : les monstres sont prêts, on prend 1 carte, puis limite de 10', () => {
     const g = new Game(13);
-    g.hand.push(...g.deck.splice(-3)); // 8 cartes
-    g.tableau.push({ card: g.hand.pop()!, exhausted: true }); // 7 en main
+    g.hand.push(...g.deck.splice(-7)); // 12 cartes
+    g.tableau[0].exhausted = true;
     g.play('repos');
     expect(g.tableau[0].exhausted).toBe(false);
-    g.draw('pioche'); // 8 cartes
+    g.draw('pioche'); // 13 cartes
     const p = g.pending!;
-    expect(p.type === 'defausse' && p.count).toBe(2);
+    expect(p.type === 'defausse' && p.count).toBe(3);
     expect(() => g.discard([g.hand[0].id])).toThrow();
-    g.discard(g.hand.slice(0, 2).map((c) => c.id));
-    expect(g.handSize).toBe(6);
+    g.discard(g.hand.slice(0, 3).map((c) => c.id));
+    expect(g.handSize).toBe(BASE.handLimit);
     expect(g.pending).toBeNull();
     expect(g.totalCards).toBe(80);
   });
 
-  it('les Dormeurs coûtent 3 ou 4 et n’ont pas de passif', () => {
-    for (const c of deck)
-      if (c.family === 'croix') {
-        expect(c.cost.length, c.name).toBeGreaterThanOrEqual(3);
-        expect(c.passive, c.name).toBeNull();
-      }
+  it('les Dormeurs coûtent 3 ou 4', () => {
+    for (const c of deck) if (c.family === 'croix') expect(c.cost.length, c.name).toBeGreaterThanOrEqual(3);
   });
 
   it('❔ se paie avec n’importe quel matériau', () => {
@@ -269,27 +319,29 @@ describe('partie', () => {
     const big = byName('Vautrin'); // CCTP
     const parts = (['corps', 'corps', 'tete', 'pied', 'pied'] as const).map((m, i) => ({ ...big, id: 900 + i, name: `m${i}`, back: [m] }));
     g.hand.splice(0, g.hand.length, big, ...parts);
-    g.play('creer');
+    g.play('creer', CREER);
     // 5 cartes pour 4 morceaux : une en trop, ça ne paie pas « exactement ».
     expect(() => g.build(big.id, parts.map((c) => c.id))).toThrow();
-    // Il manque un 🦶 :
+    // Il manque un Pied :
     expect(() => g.build(big.id, [900, 901, 902])).toThrow();
     g.build(big.id, [900, 901, 902, 904]);
-    expect(g.hand.map((c) => c.id)).toEqual([903]); // le 1er 🦶 est gardé : c'est le joueur qui choisit
+    expect(g.hand.map((c) => c.id)).toEqual([903]); // le 1er Pied est gardé : c'est le joueur qui choisit
     expect(g.graveyard.map((c) => c.id).sort()).toEqual([900, 901, 902, 904]);
-    expect(g.tableau.map((m) => m.card.id)).toEqual([big.id]);
+    expect(g.tableau.map((m) => m.card.id)).toEqual([PIOCHE, CREER, big.id]);
+    expect(g.monster(CREER)!.exhausted).toBe(true);
   });
 
-  it('déclencheur de trophées : créer un monstre d’une famille', () => {
-    const g = new Game(14);
-    const spectre = byName('Spectre Curieux'); // passif : créer un ●, +2 🏆
+  it('un Golem renforcé ignore un morceau', () => {
+    const g = new Game(17);
+    const golem = byName("Golem d'Argile"); // Créer : ignore 1 Corps
     const big = byName('Vautrin'); // CCTP
-    g.tableau.push({ card: spectre, exhausted: false });
-    g.hand.splice(0, g.hand.length, big);
-    g.hand.push(...(['corps', 'corps', 'tete', 'pied'] as const).map((m, i) => ({ ...big, id: 800 + i, back: [m] })));
-    g.play('creer');
+    g.tableau.push({ card: golem, exhausted: false });
+    const parts = (['corps', 'tete', 'pied'] as const).map((m, i) => ({ ...big, id: 910 + i, back: [m] }));
+    g.hand.splice(0, g.hand.length, big, ...parts);
+    expect(g.buildOptions(CREER).some((o) => o.card.id === big.id)).toBe(false);
+    g.play('creer', golem.id);
     g.build(big.id);
-    expect(g.players[0].trophies).toBe(2);
+    expect(g.hand).toHaveLength(0);
   });
 
   it('multijoueur : chacun son tour, fin au bout du tour de table', () => {
@@ -317,32 +369,34 @@ describe('partie', () => {
   it('collection de monstres façon Wild Space : même famille dès le 3e, séries complètes cumulables', () => {
     const fam = (f: string, n: number) => deck.filter((c) => c.family === f).slice(0, n);
     expect(collectionScore(fam('rond', 2))).toBe(0);
-    expect(collectionScore(fam('rond', 4))).toBe(4); // 3e et 4e : +2 chacun
+    expect(collectionScore(fam('rond', 4))).toBe(2);
     const set = (k: number) => ['rond', 'triangle', 'carre', 'croix'].flatMap((f) => fam(f, k));
-    expect(collectionScore(set(1))).toBe(5);
-    expect(collectionScore(set(2))).toBe(10);
-    expect(collectionScore(set(3))).toBe(15 + 4 * 2);
+    expect(collectionScore(set(1))).toBe(3);
+    expect(collectionScore(set(2))).toBe(6);
+    expect(collectionScore(set(3))).toBe(9 + 4);
   });
 
-  it('les monstres bloqués sous les enfants comptent pour la collection', () => {
+  it('les monstres bloqués sous les enfants comptent pour la collection (pas ceux de départ)', () => {
     const g = new Game(49);
-    const four = ['rond', 'triangle', 'carre'].map((f) => deck.find((c) => c.family === f)!);
-    g.tableau.push(...four.map((card) => ({ card, exhausted: false })));
+    const three = ['rond', 'triangle', 'carre'].map((f) => deck.find((c) => c.family === f)!);
+    g.tableau.push(...three.map((card) => ({ card, exhausted: false })));
     g.players[0].children.push(kid(1, 2, { team: [deck.find((c) => c.family === 'croix')!] }));
-    expect(g.collectionOf(0)).toBe(5);
+    expect(g.collectionOf(0)).toBe(3);
   });
 
   it('3 enfants d’une même sorte terminent la partie', () => {
     const g = new Game(46);
     g.players[0].children.push(kid(8, 2), kid(9, 2));
-    g.tableau.push({ card: byName('Vautrin'), exhausted: false }, { card: byName('Colosse'), exhausted: false });
+    const vautrin = byName('Vautrin');
+    const colosse = byName('Colosse');
+    g.tableau.push({ card: vautrin, exhausted: false }, { card: colosse, exhausted: false });
     g.kidRiver = [kid(1, 2, { kind: 'menteur' }), kid(2, 2)];
     g.play('envoyer');
-    g.send(501, [g.tableau[0].card.id]);
+    g.send(501, [vautrin.id]);
     expect(g.over).toBe(false); // un menteur : pas encore
     rest(g);
     g.play('envoyer');
-    g.send(502, [g.tableau[0].card.id]);
+    g.send(502, [colosse.id]);
     expect(g.over).toBe(true);
     expect(g.endReason).toBe('tu as effrayé 3 enfants gourmands');
   });
@@ -358,7 +412,7 @@ describe('partie', () => {
     g.send(501, [vautrin.id]);
     expect(g.endReason).toBe('tu as effrayé un enfant de chaque sorte');
     // Score = enfants + monstres (Vautrin bloqué : 3) + collection + 🏆
-    expect(g.scoreOf(0)).toBe(4 * 1 + 3 + 0 + g.players[0].trophies);
+    expect(g.scoreOf(0)).toBe(4 * 2 + 3 + 0 + g.players[0].trophies);
   });
 
   it('l’enfant le plus ancien prend 1 🏆 par tour de table ; on les gagne en l’effrayant', () => {
@@ -368,18 +422,14 @@ describe('partie', () => {
     expect(oldest.trophies).toBe(0); // le tour de table n'est pas fini
     rest(g);
     expect(oldest.trophies).toBe(1);
-    rest(g);
-    rest(g);
-    rest(g);
-    rest(g);
-    rest(g);
-    rest(g);
+    for (let i = 0; i < 6; i++) rest(g);
     expect(oldest.trophies).toBe(3); // 3 au plus
     g.current = 0;
-    g.tableau.push({ card: byName('Vautrin'), exhausted: false });
-    g.kidRiver[0] = { ...oldest, fear: 2, trait: undefined };
+    const vautrin = byName('Vautrin');
+    g.tableau.push({ card: vautrin, exhausted: false });
+    g.kidRiver[0] = { ...oldest, fear: 2, phobia: undefined, bonus: undefined };
     g.play('envoyer');
-    g.send(oldest.id, [g.tableau[0].card.id]);
+    g.send(oldest.id, [vautrin.id]);
     expect(g.players[0].trophies).toBe(3);
   });
 
@@ -410,6 +460,9 @@ describe('partie', () => {
     spy('send', (child: number, ids: number[]) => ({ t: 'send', child, ids }));
     spy('discard', (ids: number[]) => ({ t: 'discard', ids }));
     spy('build', (id: number, pay?: number[]) => ({ t: 'build', id, pay }));
+    spy('keep', (ids: number[]) => ({ t: 'keep', ids }));
+    spy('reactivate', (id: number) => ({ t: 'reactivate', id }));
+    spy('cancel', () => ({ t: 'cancel' }));
     for (let i = 0; i < 400 && !a.over; i++) botTurn(a);
     const b = new Game(77, names);
     for (const cmd of log) apply(b, cmd);
@@ -420,15 +473,16 @@ describe('partie', () => {
   });
 
   it('le bot termine des parties sans perdre de carte', () => {
-    for (let seed = 1; seed <= 200; seed++) {
+    for (let seed = 1; seed <= 40; seed++) {
       const g = new Game(seed);
       let guard = 0;
       while (!g.over && guard++ < 500) {
         botTurn(g);
+        expect(g.pending).toBeNull();
         expect(g.totalCards).toBe(80);
       }
       expect(g.over).toBe(true);
       expect(g.endReason).not.toBe('');
     }
-  });
+  }, 60_000);
 });

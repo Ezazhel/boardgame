@@ -11,6 +11,8 @@ export type Command =
   | { t: 'send'; child: number; ids: number[] }
   | { t: 'build'; id: number; pay?: number[] }
   | { t: 'discard'; ids: number[] }
+  | { t: 'keep'; ids: number[] }
+  | { t: 'reactivate'; id: number }
   | { t: 'cancel' };
 
 export function apply(game: Game, cmd: Command): void {
@@ -25,6 +27,10 @@ export function apply(game: Game, cmd: Command): void {
       return game.build(cmd.id, cmd.pay);
     case 'discard':
       return game.discard(cmd.ids);
+    case 'keep':
+      return game.keep(cmd.ids);
+    case 'reactivate':
+      return game.reactivate(cmd.id);
     case 'cancel':
       return game.cancel();
   }

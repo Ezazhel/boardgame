@@ -25,53 +25,45 @@ export const FAMILY_ACTION: Record<Family, ActionId> = {
 };
 
 /**
- * Les 6 pouvoirs du jeu. Un même pouvoir sert en passif (toujours actif)
- * ou en actif (quand on pose la carte action sur le monstre).
+ * Le pouvoir d'un monstre : une version renforcée de l'action de sa famille.
+ * Il sert quand on active le monstre (qui est ensuite grisé jusqu'au repos).
  */
 export type Effect =
-  /** Piocher : +cards cartes. */
-  | { kind: 'piocher'; cards: number }
-  /** Envoyer en mission : +fear Frayeur pour l'équipe. */
-  /** Mission : +Frayeur, et/ou un symbole (famille ou morceau) qui compte pour la phobie de l'enfant. */
-  | { kind: 'envoyer'; fear: number; symbol?: Trait }
+  /** Pioche N : N cartes, chacune du dessus de la pioche, de la rivière ou du dessus du cimetière ; puis, avec `plus`, 1 carte visible qui donne ce morceau. */
+  | { kind: 'piocher'; cards: number; plus?: Material }
+  /** Regarde N, garde K : les N cartes du dessus de la pioche ; les autres vont au cimetière. */
+  | { kind: 'regard'; look: number; keep: number }
+  /** Mission (Goules) : +Frayeur, et/ou un symbole de famille qui compte pour la phobie de l'enfant. */
+  | { kind: 'envoyer'; fear: number; symbol?: Family }
+  /** Créer, sans bonus (le Golem de départ). */
+  | { kind: 'creer' }
   /** Créer : un matériau `from` peut payer un `to` ('*' = n'importe lequel). */
   | { kind: 'substitute'; from: Material; to: Material | '*' }
   /** Créer : ignorer un matériau du coût ('*' = au choix). */
   | { kind: 'ignore'; material: Material | '*' }
   /** Créer, puis piocher 1 carte : de la pioche ou du cimetière. */
   | { kind: 'buildDraw'; from: DrawSource }
-  /** Repos : piocher +draw cartes et gagner des trophées (points). */
-  | { kind: 'rest'; draw: number; trophies: number }
-  /** Déclencheur : gagner des 🏆 quand une condition se produit. */
-  | { kind: 'trophy'; when: TrophyWhen; points: number };
-
-/** Quand un déclencheur de trophées se produit. */
-export type TrophyWhen =
-  /** Créer un monstre de cette famille. */
-  | { on: 'buildFamily'; family: Family }
-  /** Créer un monstre dont le coût contient ce matériau. */
-  | { on: 'buildMaterial'; material: Material }
-  /** Piocher : prendre au moins une carte qui donne ce matériau. */
-  | { on: 'draw'; material: Material };
+  /** Repos : +draw cartes et des trophées. */
+  | { kind: 'rest'; draw: number; trophies: number };
 
 /** Ce que donne « Créer, puis pioche 1 » : le dessus de la pioche, ou celui du cimetière. */
 export type DrawSource = 'pioche' | 'cimetiere';
 
-/** L'action à laquelle un pouvoir s'applique. */
+/** L'action que fait ce pouvoir. */
 export function effectAction(e: Effect): ActionId {
   switch (e.kind) {
     case 'piocher':
+    case 'regard':
       return 'piocher';
     case 'envoyer':
       return 'envoyer';
+    case 'creer':
     case 'substitute':
     case 'ignore':
     case 'buildDraw':
       return 'creer';
     case 'rest':
       return 'repos';
-    case 'trophy':
-      return e.when.on === 'draw' ? 'piocher' : 'creer';
   }
 }
 
@@ -88,24 +80,19 @@ export interface Card {
   fear: number;
   /** Points en fin de partie (0 à 3, selon son coût) : un gros monstre vaut un enfant moyen. */
   points: number;
-  /** Les Dormeurs (✚) n'ont pas de passif. */
-  passive: Effect | null;
-  active: Effect;
-  /** Morceau que donne la carte quand on la sacrifie (1 matériau, ou 2 au choix). */
+  /** Son pouvoir, quand on l'active. */
+  effect: Effect;
+  /** Morceau que donne la carte quand on la sacrifie (1 matériau, ou 2 au choix ; aucun pour un monstre de départ). */
   back: Material[];
+  /** Monstre de départ : chacun en a deux (● Pioche, ■ Créer) ; ils ne partent pas en mission. */
+  starter?: boolean;
 }
 
 export interface Monster {
   card: Card;
-  /**
-   * Un monstre activé est épuisé jusqu'au prochain Repos : plus d'actif ni de passif.
-   * Les Dormeurs (✚) ne s'épuisent jamais.
-   */
+  /** Un monstre activé (ou dont la Goule a mené une mission) est grisé jusqu'au prochain repos. */
   exhausted: boolean;
 }
-
-/** Ce qu'un enfant exige en plus de la Frayeur : une famille, ou un morceau dans l'équipe. */
-export type Trait = { kind: 'family'; family: Family } | { kind: 'material'; material: Material };
 
 /** Les 4 sortes d'enfants pas sages : on les collectionne. */
 export type ChildKind = 'gourmand' | 'menteur' | 'capricieux' | 'vandale';
@@ -118,8 +105,10 @@ export interface Child {
   kind: ChildKind;
   /** Frayeur totale que doit atteindre l'équipe. */
   fear: number;
-  /** Si présent : l'équipe doit compter un monstre de cette famille, ou avec ce morceau dans son coût. */
-  trait?: Trait;
+  /** Si présent : il a peur de cette famille ; l'équipe doit en compter un (ou une Goule le donne). */
+  phobia?: Family;
+  /** Bonus immédiat (⚡) quand on l'effraie : une 2e action dans le tour. */
+  bonus?: ChildBonus;
   /** Points rapportés. */
   points: number;
   /** 🏆 posés dessus tant qu'il attend dans la rivière : on les gagne en l'effrayant. */
@@ -127,3 +116,12 @@ export interface Child {
   /** Une fois effrayé : les monstres de l'équipe, bloqués sous lui (ils comptent au score). */
   team: Card[];
 }
+
+/** Bonus immédiat d'un enfant (⚡), au moment où on l'effraie. */
+export type ChildBonus =
+  | { kind: 'pioche'; cards: number }
+  | { kind: 'regard'; look: number; keep: number }
+  /** Un monstre grisé redevient utilisable. */
+  | { kind: 'reactive' }
+  /** Créer un monstre (sans bonus). */
+  | { kind: 'creer' };
