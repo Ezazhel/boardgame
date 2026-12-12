@@ -1,6 +1,5 @@
 import { buildDeck } from './cards.ts';
 import { findPayment, rulesFrom, type Payment } from './payment.ts';
-import { conditionMet, QUARTIERS, type Quartier } from './quartiers.ts';
 import { makeRng, shuffle } from './rng.ts';
 import {
   ACTION_FAMILY,
@@ -40,8 +39,6 @@ export const SETUP = {
   hand: 2,
   /** Le cimetière commence vide : Fouiller le complète avec la pioche. */
   graveyard: 0,
-  /** Quartiers révélés : 3 en solo, sinon nombre de joueurs + 1. */
-  quartiers: (players: number) => (players === 1 ? 3 : players + 1),
   /** Un joueur atteint ce nombre de monstres : la partie s'arrête (Race for the Galaxy, Echoes of Time). */
   monstersToEnd: 12,
   /** Réserve de trophées 🏆 par joueur : vide, la partie s'arrête. */
@@ -109,12 +106,6 @@ export interface BuildOption {
   payment: Payment;
 }
 
-export interface QuartierSlot {
-  quartier: Quartier;
-  /** Joueur et monstre qui l'ont capturé. */
-  capturedBy?: { player: number; monster: number };
-}
-
 export interface Player {
   name: string;
   /** Idées de monstres (cartes côté recto). */
@@ -138,7 +129,6 @@ export class Game {
   rivers: [Card[], Card[]] = [[], []];
   /** Le dessus du cimetière est le dernier élément. */
   graveyard: Card[] = [];
-  quartiers: QuartierSlot[];
   trophyPool: number;
   deckExhausted = 0;
   /** Nombre de tours joués au total. */
@@ -159,9 +149,6 @@ export class Game {
     this.seed = seed;
     this.rng = makeRng(seed);
     this.piles = splitPiles(shuffle(buildDeck(), this.rng));
-    this.quartiers = shuffle(QUARTIERS, this.rng)
-      .slice(0, SETUP.quartiers(names.length))
-      .map((quartier) => ({ quartier }));
     this.trophyPool = SETUP.trophiesPerPlayer * names.length;
     this.players = names.map((name) => ({
       name,
@@ -232,19 +219,12 @@ export class Game {
     return cards.reduce((s, c) => s + monsterPoints(c.score, cards), 0);
   }
 
-  quartierScoreOf(i: number): number {
-    return this.quartiers.reduce((s, q) => s + (q.capturedBy?.player === i ? q.quartier.points : 0), 0);
-  }
-
   scoreOf(i: number): number {
-    return this.monsterScoreOf(i) + this.players[i].trophies + this.quartierScoreOf(i);
+    return this.monsterScoreOf(i) + this.players[i].trophies;
   }
 
   get monsterScore(): number {
     return this.monsterScoreOf(this.current);
-  }
-  get quartierScore(): number {
-    return this.quartierScoreOf(this.current);
   }
   get score(): number {
     return this.scoreOf(this.current);
@@ -253,7 +233,7 @@ export class Game {
   /** Score du joueur courant si l'on ajoutait ces cartes (pour prévoir un gain). */
   scoreWith(...extra: Card[]): number {
     const cards = [...this.cards, ...extra];
-    return cards.reduce((s, c) => s + monsterPoints(c.score, cards), 0) + this.trophies + this.quartierScore;
+    return cards.reduce((s, c) => s + monsterPoints(c.score, cards), 0) + this.trophies;
   }
 
   /** Points actuels d'un monstre posé chez ce joueur. */
@@ -280,9 +260,9 @@ export class Game {
     return this.tableau.find((m) => m.card.id === id);
   }
 
-  /** Un monstre peut-il travailler (jouer une action ou capturer) ? */
+  /** Un monstre peut-il travailler (jouer une action) ? */
   isReady(m: Monster): boolean {
-    return !m.exhausted && m.quartier === undefined;
+    return !m.exhausted;
   }
 
   /** Passifs des monstres prêts + actif du monstre joué. */
@@ -354,7 +334,6 @@ export class Game {
       const m = this.monster(monsterId);
       if (!m) return 'Monstre inconnu.';
       if (m.card.family !== ACTION_FAMILY[action]) return 'Ce monstre ne fait pas cette action.';
-      if (m.quartier !== undefined) return 'Ce monstre garde un quartier.';
       if (m.exhausted) return 'Ce monstre est épuisé jusqu’au repos.';
     }
     if (action === 'ramasser' && this.deck.length + this.graveyard.length === 0) return 'Plus aucune carte à piocher.';
@@ -385,19 +364,6 @@ export class Game {
       }
     }
     return out;
-  }
-
-  whyNotCapture(index: number, monsterId: number): string | null {
-    if (this.over) return 'La partie est finie.';
-    if (this.pending) return 'Termine d’abord le choix en cours.';
-    const slot = this.quartiers[index];
-    if (!slot) return 'Quartier inconnu.';
-    if (slot.capturedBy !== undefined) return 'Quartier déjà capturé.';
-    const m = this.monster(monsterId);
-    if (!m) return 'Monstre inconnu.';
-    if (!this.isReady(m)) return 'Il faut un monstre prêt.';
-    if (!conditionMet(slot.quartier.condition, this.cards)) return 'Condition non remplie.';
-    return null;
   }
 
   // ---------------------------------------------------------------- actions
@@ -529,18 +495,6 @@ export class Game {
       );
     }
     this.fireTrophies(effects, opt.card);
-    this.endTurn();
-  }
-
-  /** Envoie un monstre prêt capturer un quartier dont on remplit la condition. */
-  capture(index: number, monsterId: number): void {
-    const why = this.whyNotCapture(index, monsterId);
-    if (why) throw new Error(why);
-    const slot = this.quartiers[index];
-    const m = this.monster(monsterId)!;
-    slot.capturedBy = { player: this.current, monster: monsterId };
-    m.quartier = slot.quartier.id;
-    this.say(`${m.card.name} capture ${slot.quartier.name} (+${slot.quartier.points}). Il ne travaillera plus.`);
     this.endTurn();
   }
 
@@ -741,7 +695,6 @@ export class Game {
       const big = this.players.find((p) => p.tableau.length >= SETUP.monstersToEnd);
       if (big)
         this.endReason = `${this.players.length > 1 ? `${big.name} a` : 'tu as'} ${SETUP.monstersToEnd} monstres`;
-      else if (this.quartiers.every((q) => q.capturedBy !== undefined)) this.endReason = 'tous les quartiers sont capturés';
       else if (this.trophyPool === 0) this.endReason = 'la réserve de 🏆 est vide';
       else if (this.deck.length + this.graveyard.length === 0) this.endReason = 'plus aucune carte à piocher';
       if (this.endReason && this.players.length > 1)

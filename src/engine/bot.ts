@@ -1,20 +1,17 @@
 import type { Game, Pile } from './game.ts';
-import { progress } from './quartiers.ts';
 import { type ActionId, type Card, type Effect, type Material } from './types.ts';
 
 /**
  * Personas de bot, pour simuler des stratégies :
  * - glouton : le plus de points par matériau dépensé ;
  * - petites : fonce sur les monstres à 1-2 matériaux et les pouvoirs qui aident à créer ;
- * - quartiers : construit pour remplir les conditions des quartiers et les capturer ;
  * - trophees : cherche les déclencheurs de 🏆 et les Dormeurs qui en donnent.
  */
-export type Persona = 'glouton' | 'petites' | 'quartiers' | 'trophees';
-export const PERSONAS: Persona[] = ['glouton', 'petites', 'quartiers', 'trophees'];
+export type Persona = 'glouton' | 'petites' | 'trophees';
+export const PERSONAS: Persona[] = ['glouton', 'petites', 'trophees'];
 export const PERSONA_NAME: Record<Persona, string> = {
   glouton: 'Glouton',
   petites: 'Rush petites cartes',
-  quartiers: 'Rush quartiers',
   trophees: 'Rush trophées',
 };
 
@@ -51,18 +48,6 @@ function resourceValue(card: Card, need: Map<Material, number>): number {
 
 const effectsOf = (c: Card): Effect[] => (c.passive ? [c.passive, c.active] : [c.active]);
 
-/** Avance vers les quartiers non capturés si on ajoutait ce monstre. */
-function quartierGain(game: Game, card: Card): number {
-  let gain = 0;
-  for (const slot of game.quartiers) {
-    if (slot.capturedBy) continue;
-    const [have, need] = progress(slot.quartier.condition, game.cards);
-    const [after] = progress(slot.quartier.condition, [...game.cards, card]);
-    gain += (Math.min(after, need) - Math.min(have, need)) / need;
-  }
-  return gain;
-}
-
 /** 🏆 que ce monstre devrait rapporter sur la partie (estimation). */
 function trophyPotential(card: Card): number {
   let t = 0;
@@ -84,8 +69,6 @@ function cardValue(game: Game, card: Card, persona: Persona): number {
       const helps = effectsOf(card).some((e) => e.kind === 'ignore' || e.kind === 'substitute' || e.kind === 'buildDraw');
       return gain + (n <= 2 ? 4 : n === 3 ? 0 : -3) + (n === 1 ? 2 : 0) + (helps ? 2 : 0);
     }
-    case 'quartiers':
-      return gain * 0.5 + quartierGain(game, card) * 8;
     case 'trophees':
       return gain * 0.7 + trophyPotential(card) + (card.cost.includes('any') ? 0.5 : 0);
   }
@@ -113,16 +96,6 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
     const best = opts.sort((a, b) => cardValue(game, b.card, persona) - cardValue(game, a.card, persona))[0];
     game.follow(best ? best.card.id : null);
     return;
-  }
-
-  // 1. Capturer un quartier avec le monstre prêt le moins utile.
-  for (let i = 0; i < game.quartiers.length; i++) {
-    const ready = game.tableau.filter((m) => game.whyNotCapture(i, m.card.id) === null);
-    if (ready.length) {
-      const m = ready.reduce((a, b) => (a.card.cost.length <= b.card.cost.length ? a : b));
-      game.capture(i, m.card.id);
-      return;
-    }
   }
 
   // 2. Créer le monstre que ce persona préfère.

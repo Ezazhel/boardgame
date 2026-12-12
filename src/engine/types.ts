@@ -110,8 +110,6 @@ export interface Card {
 
 export interface Monster {
   card: Card;
-  /** Monstre envoyé capturer un quartier : il ne joue plus, n'a plus de passif, mais compte toujours. */
-  quartier?: string;
   /**
    * Un monstre activé est épuisé jusqu'au prochain Repos : plus d'actif ni de passif.
    * Les Dormeurs (✚) ne s'épuisent jamais.

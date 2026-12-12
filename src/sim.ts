@@ -1,6 +1,6 @@
 // Simule des parties entre bots : `npm run sim -- 1000`
 // - solo : chaque persona joue N parties seul ;
-// - tables : rush petites / rush quartiers / rush trophées (et glouton), places tournantes.
+// - tables : rush petites / rush trophées / glouton, places tournantes.
 import { botTurn, PERSONA_NAME, PERSONAS, type Persona } from './engine/bot.ts';
 import { Game } from './engine/game.ts';
 
@@ -17,8 +17,6 @@ interface Stats {
   cost: number[];
   monsterPts: number[];
   trophies: number[];
-  quartierPts: number[];
-  captures: number[];
 }
 const newStats = (): Stats => ({
   games: 0,
@@ -28,8 +26,6 @@ const newStats = (): Stats => ({
   cost: [],
   monsterPts: [],
   trophies: [],
-  quartierPts: [],
-  captures: [],
 });
 const avg = (a: number[]) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0).toFixed(1);
 
@@ -53,20 +49,18 @@ function record(s: Stats, g: Game, i: number, won: boolean) {
   if (p.tableau.length) s.cost.push(p.tableau.reduce((a, m) => a + m.card.cost.length, 0) / p.tableau.length);
   s.monsterPts.push(g.monsterScoreOf(i));
   s.trophies.push(p.trophies);
-  s.quartierPts.push(g.quartierScoreOf(i));
-  s.captures.push(g.quartiers.filter((q) => q.capturedBy?.player === i).length);
 }
 
 function table(title: string, rows: [string, Stats][], withWins: boolean) {
   console.log(`\n${title}`);
   console.log(
-    `  ${'persona'.padEnd(22)}${withWins ? 'victoires  ' : ''}score  monstres (coût moy)  pts monstres  🏆    quartiers (pris)`,
+    `  ${'persona'.padEnd(22)}${withWins ? 'victoires  ' : ''}score  monstres (coût moy)  pts monstres  🏆`,
   );
   for (const [name, s] of rows) {
     console.log(
       `  ${name.padEnd(22)}${withWins ? `${((s.wins / s.games) * 100).toFixed(0).padStart(4)} %     ` : ''}` +
         `${avg(s.score).padStart(5)}  ${avg(s.monsters).padStart(4)} (${avg(s.cost)})        ` +
-        `${avg(s.monsterPts).padStart(5)}        ${avg(s.trophies).padStart(4)}  ${avg(s.quartierPts).padStart(5)} (${avg(s.captures)})`,
+        `${avg(s.monsterPts).padStart(5)}        ${avg(s.trophies).padStart(4)}`,
     );
   }
 }
@@ -120,8 +114,7 @@ function versus(personas: Persona[]) {
   ends(`${personas.length} joueurs`, games);
 }
 
-versus(['petites', 'quartiers', 'trophees']);
-versus(['petites', 'quartiers', 'trophees', 'glouton']);
-versus(['petites', 'quartiers']);
+versus(['petites', 'trophees', 'glouton']);
 versus(['petites', 'trophees']);
-versus(['quartiers', 'trophees']);
+versus(['petites', 'glouton']);
+versus(['trophees', 'glouton']);

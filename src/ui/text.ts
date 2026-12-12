@@ -1,4 +1,3 @@
-import type { Condition } from '../engine/quartiers.ts';
 import type { ActionId, CostSlot, DrawSource, Effect, Family, Material, Score, TrophyWhen } from '../engine/types.ts';
 
 export const MAT_ICON: Record<CostSlot, string> = { corps: '🫀', tete: '💀', pied: '🦶', main: '✋', any: '❔' };
@@ -94,17 +93,3 @@ export function scoreText(s: Score): string {
 
 export const backText = (back: Material[]) => back.map((m) => MAT_ICON[m]).join(' / ');
 
-export function conditionText(c: Condition): string {
-  switch (c.kind) {
-    case 'family':
-      return `${c.count} monstres ${FAM_ICON[c.family]} ${FAM_NAME[c.family]}`;
-    case 'set':
-      return `${c.count} série${c.count > 1 ? 's' : ''} des 4 familles ● ▲ ■ ✚`;
-    case 'material':
-      return `${c.count} ${MAT_ICON[c.material]} dans les coûts de tes monstres`;
-    case 'big':
-      return `${c.count} monstres à 4 matériaux`;
-    case 'monsters':
-      return `${c.count} monstres`;
-  }
-}

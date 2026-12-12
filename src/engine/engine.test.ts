@@ -3,7 +3,6 @@ import { botTurn } from './bot.ts';
 import { apply, type Command } from './commands.ts';
 import { buildDeck } from './cards.ts';
 import { Game, monsterPoints, type Pile } from './game.ts';
-import { QUARTIERS, conditionMet, progress } from './quartiers.ts';
 import { findPayment, rulesFrom } from './payment.ts';
 import { FAMILY_ACTION, effectAction, type ActionId, type Card, type Material } from './types.ts';
 
@@ -98,32 +97,6 @@ describe('score', () => {
   });
 });
 
-describe('quartiers', () => {
-  const deck = buildDeck();
-  const fam = (f: string, n: number) => deck.filter((c) => c.family === f).slice(0, n);
-
-  it('progression des conditions', () => {
-    const cards = [...fam('rond', 3), ...fam('triangle', 1)];
-    expect(progress({ kind: 'family', family: 'rond', count: 3 }, cards)).toEqual([3, 3]);
-    expect(progress({ kind: 'set', count: 1 }, cards)).toEqual([0, 1]);
-    expect(conditionMet({ kind: 'monsters', count: 4 }, cards)).toBe(true);
-  });
-
-  it('capturer un quartier retire le monstre du travail mais il compte toujours', () => {
-    const g = new Game(7);
-    g.quartiers = [{ quartier: QUARTIERS.find((q) => q.id === 'egouts')! }];
-    for (const c of fam('rond', 3)) g.tableau.push({ card: c, exhausted: false });
-    const before = g.monsterScore;
-    const id = g.tableau[0].card.id;
-    g.capture(0, id);
-    expect(g.monster(id)!.quartier).toBe('egouts');
-    expect(g.canPlay('ramasser', id)).toBe(false);
-    expect(g.monsterScore).toBe(before);
-    expect(g.quartierScore).toBe(6);
-    expect(g.over).toBe(true); // le seul quartier est capturé
-  });
-});
-
 describe('partie', () => {
   it('un monstre épuisé perd son passif', () => {
     const g = new Game(3);
@@ -207,7 +180,6 @@ describe('partie', () => {
   it('multijoueur : chacun son tour, fin au bout du tour de table', () => {
     const g = new Game(15, ['Ana', 'Bob']);
     expect(g.players).toHaveLength(2);
-    expect(g.quartiers).toHaveLength(3);
     expect(g.trophyPool).toBe(24);
     expect(g.totalCards).toBe(80);
     rest(g);
@@ -248,12 +220,11 @@ describe('partie', () => {
     spy('follow', (id: number | null) => ({ t: 'follow', id }));
     spy('discard', (ids: number[]) => ({ t: 'discard', ids }));
     spy('build', (id: number) => ({ t: 'build', id }));
-    spy('capture', (quartier: number, monster: number) => ({ t: 'capture', quartier, monster }));
     for (let i = 0; i < 300 && !a.over; i++) botTurn(a);
     const b = new Game(77, names);
     for (const cmd of log) apply(b, cmd);
-    expect(JSON.stringify({ p: b.players, d: b.piles, r: b.rivers, q: b.quartiers })).toBe(
-      JSON.stringify({ p: a.players, d: a.piles, r: a.rivers, q: a.quartiers }),
+    expect(JSON.stringify({ p: b.players, d: b.piles, r: b.rivers, t: b.trophyPool })).toBe(
+      JSON.stringify({ p: a.players, d: a.piles, r: a.rivers, t: a.trophyPool }),
     );
     expect(a.over).toBe(true);
   });
