@@ -90,7 +90,6 @@ export type Pending =
 
 export interface BuildOption {
   card: Card;
-  from: 'hand' | 'river';
   payment: Payment;
 }
 
@@ -305,26 +304,21 @@ export class Game {
     return FAMILY_ACTION[m.card.family];
   }
 
-  /** Les monstres constructibles depuis la main et la rivière. */
+  /** Les monstres constructibles : seulement depuis la main (la rivière, elle, se pioche). */
   buildOptions(monsterId?: number): BuildOption[] {
     const rules = rulesFrom(this.effects(monsterId));
     const out: BuildOption[] = [];
-    for (const [from, cards] of [
-      ['hand', this.hand],
-      ['river', this.river],
-    ] as const) {
-      for (const card of cards) {
-        if ((card.kids ?? 0) > this.me.children.length) continue;
-        // On paie avec les AUTRES cartes de la main ; par défaut on propose
-        // de sacrifier les petits monstres et de garder les doubles morceaux.
-        const payment = findPayment(
-          card.cost,
-          this.hand.filter((c) => c.id !== card.id),
-          rules,
-          (c) => 1 + c.cost.length / 10 + (c.back.length - 1) / 20,
-        );
-        if (payment) out.push({ card, from, payment });
-      }
+    for (const card of this.hand) {
+      if ((card.kids ?? 0) > this.me.children.length) continue;
+      // On paie avec les AUTRES cartes de la main ; par défaut on propose
+      // de sacrifier les petits monstres et de garder les doubles morceaux.
+      const payment = findPayment(
+        card.cost,
+        this.hand.filter((c) => c.id !== card.id),
+        rules,
+        (c) => 1 + c.cost.length / 10 + (c.back.length - 1) / 20,
+      );
+      if (payment) out.push({ card, payment });
     }
     return out;
   }
@@ -551,7 +545,7 @@ export class Game {
   }
 
   /**
-   * Créer : construit un monstre de la main ou de la rivière, payé en sacrifiant
+   * Créer : construit un monstre de la main, payé en sacrifiant
    * des cartes de la main (`pay` : celles choisies ; sinon le paiement le plus simple).
    */
   build(cardId: number, pay?: number[]): void {
@@ -568,9 +562,8 @@ export class Game {
     const won = this.powerTrophies(p.monsterId);
 
     this.use(p.monsterId);
-    const src = opt.from === 'hand' ? this.hand : this.river;
-    src.splice(
-      src.findIndex((c) => c.id === cardId),
+    this.hand.splice(
+      this.hand.findIndex((c) => c.id === cardId),
       1,
     );
     for (const used of opt.payment.used) {
@@ -587,7 +580,6 @@ export class Game {
       this.me.retired.push(...k.team);
     }
     this.tableau.push({ card: opt.card, exhausted: false });
-    if (opt.from === 'river') this.refillRiver();
     this.say(
       `Créé : ${opt.card.name}, en sacrifiant ${opt.payment.used.map((c) => c.name).join(', ') || 'rien'}` +
         (opt.payment.swapped.length ? ` (${opt.payment.swapped.length} morceau(x) obtenu(s) en transformant 2 cartes)` : '') +

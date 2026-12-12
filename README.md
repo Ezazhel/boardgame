@@ -44,7 +44,7 @@ Chaque monstre créé donne une action de plus. À ton tour, fais **une** action
 | Action | Comment | Effet |
 |---|---|---|
 | Piocher | activer un ● Charognard | **Pioche N** : N cartes, chacune du dessus de la pioche, de la rivière ou du dessus du cimetière ; ou **Regarde N, garde K** ; certains prennent en plus 1 carte visible qui donne un morceau précis |
-| Créer | activer un ■ Golem | crée un monstre de ta main ou de la rivière en sacrifiant des cartes de ta main (2 cartes quelconques = 1 morceau manquant) ; les Golems renforcés ignorent ou remplacent un morceau, ou piochent ensuite |
+| Créer | activer un ■ Golem | crée un monstre de ta main (jamais de la rivière : il faut le piocher d'abord) en sacrifiant des cartes de ta main (2 cartes quelconques = 1 morceau manquant) ; les Golems renforcés ignorent ou remplacent un morceau, ou piochent ensuite |
 | Envoyer en mission | sans monstre, ou en activant une ▲ Goule | des monstres prêts effraient un enfant ; ils **restent sous lui** (perdus, comme les cubes de Century, mais leurs points comptent). Une Goule s'active d'abord : son bonus (Frayeur, famille) s'ajoute, puis l'équipe part sans elle. Les monstres de départ ne partent pas |
 | Se reposer | sans monstre, ou en activant un ✚ Dormeur | tes monstres redeviennent prêts, prends 1 carte (plus avec un Dormeur, parfois des 🏆), puis redescends à **10 cartes** |
 

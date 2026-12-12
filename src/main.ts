@@ -90,12 +90,12 @@ function banner(g: Game): { text: string; buttons: string } {
       };
     }
     case 'creer': {
-      const target = building === null ? undefined : [...g.hand, ...g.river].find((c) => c.id === building);
+      const target = building === null ? undefined : g.hand.find((c) => c.id === building);
       const skip = p.bonus ? '<button class="ghost" data-act="cancel">Passer</button>' : cancel;
       if (!target) {
         const n = g.buildOptions(p.monsterId).length;
         return {
-          text: `${p.bonus ? '⚡ Bonus : ' : ''}Créer : ${n ? 'clique un monstre en surbrillance (main ou rivière).' : 'aucun monstre constructible avec ta main.'}`,
+          text: `${p.bonus ? '⚡ Bonus : ' : ''}Créer : ${n ? 'clique un monstre en surbrillance dans ta main.' : 'aucun monstre constructible avec ta main.'}`,
           buttons: skip,
         };
       }
@@ -154,7 +154,7 @@ const rules = () => `<ul>
   <li>À ton tour, fais <b>une</b> action : <b>active un monstre prêt</b> (il fait l’action de sa famille, puis sa carte est grisée jusqu’au repos), <b>envoie une mission</b> ou <b>repose-toi</b>.</li>
   <li><b>Main unique</b> (${BASE.handLimit} au plus après le repos) : chaque carte est un monstre à créer, ou le morceau ✂ qu’elle donne si tu la sacrifies. Le coût est la colonne de gauche, toujours dans l’ordre C · T · M · P · ?</li>
   <li><b>Pioche N</b> : N cartes, chacune du dessus de la pioche, de la rivière ou du dessus du cimetière. <b>Regarde N, garde K</b> : depuis la pioche, le reste au cimetière. Un jeton de morceau dans un effet = une carte visible qui donne ce morceau.</li>
-  <li><b>Créer</b> : un monstre de ta main ou de la rivière, payé en sacrifiant d’autres cartes de ta main. <b>2 cartes quelconques</b> valent 1 morceau qui te manque. Un jeton enfant dans le coût : tu rends aussi l’enfant effrayé qui rapporte le moins (il quitte la partie, son équipe part en retraite et compte toujours).</li>
+  <li><b>Créer</b> : un monstre de ta main (jamais de la rivière : il faut d’abord le piocher), payé en sacrifiant d’autres cartes de ta main. <b>2 cartes quelconques</b> valent 1 morceau qui te manque. Un jeton enfant dans le coût : tu rends aussi l’enfant effrayé qui rapporte le moins (il quitte la partie, son équipe part en retraite et compte toujours).</li>
   <li><b>Envoyer</b> : choisis des monstres prêts ; leur Frayeur doit atteindre celle de l’enfant, avec un monstre de la famille dont il a peur. L’équipe <b>reste sous l’enfant</b> (perdue, mais ses points comptent). Une <b>▲ Goule</b> s’active d’abord : son bonus s’ajoute, puis l’équipe part sans elle. Les monstres de départ ne partent pas.</li>
   <li><b>⚡ Bonus immédiat</b> de certains enfants, quand tu les effraies : une 2e action dans le tour.</li>
   <li><b>Se reposer</b> : tes monstres redeviennent prêts, prends ${BASE.reposCards} carte, puis redescends à ${BASE.handLimit}. Un <b>✚ Dormeur</b> donne plus.</li>
@@ -192,8 +192,6 @@ function renderGame(g: Game) {
   const river = g.river
     .map((c) => {
       if (canTake(c)) return slot(monsterCard(c, { w: W.river }), { act: 'draw', id: c.id, data: 'data-from="riviere"', ring: 'gold' });
-      if (creating && building === null && options.has(c.id)) return slot(monsterCard(c, { w: W.river }), { act: 'build', id: c.id, ring: 'gold' });
-      if (creating && building === c.id) return slot(monsterCard(c, { w: W.river }), { ring: 'blue' });
       return slot(monsterCard(c, { w: W.river }));
     })
     .join('');

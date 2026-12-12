@@ -496,6 +496,16 @@ describe('partie', () => {
     expect(h2.monstersOf(0).map((c) => c.name)).toContain('Asticot');
   });
 
+  it('on ne crée que depuis sa main, jamais depuis la rivière', () => {
+    const g = new Game(37);
+    const asticot = byName('Asticot'); // coût ❔
+    g.river[0] = asticot;
+    g.hand.splice(0, g.hand.length, { ...asticot, id: 960, back: ['pied'] });
+    g.play('creer', CREER);
+    expect(g.buildOptions(CREER).some((o) => o.card.id === asticot.id)).toBe(false);
+    expect(() => g.build(asticot.id)).toThrow();
+  });
+
   it('la réserve de trophées vide termine la partie', () => {
     const g = new Game(13);
     const momie = byName('Momie Lasse'); // Repos : +1 🏆
