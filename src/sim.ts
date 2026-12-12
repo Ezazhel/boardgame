@@ -12,7 +12,8 @@ interface Stats {
   score: number[];
   monsters: number[];
   cost: number[];
-  monsterPts: number[];
+  kids: number[];
+  kidPts: number[];
   trophies: number[];
 }
 const newStats = (): Stats => ({
@@ -21,7 +22,8 @@ const newStats = (): Stats => ({
   score: [],
   monsters: [],
   cost: [],
-  monsterPts: [],
+  kids: [],
+  kidPts: [],
   trophies: [],
 });
 const avg = (a: number[]) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0).toFixed(1);
@@ -43,20 +45,21 @@ function record(s: Stats, g: Game, i: number, won: boolean) {
   s.score.push(g.scoreOf(i));
   s.monsters.push(p.tableau.length);
   if (p.tableau.length) s.cost.push(p.tableau.reduce((a, m) => a + m.card.cost.length, 0) / p.tableau.length);
-  s.monsterPts.push(g.monsterScoreOf(i));
+  s.kids.push(p.children.length);
+  s.kidPts.push(g.childScoreOf(i));
   s.trophies.push(p.trophies);
 }
 
 function table(title: string, rows: [string, Stats][], withWins: boolean) {
   console.log(`\n${title}`);
   console.log(
-    `  ${'persona'.padEnd(22)}${withWins ? 'victoires  ' : ''}score  monstres (coût moy)  pts monstres  🏆`,
+    `  ${'persona'.padEnd(22)}${withWins ? 'victoires  ' : ''}score  monstres (coût moy)  enfants (pts)  🏆`,
   );
   for (const [name, s] of rows) {
     console.log(
       `  ${name.padEnd(22)}${withWins ? `${((s.wins / s.games) * 100).toFixed(0).padStart(4)} %     ` : ''}` +
         `${avg(s.score).padStart(5)}  ${avg(s.monsters).padStart(4)} (${avg(s.cost)})        ` +
-        `${avg(s.monsterPts).padStart(5)}        ${avg(s.trophies).padStart(4)}`,
+        `${avg(s.kids).padStart(5)} (${avg(s.kidPts)})   ${avg(s.trophies).padStart(4)}`,
     );
   }
 }

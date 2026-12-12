@@ -10,6 +10,8 @@ export interface Payment {
   used: Card[];
   /** Matériaux du coût qui ont été ignorés. */
   ignored: CostSlot[];
+  /** Morceaux qu'on n'avait pas, payés en transformant 2 cartes quelconques. */
+  swapped: CostSlot[];
 }
 
 export function rulesFrom(effects: Effect[]): PayRules {
@@ -42,14 +44,32 @@ export function findPayment(
   let bestWeight = Infinity;
   const seen = new Set<string>();
 
-  const tryRemaining = (remaining: CostSlot[], ignored: CostSlot[]) => {
-    const key = [...remaining].sort().join(',');
+  const tryOne = (reqs: CostSlot[], ignored: CostSlot[], swapped: CostSlot[]) => {
+    const key = [...reqs].sort().join(',') + '|' + [...swapped].sort().join(',');
     if (seen.has(key)) return;
     seen.add(key);
-    const m = match(remaining, resources, rules, weight);
+    const m = match(reqs, resources, rules, weight);
     if (m && m.weight < bestWeight) {
       bestWeight = m.weight;
-      best = { used: m.used, ignored };
+      best = { used: m.used, ignored, swapped };
+    }
+  };
+
+  // Transformer : un morceau précis peut être payé par 2 cartes quelconques.
+  const tryRemaining = (remaining: CostSlot[], ignored: CostSlot[]) => {
+    const n = remaining.length;
+    for (let mask = 0; mask < 1 << n; mask++) {
+      if (remaining.some((r, i) => mask & (1 << i) && r === 'any')) continue;
+      const reqs: CostSlot[] = [];
+      const swapped: CostSlot[] = [];
+      remaining.forEach((r, i) => {
+        if (mask & (1 << i)) {
+          reqs.push('any', 'any');
+          swapped.push(r);
+        } else reqs.push(r);
+      });
+      if (reqs.length > resources.length) continue;
+      tryOne(reqs, ignored, swapped);
     }
   };
 

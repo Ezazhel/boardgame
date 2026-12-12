@@ -2,7 +2,7 @@
 
 Jouer en ligne : https://ezazhel.github.io/monsters/ (solo, ou salle pair-à-pair entre amis).
 
-Jeu de cartes engine-building : on assemble des monstres à partir de morceaux.
+Jeu de cartes engine-building : on assemble des monstres à partir de morceaux, puis on les envoie effrayer des enfants.
 Chaque carte est un monstre, et donne un morceau quand on la sacrifie (🫀 Corps, 💀 Tête, 🦶 Pied, ✋ Main, ou un double « X / Y »).
 
 ## Lancer
@@ -16,39 +16,36 @@ npm run sim -- 500    # parties de bots : solo par persona, puis tables rush pet
 
 ## Règles du prototype
 
-> L'extrait en PDF (`docs/regles.pdf`) décrit la version précédente (actif posé sur un monstre, fin à 7 monstres).
+> L'extrait en PDF (`docs/regles.pdf`) décrit une version plus ancienne (grille, fouille du cimetière).
+
+Tu diriges une agence de monstres cousus main. But : **effrayer les enfants pas sages**.
 
 **Main unique** : chaque carte est un monstre, et porte le **morceau ✂** (🫀 💀 🦶 ✋, parfois deux au choix) qu'elle donne
 quand on la sacrifie. Pas de réserve de ressources : pour créer un monstre, on **sacrifie d'autres cartes de sa main**.
-« J'ai besoin d'un ✋ : je sacrifie ma Goule ou mon Wendigo ? »
+« J'ai besoin d'un ✋ : je sacrifie ma Goule ou mon Wendigo ? » **2 cartes quelconques** valent 1 morceau qui te manque.
 
-Mise en place : 80 cartes (20 par famille) mélangées en une pioche, rivière de 4 monstres, 5 cartes en main,
-cimetière vide, réserve de 12 🏆 par joueur. Chaque joueur a une **grille 3 × 3** vide.
+Mise en place : 80 cartes (20 par famille) en une pioche, rivière de 4 monstres, 5 cartes en main, cimetière vide.
+36 enfants en une pile, **rivière de 4 enfants**. Réserve de 12 🏆 par joueur.
 
-À ton tour, fais **une** action : une des 4 **actions par défaut** (toujours disponibles), **ou active un monstre prêt** :
-il fait l'action de sa famille avec son actif en plus (version plus forte).
+Chaque monstre a une **Frayeur 😱** : 1 (coût 1-2), 2 (coût 3), 3 (coût 4).
+Chaque enfant a une Frayeur à atteindre (2 à 7), parfois une **phobie** (une famille ou un morceau que l'équipe doit avoir), et des points
+(Frayeur − 1, +1 s'il a une phobie).
 
-| Action par défaut | Famille | Effet |
+À ton tour, fais **une** action, ou **active un monstre prêt** : il fait l'action de sa famille avec son actif en plus.
+
+| Action | Famille | Effet |
 |---|---|---|
-| Piocher | ● Charognard | pioche 3, garde 2 en main, le reste au cimetière |
-| Fouiller le cimetière | ▲ Goule | regarde les 3 du dessus (complété par la pioche s'il en manque), prends-en 1 en main |
-| Créer un monstre | ■ Golem | crée un monstre de ta main ou de la rivière en sacrifiant des cartes de ta main (tu choisis lesquelles), et pose-le sur une case libre de ta grille ; les sacrifiées vont au cimetière, face visible |
-| Se reposer | ✚ Dormeur | tes monstres épuisés redeviennent prêts, prends 1 monstre de la rivière en main, puis redescends à 6 cartes |
+| Piocher | ● Charognard | prends 2 cartes, une à une : la pioche (cachée), la rivière de monstres, ou le dessus du cimetière |
+| Envoyer en mission | ▲ Goule | choisis une équipe de monstres prêts ; si sa Frayeur atteint celle d'un enfant de la rivière (et qu'elle a sa phobie), tu le prends. Toute l'équipe est épuisée. Une Goule activée mène l'équipe et ajoute son bonus |
+| Créer un monstre | ■ Golem | crée un monstre de ta main ou de la rivière en sacrifiant des cartes de ta main ; elles vont au cimetière, face visible |
+| Se reposer | ✚ Dormeur | tes monstres redeviennent prêts, prends 1 carte (même choix que Piocher), puis redescends à 6 cartes |
 
-- Un monstre activé est **épuisé** jusqu'au repos et perd son **passif** (qui sert toujours une autre action).
-- Les ✚ Dormeurs n'ont pas de passif, un actif plus fort, et ne s'épuisent jamais.
-- **Fin** quand un joueur a rempli sa grille (9 monstres), **ou** la réserve de 🏆 est vide. La pioche vide est rechargée avec le cimetière remélangé : elle ne termine pas la partie.
-  En multijoueur, on finit le tour de table.
-- **Coûts** de 1 à 4 matériaux. ❔ = n'importe quel matériau (monstres plus faciles, mais plus faibles).
-- **Score de grille** (façon Journey - Horizon) : chaque carte a des **points à gauche** (◀ 1 pt pour un coût 1-2, 2 pts pour 3-4)
-  et une **condition à droite** (▶ un matériau pour les petits monstres, une famille pour les gros). Dans chaque ligne, les paires
-  gauche + milieu et milieu + droite : le monstre de droite marque **ses points × le nombre de monstres de la grille qui remplissent
-  la condition de son voisin de gauche** (famille, ou matériau dans le coût). Seules 6 cartes marquent (colonnes du milieu et de droite) ;
-  la colonne de gauche ne sert qu'à donner des conditions.
-- **Score** = grille + 🏆. Les ✚ Dormeurs coûtent 3-4, sans passif.
-- **🏆 déclencheurs** (passifs) : « quand tu crées un ▲ » (+1 ou +2), « quand tu crées un monstre avec 🫀 », « quand tu ramasses et gardes un 💀 »… Les Dormeurs en gagnent aussi au repos.
-- Limite de main : 6 cartes, appliquée au repos. Les pouvoirs : Piocher · Fouiller · Substitution · Ignorer · Créer, puis pioche 1
-  (pioche ou cimetière) · Repos +cartes / +🏆 · Déclencheurs de 🏆.
+- Un monstre épuisé (activé ou parti en mission) perd son **passif** jusqu'au repos.
+- Les ✚ Dormeurs n'ont pas de passif, un actif plus fort, et ne s'épuisent pas quand on les active pour se reposer (mais bien en mission).
+- **Fin** quand un joueur a effrayé **7 enfants**, que la pile d'enfants est vide, ou que la réserve de 🏆 est vide. En multijoueur, on finit le tour de table.
+- **Score** = points des enfants effrayés + 🏆.
+- **🏆 déclencheurs** (passifs) : « quand tu crées un ▲ », « quand tu crées un monstre avec 🫀 », « quand tu pioches un 💀 »… Les Dormeurs en gagnent aussi au repos.
+- **Coûts** de 1 à 4 morceaux. ❔ = n'importe quel morceau. Pouvoirs : Piocher +N · Mission +N 😱 · Substitution · Ignorer · Créer, puis pioche 1 · Repos +cartes / +🏆 · Déclencheurs de 🏆.
 
 ## Code
 

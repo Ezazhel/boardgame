@@ -6,20 +6,20 @@ export const MATERIALS: readonly Material[] = ['corps', 'tete', 'pied', 'main'];
 export type Family = 'rond' | 'triangle' | 'carre' | 'croix';
 export const FAMILIES: readonly Family[] = ['rond', 'triangle', 'carre', 'croix'];
 
-/** Les 4 cartes action de départ. */
-export type ActionId = 'ramasser' | 'fouiller' | 'creer' | 'repos';
-export const ACTIONS: readonly ActionId[] = ['ramasser', 'fouiller', 'creer', 'repos'];
+/** Les 4 actions : Piocher, Envoyer en mission, Créer, Se reposer. */
+export type ActionId = 'piocher' | 'envoyer' | 'creer' | 'repos';
+export const ACTIONS: readonly ActionId[] = ['piocher', 'envoyer', 'creer', 'repos'];
 
 /** Chaque action active les monstres d'une famille. */
 export const ACTION_FAMILY: Record<ActionId, Family> = {
-  ramasser: 'rond',
-  fouiller: 'triangle',
+  piocher: 'rond',
+  envoyer: 'triangle',
   creer: 'carre',
   repos: 'croix',
 };
 export const FAMILY_ACTION: Record<Family, ActionId> = {
-  rond: 'ramasser',
-  triangle: 'fouiller',
+  rond: 'piocher',
+  triangle: 'envoyer',
   carre: 'creer',
   croix: 'repos',
 };
@@ -29,10 +29,10 @@ export const FAMILY_ACTION: Record<Family, ActionId> = {
  * ou en actif (quand on pose la carte action sur le monstre).
  */
 export type Effect =
-  /** Ramasser : piocher +draw cartes, en garder +keep. */
-  | { kind: 'ramasser'; draw: number; keep: number }
-  /** Fouiller : regarder +look cartes du cimetière, en prendre +take. */
-  | { kind: 'fouiller'; look: number; take: number }
+  /** Piocher : +cards cartes. */
+  | { kind: 'piocher'; cards: number }
+  /** Envoyer en mission : +fear Frayeur pour l'équipe. */
+  | { kind: 'envoyer'; fear: number }
   /** Créer : un matériau `from` peut payer un `to` ('*' = n'importe lequel). */
   | { kind: 'substitute'; from: Material; to: Material | '*' }
   /** Créer : ignorer un matériau du coût ('*' = au choix). */
@@ -50,8 +50,8 @@ export type TrophyWhen =
   | { on: 'buildFamily'; family: Family }
   /** Créer un monstre dont le coût contient ce matériau. */
   | { on: 'buildMaterial'; material: Material }
-  /** Ramasser : garder au moins une carte qui donne ce matériau. */
-  | { on: 'keep'; material: Material };
+  /** Piocher : prendre au moins une carte qui donne ce matériau. */
+  | { on: 'draw'; material: Material };
 
 /** Ce que donne « Créer, puis pioche 1 » : le dessus de la pioche, ou celui du cimetière. */
 export type DrawSource = 'pioche' | 'cimetiere';
@@ -59,10 +59,10 @@ export type DrawSource = 'pioche' | 'cimetiere';
 /** L'action à laquelle un pouvoir s'applique. */
 export function effectAction(e: Effect): ActionId {
   switch (e.kind) {
-    case 'ramasser':
-      return 'ramasser';
-    case 'fouiller':
-      return 'fouiller';
+    case 'piocher':
+      return 'piocher';
+    case 'envoyer':
+      return 'envoyer';
     case 'substitute':
     case 'ignore':
     case 'buildDraw':
@@ -70,23 +70,12 @@ export function effectAction(e: Effect): ActionId {
     case 'rest':
       return 'repos';
     case 'trophy':
-      return e.when.on === 'keep' ? 'ramasser' : 'creer';
+      return e.when.on === 'draw' ? 'piocher' : 'creer';
   }
 }
 
 /** Un emplacement de coût : un matériau précis, ou n'importe lequel. */
 export type CostSlot = Material | 'any';
-
-/**
- * Condition d'un monstre (bord droit de la carte), façon Journey - Horizon :
- * elle se lit avec les points (bord gauche) de son voisin de droite dans la grille,
- * « N points par … » compté sur toute la grille.
- */
-export type Condition =
-  /** Par monstre de cette famille dans la grille. */
-  | { kind: 'family'; family: Family }
-  /** Par monstre de la grille dont le coût contient ce matériau. */
-  | { kind: 'material'; material: Material };
 
 export interface Card {
   id: number;
@@ -94,10 +83,8 @@ export interface Card {
   family: Family;
   /** Matériaux à payer (1 à 4) ; « any » = n'importe quel matériau. */
   cost: CostSlot[];
-  /** Bord gauche : points par occurrence de la condition du voisin de gauche (1 ou 2 selon le coût). */
-  points: number;
-  /** Bord droit : la condition que lit le voisin de droite. */
-  condition: Condition;
+  /** Frayeur qu'apporte ce monstre dans une mission (1 à 3, selon son coût). */
+  fear: number;
   /** Les Dormeurs (✚) n'ont pas de passif. */
   passive: Effect | null;
   active: Effect;
@@ -105,16 +92,26 @@ export interface Card {
   back: Material[];
 }
 
-/** La grille de chaque joueur : 3 × 3 cases, numérotées ligne par ligne (0 à 8). */
-export const GRID = 3;
-
 export interface Monster {
   card: Card;
-  /** Case de la grille (ligne × 3 + colonne). */
-  slot: number;
   /**
    * Un monstre activé est épuisé jusqu'au prochain Repos : plus d'actif ni de passif.
    * Les Dormeurs (✚) ne s'épuisent jamais.
    */
   exhausted: boolean;
+}
+
+/** Ce qu'un enfant exige en plus de la Frayeur : une famille, ou un morceau dans l'équipe. */
+export type Trait = { kind: 'family'; family: Family } | { kind: 'material'; material: Material };
+
+/** Un enfant pas sage, dans la rivière des enfants : on l'effraie en y envoyant une équipe. */
+export interface Child {
+  id: number;
+  name: string;
+  /** Frayeur totale que doit atteindre l'équipe. */
+  fear: number;
+  /** Si présent : l'équipe doit compter un monstre de cette famille, ou avec ce morceau dans son coût. */
+  trait?: Trait;
+  /** Points rapportés. */
+  points: number;
 }

@@ -1,10 +1,12 @@
-import type { Card, Condition, CostSlot, DrawSource, Effect, Family, Material, TrophyWhen } from './types.ts';
+import type { Card, Child, CostSlot, DrawSource, Effect, Family, Material, Trait, TrophyWhen } from './types.ts';
 import { FAMILIES, MATERIALS } from './types.ts';
 
 // Raccourcis pour écrire la liste des cartes.
 // Pouvoirs
-const R = (draw: number, keep: number): Effect => ({ kind: 'ramasser', draw, keep });
-const F = (look: number, take: number): Effect => ({ kind: 'fouiller', look, take });
+// Anciennes valeurs Ramasser (pioche, gardée) → Piocher +1 ou +2 cartes.
+const R = (draw: number, keep: number): Effect => ({ kind: 'piocher', cards: draw + keep >= 3 ? 2 : 1 });
+// Anciennes valeurs Fouiller (regardée, prise) → Envoyer +1 à +3 Frayeur.
+const F = (look: number, take: number): Effect => ({ kind: 'envoyer', fear: Math.min(3, Math.max(1, look + take)) });
 const S = (from: Material, to: Material | '*'): Effect => ({ kind: 'substitute', from, to });
 const I = (material: Material | '*'): Effect => ({ kind: 'ignore', material });
 const D = (from: DrawSource): Effect => ({ kind: 'buildDraw', from });
@@ -57,7 +59,7 @@ const ROND: Def[] = [
 /** ▲ Triangle — Goules. Actif sur Fouiller ; passifs sur Ramasser / Créer / Repos. */
 const TRIANGLE: Def[] = [
   ['Goule Pâle', 'C', P(1), R(1, 0), F(1, 0)],
-  ['Fossoyeur', 'P', P(1), T({ on: 'keep', material: 'tete' }), F(1, 0)],
+  ['Fossoyeur', 'P', P(1), T({ on: 'draw', material: 'tete' }), F(1, 0)],
   ['Ver de Caveau', 'X', P(0), R(1, 0), F(1, 0)],
   ['Taupe Nécrophage', 'PP', P(1), S('corps', 'pied'), F(1, 1)],
   ['Creuse-Tombe', 'CM', P(1), D('pioche'), F(2, 1)],
@@ -69,7 +71,7 @@ const TRIANGLE: Def[] = [
   ['Spectre Curieux', 'TPPM', P(4), T({ on: 'buildFamily', family: 'rond' }, 2), F(1, 1)],
   ['Grande Goule', 'CCTM', P(5), Z(2), F(3, 2)],
   ['Larve Blême', 'T', P(1), Z(1), F(1, 0)],
-  ['Chauve-Souris', 'M', P(1), T({ on: 'keep', material: 'corps' }), F(1, 0)],
+  ['Chauve-Souris', 'M', P(1), T({ on: 'draw', material: 'corps' }), F(1, 0)],
   ['Pilleur de Linceuls', 'TP', P(1), R(1, 0), F(1, 1)],
   ['Rat de Bibliothèque', 'MX', P(1), S('pied', '*'), F(1, 0)],
   ['Croque-Mort', 'CCT', P(2), T({ on: 'buildFamily', family: 'croix' }), F(2, 1)],
@@ -81,25 +83,25 @@ const TRIANGLE: Def[] = [
 /** ■ Carré — Golems. Actif sur Créer ; passifs sur Ramasser / Fouiller / Repos. */
 const CARRE: Def[] = [
   ["Golem d'Argile", 'C', P(1), R(1, 0), I('corps')],
-  ['Rapiéceur', 'M', P(1), T({ on: 'keep', material: 'pied' }), I('main')],
+  ['Rapiéceur', 'M', P(1), T({ on: 'draw', material: 'pied' }), I('main')],
   ['Pantin', 'X', P(0), F(1, 0), D('pioche')],
   ['Couturier', 'MT', P(1), F(1, 0), S('main', '*')],
   ['Greffeur', 'TC', P(1), F(0, 1), D('pioche')],
   ['Bricoleur', 'XX', P(1), Z(1), D('cimetiere')],
   ['Assembleur', 'CTM', P(2), R(0, 1), I('*')],
   ['Chimère Boulonnée', 'CPP', P(2), Z(1), I('*')],
-  ['Mécanos', 'CTX', P(2), T({ on: 'keep', material: 'main' }), I('*')],
+  ['Mécanos', 'CTX', P(2), T({ on: 'draw', material: 'main' }), I('*')],
   ['Patchwork', 'CTPM', P(4), F(1, 1), I('*')],
   ['Titan de Briques', 'CCPP', P(5), Z(1), I('*')],
   ['Colosse', 'CTTM', P(4), R(1, 1), T({ on: 'buildFamily', family: 'triangle' }, 2)],
   ['Boulon', 'T', P(1), Z(1), I('tete')],
   ['Poupée Cousue', 'P', P(1), R(1, 0), D('cimetiere')],
-  ['Golem de Chiffons', 'PM', P(1), T({ on: 'keep', material: 'corps' }), S('pied', '*')],
+  ['Golem de Chiffons', 'PM', P(1), T({ on: 'draw', material: 'corps' }), S('pied', '*')],
   ['Automate', 'CX', P(1), F(1, 0), I('*')],
   ['Golem de Fer', 'CCM', P(2), R(1, 0), D('pioche')],
   ['Horloger Mort', 'TPX', P(2), F(0, 1), I('*')],
   ['Béhémoth', 'CCTP', P(5), R(0, 1), I('*')],
-  ['Golem Primordial', 'CTPP', P(4), T({ on: 'keep', material: 'tete' }), D('pioche')],
+  ['Golem Primordial', 'CTPP', P(4), T({ on: 'draw', material: 'tete' }), D('pioche')],
 ];
 
 /** ✚ Croix — Dormeurs. Chers (3-4), points fixes, pas de passif ; actif fort sur Se reposer, jamais épuisés. */
@@ -148,27 +150,48 @@ function backFor(index: number): Material[] {
   return [MATERIALS[singlesBefore % 4]];
 }
 
-/**
- * Scoring en grille (façon Journey - Horizon) : petits monstres (coût 1-2) = 1 point,
- * condition de matériau ; gros monstres (coût 3-4) = 2 points, condition de famille.
- * Les conditions tournent pour être équilibrées sur le paquet.
- */
-function conditionFor(cheap: boolean, k: number): Condition {
-  return cheap ? { kind: 'material', material: MATERIALS[k % 4] } : { kind: 'family', family: FAMILIES[k % 4] };
-}
+/** Frayeur d'un monstre : 1 pour un coût de 1-2, 2 pour 3, 3 pour 4. */
+export const fearOf = (cost: CostSlot[]): number => (cost.length <= 2 ? 1 : cost.length - 1);
 
 export function buildDeck(): Card[] {
   const cards: Card[] = [];
-  let cheapK = 0;
-  let bigK = 0;
   for (const [family, defs] of BY_FAMILY) {
     for (const [name, c, , passive, active] of defs) {
       const id = cards.length;
       const slots = cost(c);
-      const cheap = slots.length <= 2;
-      const condition = conditionFor(cheap, cheap ? cheapK++ : bigK++);
-      cards.push({ id, name, family, cost: slots, points: cheap ? 1 : 2, condition, passive, active, back: backFor(id) });
+      cards.push({ id, name, family, cost: slots, fear: fearOf(slots), passive, active, back: backFor(id) });
     }
   }
   return cards;
+}
+
+// ------------------------------------------------------------------ enfants
+
+const CHILD_NAMES = [
+  'Timothée, Lyon', 'Léonie, Paris', 'Kenji, Tokyo', 'Ava, Dublin', 'Mateo, Séville', 'Ingrid, Oslo',
+  'Bastien, Lille', 'Zoé, Marseille', 'Ivan, Kiev', 'Amara, Lagos', 'Hugo, Bruxelles', 'Lina, Tunis',
+  'Oscar, Stockholm', 'Chloé, Québec', 'Rafael, Lisbonne', 'Yuki, Kyoto', 'Noah, Genève', 'Emma, Rome',
+  'Kofi, Accra', 'Maëlys, Brest', 'Sacha, Nantes', 'Elif, Istanbul', 'Diego, Mexico', 'Nina, Berlin',
+  'Arthur, Bordeaux', 'Priya, Mumbai', 'Lucas, Rio', 'Sofia, Athènes', 'Théo, Toulouse', 'Mia, Vienne',
+  'Gabriel, Montréal', 'Jade, Nice', 'Liam, Chicago', 'Inès, Alger', 'Paul, Dijon', 'Louise, Strasbourg',
+];
+
+/** Frayeur exigée par les 36 enfants : de 2 (facile) à 7 (terrible). */
+const CHILD_FEARS = [2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 7, 7, 7];
+
+/**
+ * Les enfants pas sages. Points = Frayeur − 1, +1 s'ils ont un trait
+ * (« a peur des ▲ », « un 💀 dans l'équipe ») : plus dur à monter, mieux payé.
+ */
+export function buildChildren(): Child[] {
+  return CHILD_FEARS.map((fear, id) => {
+    const traitAt = id % 2 === 1;
+    const k = Math.floor(id / 2);
+    const trait: Trait | undefined = !traitAt
+      ? undefined
+      : k % 2 === 0
+        ? { kind: 'family', family: FAMILIES[(k / 2) % 3] } // ●▲■ : les Dormeurs ne font peur à personne
+        : { kind: 'material', material: MATERIALS[((k - 1) / 2) % 4] };
+    return { id, name: CHILD_NAMES[id], fear, trait, points: fear - 1 + (trait ? 1 : 0) };
+  });
 }

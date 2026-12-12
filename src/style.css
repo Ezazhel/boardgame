@@ -199,3 +199,16 @@ button.capture { background: #e8dcc4; }
   opacity: 0.85;
 }
 .card.sacrificed { outline: 3px solid #b8432f; opacity: 0.8; }
+
+/* ---- enfants à effrayer ---- */
+.card.child {
+  background: #f6efe0;
+  color: #3b2f22;
+  border-top: 6px solid #8a5cc2;
+}
+.card.child .fearneed { font-size: 22px; margin: 6px 0; }
+.card.child .trait { font-size: 12px; font-style: italic; }
+.card.child .trait.none { opacity: 0.5; }
+.card.child.mini { min-height: 0; }
+.card.back.deck { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.card.child .pts { background: #8a5cc2; color: #fff; }
