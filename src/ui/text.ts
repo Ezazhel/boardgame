@@ -41,6 +41,15 @@ function coreText(e: Effect): string {
         : `Créer : ignore 1 ${mat(e.material)}`;
     case 'buildDraw':
       return `Créer, puis prends 1 carte ${e.from === 'pioche' ? 'de la pioche' : 'du cimetière'}`;
+    case 'passive':
+      return `Passif ∞ (ne s’active pas) : ${[
+        e.ignore && `tes créations ignorent 1 ${MAT_LABEL[e.ignore]}`,
+        e.draw && `+${e.draw} carte(s) à chaque Piocher`,
+        e.fear && `+${e.fear} Frayeur à tes missions`,
+        e.rest && `+${e.rest} carte(s) à chaque repos`,
+      ]
+        .filter(Boolean)
+        .join(', ')}`;
     case 'rest':
       return `Repos${e.draw ? `, et ${cartes(e.draw)} de plus` : ''}${e.trophies ? `, et +${e.trophies} trophée(s)` : ''}`;
   }

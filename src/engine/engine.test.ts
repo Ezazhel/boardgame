@@ -4,7 +4,7 @@ import { apply, type Command } from './commands.ts';
 import { buildChildren, buildDeck } from './cards.ts';
 import { BASE, Game, collectionScore } from './game.ts';
 import { findPayment, rulesFrom } from './payment.ts';
-import { FAMILY_ACTION, effectAction, type ActionId, type Card, type Child, type Material, CHILD_KINDS } from './types.ts';
+import { FAMILY_ACTION, VARIANT, effectAction, type ActionId, type Card, type Child, type Material, CHILD_KINDS } from './types.ts';
 
 /** Repos complet : prend les cartes dans la pioche, défausse les premières cartes au besoin. */
 const rest = (g: Game, monster?: number) => {
@@ -558,4 +558,84 @@ describe('partie', () => {
       expect(g.endReason).not.toBe('');
     }
   }, 60_000);
+});
+
+describe('variante « ramp » (simulateur)', () => {
+  const withRamp = (fn: () => void) => () => {
+    VARIANT.ramp = true;
+    try {
+      fn();
+    } finally {
+      VARIANT.ramp = false;
+    }
+  };
+  const rampDeck = () => {
+    const before = VARIANT.ramp;
+    VARIANT.ramp = true;
+    const d = buildDeck();
+    VARIANT.ramp = before;
+    return d;
+  };
+  const card = (n: string) => rampDeck().find((c) => c.name === n)!;
+
+  it('pioches réduites de 1, passifs, Frayeur détachée du coût', () => {
+    expect(card('Rat-Glouton').effect).toEqual({ kind: 'piocher', cards: 1, plus: 'tete' });
+    expect(card('Fouine Cousue').effect.kind).toBe('passive');
+    expect(card('Colosse').fear).toBe(2);
+    expect(card('Cafard').fear).toBe(2);
+  });
+
+  it(
+    'les autres Charognards prêts ajoutent +1 carte ; un passif ∞ ne s’active pas mais ajoute +1',
+    withRamp(() => {
+      const g = new Game(60);
+      const rat = card('Rat-Glouton'); // Pioche 1 + Tête (variante)
+      const fouine = card('Fouine Cousue'); // ∞ +1 carte, ignore Tête
+      g.tableau.push({ card: rat, exhausted: false }, { card: fouine, exhausted: false });
+      expect(g.whyNot('piocher', fouine.id)).toMatch(/passif/);
+      g.play('piocher', rat.id);
+      const p = g.pending;
+      // 1 (Rat) + 1 (Charognard de départ prêt) + 1 (passif) = 3
+      expect(p?.type === 'piocher' && p.left).toBe(3);
+    }),
+  );
+
+  it(
+    'mission : seul le plus effrayant reste sous l’enfant, les autres reviennent épuisés',
+    withRamp(() => {
+      const g = new Game(61);
+      const roi = card('Roi des Rats'); // 😱3
+      const ast = card('Asticot'); // 😱1
+      g.tableau.push({ card: roi, exhausted: false }, { card: ast, exhausted: false });
+      g.kidRiver = [kid(1, 4)];
+      g.play('envoyer');
+      g.send(501, [roi.id, ast.id]);
+      expect(g.players[0].children[0].team.map((c) => c.name)).toEqual(['Roi des Rats']);
+      expect(g.monster(ast.id)?.exhausted).toBe(true);
+    }),
+  );
+
+  it(
+    'un passif ∞ réduit le coût de toutes les créations',
+    withRamp(() => {
+      const g = new Game(62);
+      const fouine = card('Fouine Cousue'); // ignore 1 Tête
+      g.tableau.push({ card: fouine, exhausted: false });
+      const boulon = card('Boulon'); // coût T
+      g.hand.splice(0, g.hand.length, boulon);
+      expect(g.buildOptions(CREER).some((o) => o.card.id === boulon.id)).toBe(true); // gratuit
+    }),
+  );
+
+  it(
+    'les bots finissent leurs parties avec la variante',
+    withRamp(() => {
+      for (let s = 0; s < 15; s++) {
+        const g = new Game(700 + s, ['A', 'B']);
+        for (let i = 0; !g.over && i < 2000; i++) botTurn(g, i % 2 ? 'trophees' : 'petites');
+        expect(g.over, `graine ${700 + s}`).toBe(true);
+      }
+    }),
+    60_000,
+  );
 });

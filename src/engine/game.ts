@@ -2,6 +2,7 @@ import { buildChildren, buildDeck, starters } from './cards.ts';
 import { findPayment, rulesFrom, type Payment } from './payment.ts';
 import { makeRng, shuffle } from './rng.ts';
 import {
+  VARIANT,
   ACTION_FAMILY,
   CHILD_KINDS,
   FAMILIES,
@@ -243,6 +244,34 @@ export class Game {
     return m ? [m.card.effect] : [];
   }
 
+  // ---------------------------------------------------------------- variante « ramp »
+
+  /** Somme d'un champ des passifs ∞ de ton tableau (hors monstres exclus, ex. ceux qui partent en mission). */
+  passiveSum(key: 'draw' | 'fear' | 'rest', exclude: Set<number> = new Set()): number {
+    if (!VARIANT.ramp) return 0;
+    let n = 0;
+    for (const m of this.tableau) if (m.card.effect.kind === 'passive' && !exclude.has(m.card.id)) n += m.card.effect[key] ?? 0;
+    return n;
+  }
+
+  /** Les autres monstres prêts de cette famille, qui ajoutent leur petit bonus à l'action activée (hors passifs). */
+  helpers(family: Family, monsterId?: number, exclude: Set<number> = new Set()): Monster[] {
+    if (!VARIANT.ramp || monsterId === undefined) return [];
+    return this.tableau.filter(
+      (m) => !m.exhausted && m.card.family === family && m.card.id !== monsterId && m.card.effect.kind !== 'passive' && !exclude.has(m.card.id),
+    );
+  }
+
+  /** Les règles de paiement : le Golem activé, plus (variante) les passifs et les autres Golems prêts. */
+  payRules(monsterId?: number) {
+    const rules = rulesFrom(this.effects(monsterId));
+    if (!VARIANT.ramp) return rules;
+    for (const m of this.tableau) if (m.card.effect.kind === 'passive' && m.card.effect.ignore) rules.ignores.push(m.card.effect.ignore);
+    // Chaque autre Golem prêt : le morceau qu'il donne (son dos) devient un joker pour cette création.
+    for (const g of this.helpers('carre', monsterId)) for (const from of g.card.back) rules.substitutes.push({ from, to: '*' });
+    return rules;
+  }
+
   /** Symboles donnés à la mission par la Goule activée. */
   envoyerSymbols(monsterId?: number): Family[] {
     return this.effects(monsterId).flatMap((e) => (e.kind === 'envoyer' && e.symbol ? [e.symbol] : []));
@@ -285,6 +314,7 @@ export class Game {
       if (!m) return 'Monstre inconnu.';
       if (m.card.family !== ACTION_FAMILY[action]) return 'Ce monstre ne fait pas cette action.';
       if (m.exhausted) return 'Ce monstre a déjà servi : il attend le repos.';
+      if (m.card.effect.kind === 'passive') return 'Ce monstre est passif (∞) : il ne s’active pas.';
     } else if (action === 'piocher' || action === 'creer') return 'Active un monstre pour cette action.';
     if (action === 'piocher' && this.deck.length + this.graveyard.length + this.river.length === 0)
       return 'Plus aucune carte à piocher.';
@@ -306,7 +336,7 @@ export class Game {
 
   /** Les monstres constructibles : seulement depuis la main (la rivière, elle, se pioche). */
   buildOptions(monsterId?: number): BuildOption[] {
-    const rules = rulesFrom(this.effects(monsterId));
+    const rules = this.payRules(monsterId);
     const out: BuildOption[] = [];
     for (const card of this.hand) {
       if ((card.kids ?? 0) > this.me.children.length) continue;
@@ -334,7 +364,7 @@ export class Game {
   payWith(card: Card, ids: number[], monsterId?: number): Payment | null {
     const chosen = this.hand.filter((c) => ids.includes(c.id) && c.id !== card.id);
     if (chosen.length !== new Set(ids).size) return null;
-    const pay = findPayment(card.cost, chosen, rulesFrom(this.effects(monsterId)));
+    const pay = findPayment(card.cost, chosen, this.payRules(monsterId));
     return pay && pay.used.length === chosen.length ? pay : null;
   }
 
@@ -347,7 +377,14 @@ export class Game {
 
   /** Frayeur d'une équipe : Frayeur de ses monstres + bonus de la Goule activée. */
   teamFear(ids: number[], monsterId?: number): number {
-    return this.team(ids, monsterId).reduce((s, m) => s + m.card.fear, 0) + this.envoyerBonus(monsterId);
+    const team = this.team(ids, monsterId);
+    const out = new Set(team.map((m) => m.card.id));
+    return (
+      team.reduce((s, m) => s + m.card.fear, 0) +
+      this.envoyerBonus(monsterId) +
+      this.passiveSum('fear', out) +
+      this.helpers('triangle', monsterId, out).length
+    );
   }
 
   /** Pourquoi cette équipe ne peut pas effrayer cet enfant (ou null). */
@@ -383,9 +420,10 @@ export class Game {
     switch (action) {
       case 'piocher': {
         const e = this.monster(monsterId!)!.card.effect;
+        const extra = this.helpers('rond', monsterId).length + this.passiveSum('draw');
         this.use(monsterId);
-        if (e.kind === 'regard') return this.startRegard(e.look, e.keep, by, this.powerTrophies(monsterId));
-        const n = e.kind === 'piocher' ? e.cards : 2;
+        if (e.kind === 'regard') return this.startRegard(e.look + extra, e.keep + extra, by, this.powerTrophies(monsterId));
+        const n = (e.kind === 'piocher' ? e.cards : 2) + extra;
         const need = e.kind === 'piocher' ? e.plus : undefined;
         const won = this.powerTrophies(monsterId);
         this.say(`Pioche${by} : ${n} carte(s)${need ? ', puis 1 carte visible qui donne ce morceau' : ''}${won ? `, +${won} 🏆` : ''}.`);
@@ -402,7 +440,8 @@ export class Game {
         this.pending = { type: 'creer', monsterId };
         return;
       case 'repos': {
-        const { draw, trophies } = this.reposStats(monsterId);
+        const { draw: base, trophies } = this.reposStats(monsterId);
+        const draw = base + this.helpers('croix', monsterId).length + this.passiveSum('rest');
         for (const m of this.tableau) m.exhausted = false;
         const won = this.takeTrophies(trophies);
         const log = `Repos${by} : tes monstres sont prêts` + (won ? `, +${won} 🏆` : '');
@@ -507,8 +546,11 @@ export class Game {
       this.kidRiver.findIndex((k) => k.id === childId),
       1,
     )[0];
-    child.team = team.map((m) => m.card);
-    this.tableau = this.tableau.filter((m) => !team.includes(m));
+    // Variante : seul le plus effrayant reste sous l'enfant ; les autres reviennent, épuisés.
+    const stays = VARIANT.ramp ? [...team].sort((a, b) => b.card.fear - a.card.fear || b.card.points - a.card.points).slice(0, 1) : team;
+    child.team = stays.map((m) => m.card);
+    this.tableau = this.tableau.filter((m) => !stays.includes(m));
+    for (const m of team) if (!stays.includes(m)) m.exhausted = true;
     this.me.children.push(child);
     this.refillKids();
     const won = this.powerTrophies(p.monsterId);

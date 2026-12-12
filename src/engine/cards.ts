@@ -1,5 +1,5 @@
 import type { Card, Child, ChildBonus, CostSlot, DrawSource, Effect, Family, Material } from './types.ts';
-import { CHILD_KINDS, FAMILIES, MATERIALS } from './types.ts';
+import { CHILD_KINDS, FAMILIES, MATERIALS, VARIANT } from './types.ts';
 
 // Raccourcis pour écrire la liste des cartes.
 /** Pioche N (puis 1 carte visible qui donne ce morceau). */
@@ -156,6 +156,39 @@ export function starters(player: number): Card[] {
   ];
 }
 
+/** Variante « ramp » : des passifs ∞ (une réduction sur une icône, ou un petit +). */
+const RAMP_PASSIVES: Record<string, Effect> = {
+  // ● Charognards : réduction passive sur une icône, +1 carte à chaque Piocher ; ils ne déclenchent pas de pioche.
+  'Fouine Cousue': { kind: 'passive', action: 'piocher', ignore: 'tete', draw: 1 },
+  'Blaireau Fouisseur': { kind: 'passive', action: 'piocher', ignore: 'pied', draw: 1 },
+  // ▲ Goule : +1 Frayeur à toutes tes missions.
+  Exhumeur: { kind: 'passive', action: 'envoyer', fear: 1 },
+  // ■ Golem : tes créations ignorent 1 Main.
+  Ravaudeur: { kind: 'passive', action: 'creer', ignore: 'main' },
+  // ✚ Dormeur : +1 carte à chaque repos.
+  Sablier: { kind: 'passive', action: 'repos', rest: 1 },
+};
+/** Variante : la Frayeur ne suit plus le coût sur quelques cartes (petites mais effrayantes, grosses mais calmes). */
+const RAMP_FEAR: Record<string, number> = {
+  'Larve Blême': 2,
+  Cafard: 2,
+  Boulon: 2,
+  Rêveur: 2,
+  'Grand Récupérateur': 2,
+  Colosse: 2,
+  'Liche Endormie': 2,
+  'Dame Blanche': 2,
+};
+
+/** Variante « ramp » : pioches réduites de 1, passifs, Frayeur détachée du coût. */
+function rampTweak(card: Card) {
+  const e = card.effect;
+  if (e.kind === 'piocher') card.effect = { ...e, cards: Math.max(1, e.cards - 1) };
+  if (e.kind === 'regard') card.effect = { ...e, look: Math.max(2, e.look - 1), keep: Math.max(1, e.keep - 1) };
+  if (RAMP_PASSIVES[card.name]) card.effect = RAMP_PASSIVES[card.name];
+  if (RAMP_FEAR[card.name] !== undefined) card.fear = RAMP_FEAR[card.name];
+}
+
 export function buildDeck(): Card[] {
   const cards: Card[] = [];
   for (const [family, defs] of BY_FAMILY) {
@@ -166,6 +199,7 @@ export function buildDeck(): Card[] {
       const size = Array<CostSlot>(slots.length + (kids ?? 0)).fill('any');
       const card: Card = { id, name, family, cost: slots, fear: fearOf(size), points: pointsOf(size) + 2 * (kids ?? 0), effect, back: backFor(id) };
       if (kids) card.kids = kids;
+      if (VARIANT.ramp) rampTweak(card);
       cards.push(card);
     }
   }

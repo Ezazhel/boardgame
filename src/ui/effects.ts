@@ -118,6 +118,16 @@ function coreTemplate(e: Effect): string {
       return `{create} ${tok(e.from)}→${tok(e.to)}`;
     case 'buildDraw':
       return `{create} + ${e.from === 'pioche' ? '{card}' : '{grave}'}`;
+    case 'passive':
+      return [
+        '∞',
+        e.ignore ? `{create} −${tok(e.ignore)}` : '',
+        e.draw ? `+${'{card}'.repeat(e.draw)}` : '',
+        e.fear ? `+${e.fear}{fear}` : '',
+        e.rest ? `{rest} +${'{card}'.repeat(e.rest)}` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
     case 'rest':
       return ['{rest}', e.draw ? `+ ${cards(e.draw)}` : '', e.trophies ? `+${e.trophies}{trophy}` : ''].filter(Boolean).join(' ');
   }

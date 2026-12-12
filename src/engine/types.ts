@@ -49,7 +49,21 @@ type EffectCore =
   /** Créer, puis piocher 1 carte : de la pioche ou du cimetière. */
   | { kind: 'buildDraw'; from: DrawSource }
   /** Repos : +draw cartes et des trophées. */
-  | { kind: 'rest'; draw: number; trophies: number };
+  | { kind: 'rest'; draw: number; trophies: number }
+  /**
+   * Passif ∞ (variante « ramp ») : le monstre ne s'active pas ; tant qu'il est dans ton tableau,
+   * il réduit tes coûts (`ignore` : un morceau ignoré à chaque création), ajoute des cartes à tes Piocher (`draw`),
+   * de la Frayeur à tes missions (`fear`) ou des cartes à tes repos (`rest`).
+   */
+  | { kind: 'passive'; action: ActionId; ignore?: Material; draw?: number; fear?: number; rest?: number };
+
+/**
+ * Variante de règles en test (simulateur) : « ramp ».
+ * - le monstre activé fait son pouvoir et s'épuise ; chaque AUTRE monstre prêt de sa famille ajoute un petit bonus ;
+ * - des monstres passifs ∞ ;
+ * - mission : seul le plus effrayant reste sous l'enfant, les autres reviennent épuisés.
+ */
+export const VARIANT = { ramp: false };
 
 /** Ce que donne « Créer, puis pioche 1 » : le dessus de la pioche, ou celui du cimetière. */
 export type DrawSource = 'pioche' | 'cimetiere';
@@ -69,6 +83,8 @@ export function effectAction(e: Effect): ActionId {
       return 'creer';
     case 'rest':
       return 'repos';
+    case 'passive':
+      return e.action;
   }
 }
 

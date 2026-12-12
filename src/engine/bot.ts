@@ -1,5 +1,5 @@
 import { collectionScore, phobiaMet, type DrawFrom, type Game } from './game.ts';
-import { findPayment, rulesFrom, type Payment } from './payment.ts';
+import { findPayment, type Payment } from './payment.ts';
 import { type ActionId, type Card, type Child, type Material, type Monster } from './types.ts';
 
 /**
@@ -50,6 +50,9 @@ function corePower(e: Card['effect']): number {
       return 1.2;
     case 'rest':
       return e.draw * 0.5 + e.trophies;
+    case 'passive':
+      // Toujours actif, sans prendre d'action : vaut un peu plus qu'un bonus à activer.
+      return (e.ignore ? 1.6 : 0) + (e.draw ?? 0) * 1.2 + (e.fear ?? 0) * 1.6 + (e.rest ?? 0) * 0.8;
     case 'creer':
       return 1;
   }
@@ -84,7 +87,7 @@ function sacrificeCost(game: Game, card: Card, persona: Persona): number {
 /** Le paiement qui sacrifie les cartes les moins désirées. */
 export function cheapestPayment(game: Game, card: Card, persona: Persona, by?: number): Payment | null {
   const others = game.hand.filter((c) => c.id !== card.id);
-  return findPayment(card.cost, others, rulesFrom(game.effects(by)), (c) => sacrificeCost(game, c, persona));
+  return findPayment(card.cost, others, game.payRules(by), (c) => sacrificeCost(game, c, persona));
 }
 
 /** Monstres que ce bot vise : ceux de la main et de la rivière qu'il valorise. */
