@@ -44,8 +44,6 @@ export const SETUP = {
   /** Réserve de trophées 🏆 par joueur : vide, la partie s'arrête. */
   trophiesPerPlayer: 12,
   /** La partie s'arrête quand la pioche s'épuise pour la N-ième fois. */
-  /** Solo : 2. En multi, la pioche commune tourne plus vite : nombre de joueurs + 1. */
-  deckExhaustions: (players: number) => (players === 1 ? 2 : players + 1),
 } as const;
 
 /** Partage un paquet en deux pioches de taille égale (à une carte près). */
@@ -166,11 +164,6 @@ export class Game {
   get river(): Card[] {
     return [...this.rivers[0], ...this.rivers[1]];
   }
-  /** Nombre d'épuisements de la pioche qui termine la partie. */
-  get exhaustLimit(): number {
-    return SETUP.deckExhaustions(this.players.length);
-  }
-
   /** La pioche la plus fournie (pour les pioches sans choix). */
   get fullerPile(): Pile {
     return this.piles[1].length > this.piles[0].length ? 1 : 0;
@@ -576,7 +569,7 @@ export class Game {
       this.deckExhausted++;
       this.piles = splitPiles(shuffle(this.graveyard, this.rng));
       this.graveyard = [];
-      this.say(`Les pioches sont épuisées (${this.deckExhausted}/${this.exhaustLimit}) : le cimetière est remélangé.`);
+      this.say(`Les pioches sont épuisées (${this.deckExhausted}e fois) : le cimetière est remélangé.`);
     }
     return this.piles[pile].pop() ?? this.piles[1 - pile].pop();
   }
@@ -597,8 +590,6 @@ export class Game {
     if (!this.endReason) {
       if (this.quartiers.every((q) => q.capturedBy !== undefined)) this.endReason = 'tous les quartiers sont capturés';
       else if (this.trophyPool === 0) this.endReason = 'la réserve de 🏆 est vide';
-      else if (this.deckExhausted >= this.exhaustLimit)
-        this.endReason = `la pioche s’est épuisée ${this.exhaustLimit} fois`;
       else if (this.deck.length + this.graveyard.length === 0) this.endReason = 'plus aucune carte à piocher';
       if (this.endReason && this.players.length > 1)
         this.say(`Fin déclenchée : ${this.endReason}. On finit le tour de table.`);

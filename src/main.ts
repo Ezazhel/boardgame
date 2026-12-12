@@ -266,7 +266,6 @@ function renderGame(g: Game) {
       <span>Tour <b>${g.round}</b></span>
       <span>Score <b>${g.scoreOf(seat)}</b></span>
       <span title="Tes trophées / restant dans la réserve">🏆 ${mine.trophies} · réserve <b>${g.trophyPool}</b></span>
-      <span title="La partie s’arrête à la ${g.exhaustLimit}e fois">Pioche épuisée <b>${g.deckExhausted}/${g.exhaustLimit}</b></span>
       <button data-act="home">Accueil</button>
     </div>
   </header>
@@ -328,7 +327,7 @@ function renderGame(g: Game) {
       <li><b>Créer</b> : un monstre de ta main ou de la rivière, payé avec tes ressources (elles vont au cimetière).</li>
       <li><b>Se reposer</b> : récupère tout, pioche ${BASE.reposDraw} ressource <b>+1 par carte récupérée au-delà de ${BASE.reposThreshold}</b>. La plus vieille carte de la rivière part au cimetière.</li>
       <li><b>Capturer</b> (un tour) : envoie un monstre prêt sur un quartier dont tu remplis la condition. Il ne travaillera plus, mais compte toujours.</li>
-      <li>Fin quand : tous les quartiers sont capturés, <b>ou</b> la réserve de 🏆 (${SETUP.trophiesPerPlayer} par joueur) est vide, <b>ou</b> les pioches s’épuisent pour la ${g.exhaustLimit}e fois (2 en solo, joueurs + 1 en multi). En multi, on finit le tour de table.</li>
+      <li>Fin quand : tous les quartiers sont capturés, <b>ou</b> la réserve de 🏆 (${SETUP.trophiesPerPlayer} par joueur) est vide. Quand les pioches sont vides, le cimetière est remélangé. En multi, on finit le tour de table.</li>
       <li>Score = points des monstres + 🏆 + quartiers capturés. Pas de limite de main.</li>
     </ul>
   </details>
