@@ -61,6 +61,7 @@ export const ICONS: Record<string, string> = {
     'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"',
   ),
   bolt: svg('<path d="M13.5 2 4 13.5h6.5L9 22l10-12.5h-6.5Z"></path>', 'fill="#f2c14e" stroke="#2b2320" stroke-width="1.3" stroke-linejoin="round"', 'ico bolt'),
+  tap: svg('<path d="M5 17A8 8 0 0 1 18 8"></path><path d="M19 3v5.5h-5.5"></path>', 'fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"'),
   scissors: svg(
     '<circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M8.2 7.8 20 18M8.2 16.2 20 6"></path>',
     'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"',

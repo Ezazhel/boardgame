@@ -150,8 +150,14 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
 .mc-name { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.35em; line-height: 1.05; }
 .mc-art { flex: 1; min-height: 0; border-radius: 0.6em; background: var(--tint); display: flex; align-items: center; justify-content: center; }
 .mc-art span { font-size: 4.2em; color: var(--fam); opacity: 0.55; line-height: 1; }
-.mc-band { background: var(--fam); color: white; padding: 0.5em 0.7em 0.6em; display: flex; flex-direction: column; gap: 0.25em; }
-.mc-act { font-size: 0.85em; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.9; }
+.mc-band { background: var(--fam); color: white; padding: 0.5em 0.6em 0.55em; display: flex; align-items: center; gap: 0.55em; min-height: 3.4em; }
+.tap {
+  flex: none; width: 2.2em; height: 2.2em; border-radius: 50%; background: white; color: var(--fam);
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 0.08em 0.25em rgba(0, 0, 0, 0.3);
+}
+.tap .ico { width: 1.4em; height: 1.4em; }
+.mc-effwrap { min-width: 0; display: flex; flex-direction: column; gap: 0.15em; }
+.mc-act { font-size: 0.62em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.85; line-height: 1; }
 .mc-eff { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15em 0.2em; font-weight: 700; font-size: 1.1em; min-height: 1.6em; --ico-fill: rgba(255, 255, 255, 0.18); }
 .mc-foot { display: flex; align-items: center; justify-content: space-between; padding: 0.4em 0.6em 0.5em 0.5em; min-height: 3.4em; }
 .sac { display: inline-flex; align-items: center; gap: 0.3em; padding: 0.25em 0.4em 0.25em 0.35em; border-radius: 0.7em; background: var(--gold); color: var(--ink); }

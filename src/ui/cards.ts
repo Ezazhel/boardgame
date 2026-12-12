@@ -44,8 +44,11 @@ export function monsterCard(c: Card, o: CardOpts = {}): string {
       </div>
     </div>
     <div class="mc-band" title="${effectText(c.effect)}">
-      <div class="mc-act">${FAM_GLYPH[c.family]} ${FAMILY_ACTION_NAME[c.family]}</div>
-      <div class="mc-eff">${formatEffect(effectTemplate(c.effect))}</div>
+      <span class="tap" title="Active ce monstre : il fait cet effet, puis il est grisé jusqu’au repos">${ICONS.tap}</span>
+      <div class="mc-effwrap">
+        <div class="mc-act">${FAMILY_ACTION_NAME[c.family]}</div>
+        <div class="mc-eff">${formatEffect(effectTemplate(c.effect))}</div>
+      </div>
     </div>
     <div class="mc-foot">
       ${part.length ? `<span class="sac" title="Sacrifie cette carte depuis ta main pour obtenir ce morceau">${ICONS.scissors}${part.map((m) => matToken(m)).join('')}</span>` : '<span></span>'}
