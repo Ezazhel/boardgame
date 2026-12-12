@@ -116,3 +116,14 @@ button.small { font-size: 11px; padding: 3px 6px; margin-top: 6px; width: 100%; 
 .breakdown { margin: 8px auto 16px; border-collapse: collapse; font-size: 13px; text-align: left; }
 .breakdown td { padding: 3px 8px; border-bottom: 1px solid #0001; }
 .card .power.none { color: var(--muted); font-style: italic; }
+
+.quartier { width: 200px; background: #e8dcc4; color: var(--ink); border-radius: 10px; padding: 8px 10px; box-shadow: 0 3px 8px #0006; border-left: 6px solid #8a7b6c; }
+.quartier.ready { border-left-color: #e0b04a; outline: 2px solid #e0b04a; }
+.quartier.taken { opacity: 0.6; border-left-color: #b33; }
+.qhead { display: flex; justify-content: space-between; font-family: Georgia, serif; font-weight: bold; }
+.qpts { background: #8a5a2b; color: white; border-radius: 10px; padding: 0 7px; font-size: 12px; }
+.qcond { font-size: 12px; margin: 4px 0; }
+.qprog { font-size: 12px; color: var(--muted); font-weight: 600; }
+.card.placed { opacity: 0.75; border-style: dashed; }
+.guard { font-weight: 600; font-size: 12px; color: #8a5a2b; }
+button.capture { background: #e8dcc4; }

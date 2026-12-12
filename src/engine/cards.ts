@@ -13,7 +13,6 @@ const Z = (draw: number, trophies = 0): Effect => ({ kind: 'rest', draw, trophie
 const P = (points: number): Score => ({ kind: 'fixed', points });
 const PM = (material: Material, points = 1): Score => ({ kind: 'perMaterial', material, points });
 const PF = (family: Family, points = 1): Score => ({ kind: 'perFamily', family, points });
-const PR = (points = 1): Score => ({ kind: 'perResources', points });
 
 const LETTER: Record<string, Material> = { C: 'corps', T: 'tete', P: 'pied', M: 'main' };
 const cost = (s: string): Material[] => [...s].map((c) => LETTER[c]);
@@ -22,8 +21,9 @@ const cost = (s: string): Material[] => [...s].map((c) => LETTER[c]);
  * [nom, coût (C=Corps T=Tête P=Pied M=Main), score, passif, actif]
  *
  * Lien croisé : l'actif sert l'action de la famille, le passif sert
- * toujours une AUTRE action. Les Dormeurs n'ont pas de passif,
- * mais un actif plus fort, et ne s'épuisent jamais.
+ * toujours une AUTRE action. Jouer un monstre l'épuise : il perd son passif
+ * jusqu'au repos. Les Dormeurs n'ont pas de passif, mais un actif plus fort,
+ * et ne s'épuisent jamais.
  */
 type Def = [string, string, Score, Effect | null, Effect];
 
@@ -38,9 +38,9 @@ const ROND: Def[] = [
   ['Sac-à-Tripes', 'CPM', P(3), F(1, 0), R(1, 1)],
   ['Hyène de Crypte', 'TPM', PF('rond'), D('cimetiere'), R(2, 1)],
   ['Glaneur', 'CTM', P(3), S('tete', 'main'), R(1, 1)],
-  ['Mille-Poches', 'CTPM', PR(), F(1, 1), R(2, 2)],
+  ['Mille-Poches', 'CTPM', P(4), F(1, 1), R(2, 2)],
   ['Vautrin', 'CCTP', P(5), Z(1), R(2, 1)],
-  ['Grand Récupérateur', 'TTPM', PM('tete'), D('ressource'), R(3, 2)],
+  ['Grand Récupérateur', 'TTPM', P(4), D('trophee'), R(3, 2)],
 ];
 
 /** ▲ Triangle — Goules. Actif sur Fouiller ; passifs sur Ramasser / Créer / Repos. */
@@ -54,9 +54,9 @@ const TRIANGLE: Def[] = [
   ['Exhumeur', 'CTP', P(3), Z(1), F(1, 1)],
   ['Veuve Grise', 'TPM', PF('triangle'), S('main', 'tete'), F(2, 1)],
   ['Chien de Crypte', 'CCP', P(2), R(0, 1), F(1, 1)],
-  ['Archiviste Mort', 'CTTM', PM('tete'), I('tete'), F(2, 2)],
-  ['Spectre Curieux', 'TPPM', P(5), R(1, 0), F(1, 1)],
-  ['Grande Goule', 'CCTM', PM('corps'), Z(2), F(3, 2)],
+  ['Archiviste Mort', 'CTTM', P(4), I('tete'), F(2, 2)],
+  ['Spectre Curieux', 'TPPM', P(5), D('trophee'), F(1, 1)],
+  ['Grande Goule', 'CCTM', P(4), Z(2), F(3, 2)],
 ];
 
 /** ■ Carré — Golems. Actif sur Créer ; passifs sur Ramasser / Fouiller / Repos. */
@@ -66,13 +66,13 @@ const CARRE: Def[] = [
   ['Rapiéceur', 'PM', P(1), Z(1), I('*')],
   ['Greffeur', 'TC', P(1), F(0, 1), D('monstre')],
   ['Assembleur', 'CTM', P(2), R(0, 1), I('*')],
-  ['Chimère Boulonnée', 'CPP', PM('pied'), Z(1), I('*')],
+  ['Chimère Boulonnée', 'CPP', P(2), Z(1), I('*')],
   ['Homme-Charpente', 'TPM', P(3), F(1, 0), D('cimetiere')],
   ['Forgeron Cousu', 'CMM', PM('main'), R(1, 0), I('*')],
   ['Mécanos', 'CTP', PF('carre'), Z(0, 1), I('*')],
-  ['Patchwork', 'CTPM', PR(), F(1, 1), I('*')],
+  ['Patchwork', 'CTPM', P(4), F(1, 1), I('*')],
   ['Titan de Briques', 'CCPP', P(5), Z(1), I('*')],
-  ['Colosse', 'CTTM', PM('tete'), R(1, 1), D('ressource')],
+  ['Colosse', 'CTTM', P(4), R(1, 1), D('trophee')],
 ];
 
 /** ✚ Croix — Dormeurs. Pas de passif ; actif fort sur Se reposer, jamais épuisés. */
@@ -82,10 +82,10 @@ const CROIX: Def[] = [
   ['Gisant', 'CC', P(1), null, Z(2)],
   ['Veilleur', 'TT', P(1), null, Z(1, 1)],
   ['Linceul', 'CPM', P(2), null, Z(2, 1)],
-  ['Berceuse', 'TMM', PM('main'), null, Z(3)],
+  ['Berceuse', 'TMM', P(2), null, Z(3)],
   ['Dormeur du Caveau', 'CTP', P(2), null, Z(0, 2)],
   ['Sœur Requiem', 'PPM', PF('croix'), null, Z(3)],
-  ['Vampire Repu', 'CTM', PR(), null, Z(2, 1)],
+  ['Vampire Repu', 'CTM', P(2), null, Z(2, 1)],
   ['Liche Endormie', 'CTPM', P(3), null, Z(2, 2)],
   ['Sablier', 'TPMM', PM('pied'), null, Z(3, 1)],
   ['Grand Sommeil', 'CCTT', P(4), null, Z(1, 2)],

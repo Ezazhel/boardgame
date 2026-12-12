@@ -43,12 +43,13 @@ export type Effect =
   | { kind: 'rest'; draw: number; trophies: number };
 
 /**
- * Où pioche « Créer, puis pioche 1 » :
+ * Ce que donne « Créer, puis… » :
  * - ressource : dessus de la pioche, dans tes ressources ;
  * - monstre : dessus de la pioche, dans ta main (idée) ;
- * - cimetiere : dessus du cimetière, dans ta main (idée).
+ * - cimetiere : dessus du cimetière, dans ta main (idée) ;
+ * - trophee : 1 🏆 de la réserve, si le monstre créé coûte 4 matériaux.
  */
-export type DrawSource = 'ressource' | 'monstre' | 'cimetiere';
+export type DrawSource = 'ressource' | 'monstre' | 'cimetiere' | 'trophee';
 
 /** L'action à laquelle un pouvoir s'applique. */
 export function effectAction(e: Effect): ActionId {
@@ -73,9 +74,7 @@ export type Score =
   /** X points par matériau de ce type dans le coût de tes monstres (lui compris). */
   | { kind: 'perMaterial'; material: Material; points: number }
   /** X points par monstre de cette famille (lui compris). */
-  | { kind: 'perFamily'; family: Family; points: number }
-  /** X points par tranche de 2 ressources gardées en fin de partie (comme Vesta). */
-  | { kind: 'perResources'; points: number };
+  | { kind: 'perFamily'; family: Family; points: number };
 
 export interface Card {
   id: number;
@@ -93,6 +92,8 @@ export interface Card {
 
 export interface Monster {
   card: Card;
+  /** Monstre envoyé capturer un quartier : il ne joue plus, n'a plus de passif, mais compte toujours. */
+  quartier?: string;
   /**
    * Un monstre activé est épuisé jusqu'au prochain Repos : plus d'actif ni de passif.
    * Les Dormeurs (✚) ne s'épuisent jamais.

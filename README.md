@@ -9,42 +9,36 @@ Chaque carte a deux faces : **recto** = un monstre, **verso** = une ressource (�
 npm install
 npm run dev      # jouer dans le navigateur (http://localhost:5173)
 npm test         # tests du moteur
-npm run sim -- 2000 7   # 2000 parties d'un bot glouton, objectif 7 monstres
+npm run sim -- 2000   # 2000 parties d'un bot glouton (durée, sources de points, fins)
 ```
 
 ## Règles du prototype solo
 
-Mise en place : 48 cartes mélangées, rivière de 4 monstres, 3 ressources, 2 idées en main, 3 cartes au cimetière.
+> L'extrait en PDF (`docs/regles.pdf`) décrit la version précédente (actif posé sur un monstre, fin à 7 monstres).
 
-À ton tour, joue **une** carte action disponible :
+Mise en place : 48 cartes mélangées, rivière de 4 monstres, 3 ressources et 2 idées en main, 3 cartes au cimetière,
+3 quartiers révélés, réserve de 6 🏆.
+
+À ton tour, joue **une** carte : une de tes 4 cartes action, **ou un monstre prêt** (ton ouvrier), qui fait l'action
+de sa famille avec son actif en plus. Ou bien **capture un quartier**.
 
 | Action | Famille | Effet de base |
 |---|---|---|
 | Ramasser des morceaux | ● Charognard | pioche 3, garde 2 comme ressources, le reste au cimetière |
 | Fouiller le cimetière | ▲ Goule | regarde les 3 du dessus, prends-en 1 en main |
-| Créer un monstre | ■ Golem | construis un monstre de ta main ou de la rivière ; les ressources payées vont au cimetière |
-| Se reposer | ✚ Dormeur | récupère toutes les actions, réveille les monstres, pioche 1 ressource ; la plus vieille carte de la rivière part au cimetière |
+| Créer un monstre | ■ Golem | crée un monstre de ta main ou de la rivière ; les ressources payées vont au cimetière |
+| Se reposer | ✚ Dormeur | récupère tout, pioche 1 ressource +1 par carte récupérée au-delà de 4 (tribun de Concordia) |
 
-Une carte action utilisée ne revient qu'avec **Se reposer**.
-Pas de limite de main (ressources et idées de monstres).
-Si la pioche est vide, le cimetière est remélangé.
-
-**Monstres** : coût de 2 à 4 matériaux, un score, un **actif** et un **passif**.
-- **Actif** : pose l'action de sa famille sur le monstre pour ajouter son actif à l'action.
-- **Passif** : toujours lié à une *autre* action que celle de sa famille (lien croisé).
-- Un monstre activé est **épuisé** jusqu'au repos suivant : il perd aussi son passif. Le dilemme : activer, ou garder le passif ?
-- Les ✚ Dormeurs n'ont pas de passif, mais un actif plus fort, et ne s'épuisent jamais.
-
-**Les 6 pouvoirs** : Ramasser +pioche/+garde · Fouiller +regard/+prise · Créer : substitution · Créer : ignorer un matériau · Créer, puis pioche 1 (ressource, monstre ou cimetière) · Repos +ressources / +🏆.
-
-**Score** :
-- points fixes, ou multiplicateurs façon Concordia : 1 pt par matériau donné dans le coût de tes monstres (×💀…), par monstre d'une famille (×●…), ou par 2 ressources gardées (×🎒, comme Vesta) ;
-- façon Wild Space : +3 par série complète des 4 familles ;
-- + les 🏆 gagnés au repos.
-
-**Fin** : dès que tu possèdes 7 monstres (5, 6 ou 12 au choix).
+- Un monstre joué est **épuisé** jusqu'au repos et perd son **passif** (qui sert toujours une autre action).
+- Les ✚ Dormeurs n'ont pas de passif, un actif plus fort, et ne s'épuisent jamais.
+- **Capturer** : envoie un monstre prêt sur un quartier dont tu remplis la condition (3 Goules, une série des 4 familles,
+  6 💀 dans tes coûts…). Il ne travaillera plus, mais compte toujours.
+- **Fin** quand tous les quartiers sont capturés, **ou** la réserve de 🏆 est vide, **ou** la pioche s'épuise une 2e fois.
+- **Score** = points des monstres (fixes, quelques multiplicateurs ×💀 / ×●) + 🏆 + quartiers capturés.
+- Pas de limite de main. Les 6 pouvoirs : Ramasser · Fouiller · Substitution · Ignorer · Créer, puis… (ressource,
+  monstre, cimetière ou 🏆) · Repos +ressources / +🏆.
 
 ## Code
 
-- `src/engine/` : moteur pur, sans DOM (`cards.ts` = les 48 cartes, `game.ts` = règles, `payment.ts` = calcul du paiement, `bot.ts` = joueur automatique).
+- `src/engine/` : moteur pur, sans DOM (`cards.ts` = les 48 cartes, `quartiers.ts` = les quartiers, `game.ts` = règles, `payment.ts` = calcul du paiement, `bot.ts` = joueur automatique).
 - `src/main.ts`, `src/ui/`, `src/style.css` : interface web.

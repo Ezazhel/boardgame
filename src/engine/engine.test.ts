@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { botTurn } from './bot.ts';
 import { buildDeck } from './cards.ts';
-import { Game, completeSets, monsterPoints } from './game.ts';
+import { Game, monsterPoints } from './game.ts';
+import { QUARTIERS, conditionMet, progress } from './quartiers.ts';
 import { findPayment, rulesFrom } from './payment.ts';
 import { FAMILY_ACTION, effectAction, type Card, type Material } from './types.ts';
 
@@ -82,16 +83,35 @@ describe('score', () => {
     expect(monsterPoints(byName('Ramasse-Os').score, cards)).toBe(4);
   });
 
-  it('par famille et par ressources gardées', () => {
+  it('par famille', () => {
     const cards = [byName('Hyène de Crypte'), byName('Rat-Glouton'), byName('Goule Pâle')];
     expect(monsterPoints(byName('Hyène de Crypte').score, cards)).toBe(2);
-    expect(monsterPoints(byName('Mille-Poches').score, cards, 5)).toBe(2);
+  });
+});
+
+describe('quartiers', () => {
+  const deck = buildDeck();
+  const fam = (f: string, n: number) => deck.filter((c) => c.family === f).slice(0, n);
+
+  it('progression des conditions', () => {
+    const cards = [...fam('rond', 3), ...fam('triangle', 1)];
+    expect(progress({ kind: 'family', family: 'rond', count: 3 }, cards)).toEqual([3, 3]);
+    expect(progress({ kind: 'set', count: 1 }, cards)).toEqual([0, 1]);
+    expect(conditionMet({ kind: 'monsters', count: 4 }, cards)).toBe(true);
   });
 
-  it('série des 4 familles', () => {
-    const one = (f: string) => deck.find((c) => c.family === f)!;
-    expect(completeSets([one('rond'), one('triangle'), one('carre')])).toBe(0);
-    expect(completeSets([one('rond'), one('triangle'), one('carre'), one('croix')])).toBe(1);
+  it('capturer un quartier retire le monstre du travail mais il compte toujours', () => {
+    const g = new Game(7);
+    g.quartiers = [{ quartier: QUARTIERS.find((q) => q.id === 'egouts')! }];
+    for (const c of fam('rond', 3)) g.tableau.push({ card: c, exhausted: false });
+    const before = g.monsterScore;
+    const id = g.tableau[0].card.id;
+    g.capture(0, id);
+    expect(g.monster(id)!.quartier).toBe('egouts');
+    expect(g.canPlay('ramasser', id)).toBe(false);
+    expect(g.monsterScore).toBe(before);
+    expect(g.quartierScore).toBe(6);
+    expect(g.over).toBe(true); // le seul quartier est capturé
   });
 });
 
@@ -105,16 +125,33 @@ describe('partie', () => {
     expect(g.fouillerStats().look).toBe(3);
   });
 
-  it('la partie s’arrête à l’objectif de monstres', () => {
-    const g = new Game(5, 1);
-    g.resources.push(...g.river.flatMap((c) => [c]));
-    g.river.splice(0);
-    g.hand.splice(0);
-    const cheap = buildDeck().find((c) => c.name === "Golem d'Argile")!;
-    g.hand.push(cheap);
-    g.resources.push({ ...cheap, id: 900, back: ['corps'] }, { ...cheap, id: 901, back: ['corps'] });
-    g.play('creer');
-    g.build(cheap.id);
+  it('un monstre fait l’action de sa famille sans dépenser la carte action', () => {
+    const g = new Game(11);
+    const rat = buildDeck().find((c) => c.name === 'Rat-Glouton')!; // actif : Ramasser +2 pioche, +1 gardée
+    g.tableau.push({ card: rat, exhausted: false });
+    g.play('ramasser', rat.id);
+    const p = g.pending!;
+    expect(p.type === 'ramasser' && p.keep).toBe(3);
+    g.keep(p.type === 'ramasser' ? p.drawn.slice(0, 3).map((c) => c.id) : []);
+    expect(g.available.ramasser).toBe(true);
+    expect(g.monster(rat.id)!.exhausted).toBe(true);
+  });
+
+  it('repos façon tribun : bonus au-delà de 4 cartes récupérées', () => {
+    const g = new Game(12);
+    g.available = { ramasser: false, fouiller: false, creer: false, repos: true };
+    for (const c of buildDeck().filter((c) => c.family === 'rond').slice(0, 2)) g.tableau.push({ card: c, exhausted: true });
+    // 3 actions + 2 monstres + la carte Repos = 6 récupérées : +2.
+    expect(g.reposStats().bonus).toBe(2);
+  });
+
+  it('la réserve de trophées vide termine la partie', () => {
+    const g = new Game(13);
+    const momie = buildDeck().find((c) => c.name === 'Momie Lasse')!; // Repos : +1 🏆
+    g.tableau.push({ card: momie, exhausted: false });
+    g.trophyPool = 1;
+    g.play('repos', momie.id);
+    expect(g.trophies).toBe(1);
     expect(g.over).toBe(true);
   });
 
@@ -146,7 +183,7 @@ describe('partie', () => {
         expect(g.totalCards).toBe(48);
       }
       expect(g.over).toBe(true);
-      expect(g.tableau.length).toBe(g.goal);
+      expect(g.endReason).not.toBe('');
     }
   });
 });

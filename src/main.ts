@@ -1,13 +1,13 @@
 import './style.css';
-import { BASE, DEFAULT_GOAL, Game, SET_BONUS } from './engine/game.ts';
+import { BASE, Game, SETUP } from './engine/game.ts';
+import { progress } from './engine/quartiers.ts';
 import { ACTION_FAMILY, ACTIONS, MATERIALS, type ActionId, type Card } from './engine/types.ts';
-import { ACTION_NAME, FAM_ICON, FAM_NAME, MAT_ICON, MAT_NAME, backText, effectText, scoreBadge, scoreText } from './ui/text.ts';
+import { ACTION_NAME, FAM_ICON, FAM_NAME, MAT_ICON, MAT_NAME, backText, conditionText, effectText, scoreBadge, scoreText } from './ui/text.ts';
 
 const app = document.getElementById('app')!;
 const newSeed = () => Math.floor(Math.random() * 1_000_000);
 
-let goal = DEFAULT_GOAL;
-let game = new Game(newSeed(), goal);
+let game = new Game(newSeed());
 let selected = new Set<number>();
 let error = '';
 
@@ -53,7 +53,7 @@ function actionValue(a: ActionId, monsterId?: number): string {
   }
   if (a === 'creer') return 'main ou rivière';
   const s = game.reposStats(monsterId);
-  return `+${s.draw} ressource${s.draw > 1 ? 's' : ''}${s.trophies ? `, +${s.trophies} 🏆` : ''}`;
+  return `+${s.draw} ressource${s.draw > 1 ? 's' : ''}${s.bonus ? ` (dont ${s.bonus} de cycle)` : ''}${s.trophies ? `, +${s.trophies} 🏆` : ''}`;
 }
 
 function actionsZone(): string {
@@ -95,7 +95,7 @@ function pendingZone(): string {
       <button class="primary" data-act="take" ${selected.size <= p.take ? '' : 'disabled'}>Prendre (${selected.size}/${p.take})</button>
     </section>`;
   }
-  const by = p.monsterId === undefined ? '' : ` avec ${game.monster(p.monsterId)!.card.name}`;
+  const by = p.monsterId === undefined ? '' : ` par ${game.monster(p.monsterId)!.card.name}`;
   const n = game.buildOptions(p.monsterId).length;
   return `<section class="pending">
     <h3>Créer${by} : clique sur un monstre en surbrillance (main ou rivière)</h3>
@@ -122,12 +122,41 @@ function tableauZone(): string {
   if (!game.tableau.length) return '<p class="empty">Aucun monstre pour l’instant.</p>';
   return game.tableau
     .map((m) => {
-      const action = Object.entries(ACTION_FAMILY).find(([, f]) => f === m.card.family)![0] as ActionId;
+      const action = game.actionOf(m);
+      const placed = game.quartiers.find((q) => q.capturedBy === m.card.id);
+      if (placed)
+        return front(m.card, {
+          cls: 'placed',
+          extra: `<div class="guard">🏴 Garde ${placed.quartier.name}</div>`,
+          now: game.pointsOf(m.card),
+        });
       const ok = game.canPlay(action, m.card.id);
+      const captures = game.quartiers
+        .map((_, i) => (game.whyNotCapture(i, m.card.id) === null ? i : -1))
+        .filter((i) => i >= 0)
+        .map(
+          (i) =>
+            `<button class="small capture" data-act="capture" data-q="${i}" data-monster="${m.card.id}">🏴 Capturer ${game.quartiers[i].quartier.name} (+${game.quartiers[i].quartier.points})</button>`,
+        )
+        .join('');
       const extra = `<button class="small" data-act="action" data-action="${action}" data-monster="${m.card.id}"
         ${ok ? '' : 'disabled'} title="${game.whyNot(action, m.card.id) ?? ''}">
-        ⚡ ${ACTION_NAME[action]}${ok ? ` (${actionValue(action, m.card.id)})` : ''}</button>`;
+        ▶ ${ACTION_NAME[action]}${ok ? ` (${actionValue(action, m.card.id)})` : ''}</button>${captures}`;
       return front(m.card, { exhausted: m.exhausted, extra, now: game.pointsOf(m.card) });
+    })
+    .join('');
+}
+
+function quartiersZone(): string {
+  return game.quartiers
+    .map((slot) => {
+      const [have, need] = progress(slot.quartier.condition, game.cards);
+      const by = slot.capturedBy === undefined ? undefined : game.monster(slot.capturedBy);
+      return `<div class="quartier ${by ? 'taken' : have >= need ? 'ready' : ''}">
+        <div class="qhead"><span class="qname">${slot.quartier.name}</span><span class="qpts">+${slot.quartier.points}</span></div>
+        <div class="qcond">${conditionText(slot.quartier.condition)}</div>
+        <div class="qprog">${by ? `🏴 ${by.card.name}` : `${Math.min(have, need)} / ${need}`}</div>
+      </div>`;
     })
     .join('');
 }
@@ -157,11 +186,10 @@ function render() {
     <h1>Monstres <small>prototype solo</small></h1>
     <div class="stats">
       <span>Tour <b>${game.turn}</b></span>
-      <span>Monstres <b>${game.tableau.length}/${game.goal}</b></span>
       <span>Score <b>${game.score}</b></span>
-      <span>🏆 ${game.trophies}</span>
+      <span title="Trophées gagnés / restant dans la réserve">🏆 ${game.trophies} · réserve <b>${game.trophyPool}</b></span>
+      <span title="La partie s’arrête à la ${SETUP.deckExhaustions}e fois">Pioche épuisée <b>${game.deckExhausted}/${SETUP.deckExhaustions}</b></span>
       <span>Graine ${game.seed}</span>
-      <label>Objectif <select id="goal">${[5, 6, 7, 12].map((g) => `<option ${g === goal ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
       <button data-act="new">Nouvelle partie</button>
     </div>
   </header>
@@ -184,14 +212,19 @@ function render() {
   </div>
 
   <section class="zone">
-    <h2>Actions <small>une par tour · le repos les récupère toutes · ⚡ pose l’action sur un monstre de la même famille</small></h2>
+    <h2>Quartiers <small>envoie un monstre prêt capturer un quartier dont tu remplis la condition · la partie s’arrête quand tous sont pris</small></h2>
+    <div class="row">${quartiersZone()}</div>
+  </section>
+
+  <section class="zone">
+    <h2>Actions <small>une carte par tour : une carte action ou un monstre prêt (▶) · le repos récupère tout</small></h2>
     <div class="row actions">${actionsZone()}</div>
   </section>
 
   ${pendingZone()}
 
   <section class="zone">
-    <h2>Mes monstres <small>${game.tableau.length}</small></h2>
+    <h2>Mes monstres <small>${game.tableau.length} · chacun est un ouvrier : le jouer l’épuise et coupe son passif jusqu’au repos</small></h2>
     <div class="row">${tableauZone()}</div>
   </section>
 
@@ -209,17 +242,15 @@ function render() {
   <details class="zone rules">
     <summary>Règles du prototype</summary>
     <ul>
-      <li>À ton tour, joue <b>une</b> carte action disponible. Une carte utilisée ne revient qu’avec <b>Se reposer</b>.</li>
-      <li><b>Ramasser</b> : pioche ${BASE.ramasserDraw}, garde ${BASE.ramasserKeep} comme ressources (dos), le reste va au cimetière.</li>
-      <li><b>Fouiller</b> : regarde les ${BASE.fouillerLook} cartes du dessus du cimetière, prends-en ${BASE.fouillerTake} en main (idée de monstre).</li>
-      <li><b>Créer</b> : construis un monstre de ta main ou de la rivière en dépensant des ressources. Les ressources payées vont au cimetière.</li>
-      <li><b>Se reposer</b> : récupère tes actions, réveille tes monstres, pioche ${BASE.reposDraw} ressource. La plus vieille carte de la rivière part au cimetière.</li>
-      <li>Pour l’<b>actif</b>, pose l’action sur un monstre de sa famille (● Ramasser, ▲ Fouiller, ■ Créer, ✚ Repos). Le <b>passif</b> d’un monstre sert toujours une <i>autre</i> action.</li>
-      <li>Un monstre activé est <b>épuisé</b> jusqu’au repos suivant : il perd aussi son passif. Activer ou garder le passif, à toi de voir !</li>
-      <li>Les ✚ Dormeurs n’ont pas de passif mais un actif plus fort, et ne s’épuisent jamais.</li>
-      <li>Pas de limite de main : ressources et idées de monstres s’accumulent librement.</li>
-      <li>Si la pioche est vide, le cimetière est remélangé.</li>
-      <li>La partie s’arrête dès que tu as <b>${game.goal} monstres</b>. Score = points des monstres (fixes ou multiplicateurs) + ${SET_BONUS} par série des 4 familles + 🏆.</li>
+      <li>À ton tour, joue <b>une</b> carte : une de tes 4 cartes action, <b>ou un de tes monstres prêts</b>, qui fait l’action de sa famille (● Ramasser, ▲ Fouiller, ■ Créer, ✚ Repos) avec son <b>actif</b> en plus.</li>
+      <li>Un monstre joué est <b>épuisé</b> jusqu’au repos : il perd aussi son <b>passif</b>, qui sert toujours une <i>autre</i> action. Le jouer ou garder son passif ?</li>
+      <li>Les ✚ Dormeurs n’ont pas de passif, un actif plus fort, et ne s’épuisent jamais.</li>
+      <li><b>Ramasser</b> : pioche ${BASE.ramasserDraw}, garde ${BASE.ramasserKeep} comme ressources, le reste au cimetière. <b>Fouiller</b> : regarde ${BASE.fouillerLook} cartes du cimetière, prends-en ${BASE.fouillerTake} en main.</li>
+      <li><b>Créer</b> : un monstre de ta main ou de la rivière, payé avec tes ressources (elles vont au cimetière).</li>
+      <li><b>Se reposer</b> : récupère tout, pioche ${BASE.reposDraw} ressource <b>+1 par carte récupérée au-delà de ${BASE.reposThreshold}</b> (cartes action et monstres épuisés). La plus vieille carte de la rivière part au cimetière.</li>
+      <li><b>Capturer</b> (un tour) : envoie un monstre prêt sur un quartier dont tu remplis la condition. Il ne travaillera plus, mais compte toujours pour ton score et les conditions.</li>
+      <li>Fin de partie quand : tous les quartiers sont capturés, <b>ou</b> la réserve de ${SETUP.trophyPool} 🏆 est vide, <b>ou</b> la pioche s’épuise pour la ${SETUP.deckExhaustions}e fois.</li>
+      <li>Score = points des monstres + 🏆 + quartiers capturés. Pas de limite de main.</li>
     </ul>
   </details>
 
@@ -235,8 +266,11 @@ function render() {
           <p class="big">${game.score} points</p>
           <table class="breakdown">${game.tableau
             .map((m) => `<tr><td>${FAM_ICON[m.card.family]} ${m.card.name}</td><td>${scoreText(m.card.score)}</td><td><b>${game.pointsOf(m.card)}</b></td></tr>`)
-            .join('')}<tr><td>Séries des 4 familles</td><td>${SET_BONUS} pt par série</td><td><b>${game.setBonus}</b></td></tr><tr><td>🏆 Trophées</td><td></td><td><b>${game.trophies}</b></td></tr></table>
-          <p>${game.tableau.length} monstre(s), ${game.trophies} 🏆, en ${game.turn - 1} tours.</p>
+            .join('')}${game.quartiers
+            .filter((q) => q.capturedBy !== undefined)
+            .map((q) => `<tr><td>🏴 ${q.quartier.name}</td><td>quartier capturé</td><td><b>${q.quartier.points}</b></td></tr>`)
+            .join('')}<tr><td>🏆 Trophées</td><td></td><td><b>${game.trophies}</b></td></tr></table>
+          <p>Fin : ${game.endReason}. ${game.tableau.length} monstre(s) en ${game.turn - 1} tours.</p>
           <button class="primary" data-act="new">Nouvelle partie</button>
         </div></div>`
       : ''
@@ -253,7 +287,7 @@ app.addEventListener('click', (ev) => {
   try {
     switch (el.dataset.act) {
       case 'new':
-        game = new Game(newSeed(), goal);
+        game = new Game(newSeed());
         break;
       case 'action': {
         const monster = el.dataset.monster === undefined ? undefined : Number(el.dataset.monster);
@@ -277,6 +311,9 @@ app.addEventListener('click', (ev) => {
         game.build(id!);
         selected = new Set();
         break;
+      case 'capture':
+        game.capture(Number(el.dataset.q), Number(el.dataset.monster));
+        break;
       case 'cancel':
         game.cancel();
         break;
@@ -284,15 +321,6 @@ app.addEventListener('click', (ev) => {
   } catch (e) {
     error = (e as Error).message;
   }
-  render();
-});
-
-app.addEventListener('change', (ev) => {
-  const el = ev.target as HTMLSelectElement;
-  if (el.id !== 'goal') return;
-  goal = Number(el.value);
-  game = new Game(newSeed(), goal);
-  selected = new Set();
   render();
 });
 

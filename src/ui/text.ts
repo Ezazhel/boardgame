@@ -1,3 +1,4 @@
+import type { Condition } from '../engine/quartiers.ts';
 import type { ActionId, DrawSource, Effect, Family, Material, Score } from '../engine/types.ts';
 
 export const MAT_ICON: Record<Material, string> = { corps: '🫀', tete: '💀', pied: '🦶', main: '✋' };
@@ -22,6 +23,7 @@ const DRAW_SOURCE: Record<DrawSource, string> = {
   ressource: 'ressource',
   monstre: 'monstre (en main)',
   cimetiere: 'du cimetière (en main)',
+  trophee: '🏆 si le monstre a 4 matériaux',
 };
 
 const mat = (m: Material | '*') => (m === '*' ? 'n’importe quel matériau' : MAT_ICON[m]);
@@ -37,7 +39,7 @@ export function effectText(e: Effect): string {
     case 'ignore':
       return `Créer : ignore 1 ${mat(e.material)}`;
     case 'buildDraw':
-      return `Créer, puis pioche 1 ${DRAW_SOURCE[e.from]}`;
+      return e.from === 'trophee' ? `Créer, puis +1 ${DRAW_SOURCE[e.from]}` : `Créer, puis pioche 1 ${DRAW_SOURCE[e.from]}`;
     case 'rest':
       return `Repos : ${[e.draw && `+${e.draw} ressource${e.draw > 1 ? 's' : ''}`, e.trophies && `+${e.trophies} 🏆`]
         .filter(Boolean)
@@ -45,7 +47,7 @@ export function effectText(e: Effect): string {
   }
 }
 
-/** Pastille de score : « 5 », « 1×💀 », « 1×● », « 1×🎒 ». */
+/** Pastille de score : « 5 », « 1×💀 », « 1×● ». */
 export function scoreBadge(s: Score): string {
   switch (s.kind) {
     case 'fixed':
@@ -54,8 +56,6 @@ export function scoreBadge(s: Score): string {
       return `${s.points}×${MAT_ICON[s.material]}`;
     case 'perFamily':
       return `${s.points}×${FAM_ICON[s.family]}`;
-    case 'perResources':
-      return `${s.points}×🎒`;
   }
 }
 
@@ -67,9 +67,22 @@ export function scoreText(s: Score): string {
       return `${s.points} pt par ${MAT_ICON[s.material]} dans le coût de tes monstres`;
     case 'perFamily':
       return `${s.points} pt par monstre ${FAM_ICON[s.family]} ${FAM_NAME[s.family]}`;
-    case 'perResources':
-      return `${s.points} pt par 2 ressources gardées en fin de partie`;
   }
 }
 
 export const backText = (back: Material[]) => back.map((m) => MAT_ICON[m]).join(' / ');
+
+export function conditionText(c: Condition): string {
+  switch (c.kind) {
+    case 'family':
+      return `${c.count} monstres ${FAM_ICON[c.family]} ${FAM_NAME[c.family]}`;
+    case 'set':
+      return `${c.count} série${c.count > 1 ? 's' : ''} des 4 familles ● ▲ ■ ✚`;
+    case 'material':
+      return `${c.count} ${MAT_ICON[c.material]} dans les coûts de tes monstres`;
+    case 'big':
+      return `${c.count} monstres à 4 matériaux`;
+    case 'monsters':
+      return `${c.count} monstres`;
+  }
+}
