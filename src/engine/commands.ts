@@ -12,7 +12,6 @@ export type Command =
   | { t: 'build'; id: number }
   | { t: 'idea'; id: number }
   | { t: 'discard'; ids: number[] }
-  | { t: 'follow'; id: number | null }
   | { t: 'cancel' };
 
 export function apply(game: Game, cmd: Command): void {
@@ -29,8 +28,6 @@ export function apply(game: Game, cmd: Command): void {
       return game.idea(cmd.id);
     case 'discard':
       return game.discard(cmd.ids);
-    case 'follow':
-      return game.follow(cmd.id);
     case 'cancel':
       return game.cancel();
   }

@@ -90,14 +90,6 @@ function choosePile(game: Game, need: Map<Material, number>): Pile {
 export function botTurn(game: Game, persona: Persona = 'glouton'): void {
   if (game.over) return;
 
-  // 0. Bonus Créer offert par un autre joueur : le meilleur petit monstre, s'il vaut le coup.
-  if (game.pending?.type === 'suivre') {
-    const opts = game.followOptions().filter((o) => cardValue(game, o.card, persona) > 0);
-    const best = opts.sort((a, b) => cardValue(game, b.card, persona) - cardValue(game, a.card, persona))[0];
-    game.follow(best ? best.card.id : null);
-    return;
-  }
-
   // 2. Créer le monstre que ce persona préfère.
   let best: { by?: number; cardId: number; score: number } | null = null;
   for (const by of actors(game, 'creer')) {
@@ -111,6 +103,9 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
     game.build(best.cardId);
     return;
   }
+
+  // 2 bis. Se reposer quand plusieurs monstres sont épuisés : ils redeviennent prêts (et retrouvent leur passif).
+  if (game.tableau.filter((m) => m.exhausted).length >= REST_WHEN_EXHAUSTED) return rest(game, persona);
 
   // 3. Fouiller si rien d'intéressant en vue.
   const fouilleurs = actors(game, 'fouiller');
@@ -139,7 +134,14 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
     return;
   }
 
-  // 5. Se reposer, avec le meilleur Dormeur s'il y en a un.
+  rest(game, persona);
+}
+
+/** Nombre de monstres épuisés à partir duquel le bot se repose. */
+const REST_WHEN_EXHAUSTED = 2;
+
+/** Se reposer, avec le meilleur Dormeur s'il y en a un. */
+function rest(game: Game, persona: Persona) {
   const by = pick(actors(game, 'repos'), (id) => {
     const s = game.reposStats(id);
     return s.draw + s.trophies * (persona === 'trophees' ? 5 : 3);

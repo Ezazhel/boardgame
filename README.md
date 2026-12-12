@@ -22,20 +22,17 @@ Mise en place : 80 cartes (20 par famille) mélangées en 2 pioches, rivière de
 4-6 par la droite), 3 ressources et 2 idées en main, cimetière vide,
 réserve de 12 🏆 par joueur.
 
-À ton tour, joue **une** carte : une de tes 4 cartes action, **ou un monstre prêt** (ton ouvrier), qui fait l'action
-de sa famille avec son actif en plus.
+À ton tour, fais **une** action : une des 4 **actions par défaut** (toujours disponibles), **ou active un monstre prêt** :
+il fait l'action de sa famille avec son actif en plus (version plus forte).
 
-| Action | Famille | Effet de base |
+| Action par défaut | Famille | Effet |
 |---|---|---|
 | Ramasser des morceaux | ● Charognard | dans la pioche gauche ou droite (dos du dessus visible) : pioche 3, garde 2, le reste au cimetière |
 | Fouiller le cimetière | ▲ Goule | regarde les 3 du dessus (complété par la pioche s'il en manque), prends-en 1 en main |
 | Créer un monstre | ■ Golem | crée un monstre de ta main ou de la rivière ; les ressources payées vont au cimetière |
-| Se reposer | ✚ Dormeur | récupère tout, prends 1 idée de monstre dans la rivière (pas de ressource), puis redescends à 6 cartes (ressources + idées) |
+| Se reposer | ✚ Dormeur | tes monstres épuisés redeviennent prêts, prends 1 idée de monstre dans la rivière (pas de ressource), puis redescends à 6 cartes (ressources + idées) |
 
-- **Bonus pour les autres** (à plusieurs, façon Earth) : une **carte action de base** profite aussi aux autres joueurs —
-  Ramasser +1 ressource · Fouiller +1 idée du cimetière · Créer : un monstre de leur main coûtant 2 ou moins · Repos +1 idée
-  de la pioche. Un **monstre** joué ne profite qu'à son joueur. (`npm run sim -- 500 sans` pour comparer sans la règle.)
-- Un monstre joué est **épuisé** jusqu'au repos et perd son **passif** (qui sert toujours une autre action).
+- Un monstre activé est **épuisé** jusqu'au repos et perd son **passif** (qui sert toujours une autre action).
 - Les ✚ Dormeurs n'ont pas de passif, un actif plus fort, et ne s'épuisent jamais.
 - **Fin** quand un joueur a 12 monstres, **ou** la réserve de 🏆 est vide. Les pioches vides sont rechargées avec le cimetière remélangé : elles ne terminent pas la partie.
   En multijoueur, on finit le tour de table.

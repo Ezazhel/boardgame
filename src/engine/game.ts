@@ -3,7 +3,6 @@ import { findPayment, rulesFrom, type Payment } from './payment.ts';
 import { makeRng, shuffle } from './rng.ts';
 import {
   ACTION_FAMILY,
-  ACTIONS,
   FAMILY_ACTION,
   type ActionId,
   type Card,
@@ -85,20 +84,7 @@ export type Pending =
   /** Repos : choisir une idée de monstre dans la rivière. */
   | { type: 'repos'; monsterId?: number; log: string }
   /** Repos : défausser jusqu'à la limite de main. */
-  | { type: 'defausse'; count: number; log: string }
-  /** Bonus Créer des autres joueurs : le joueur courant peut créer un petit monstre de sa main, ou passer. */
-  | { type: 'suivre'; active: number; queue: number[] };
-
-/** Bonus mineur offert aux autres joueurs quand le joueur actif joue une carte action de base. */
-export const FOLLOW = {
-  /** Créer : les autres peuvent créer un monstre de leur main coûtant au plus ce nombre. */
-  creerMaxCost: 2,
-} as const;
-
-export interface GameOptions {
-  /** Les cartes action de base donnent un bonus aux autres joueurs (façon Earth). Oui par défaut. */
-  suivre?: boolean;
-}
+  | { type: 'defausse'; count: number; log: string };
 
 export interface BuildOption {
   card: Card;
@@ -113,7 +99,6 @@ export interface Player {
   /** Morceaux de monstres (cartes côté verso). */
   resources: Card[];
   tableau: Monster[];
-  available: Record<ActionId, boolean>;
   trophies: number;
 }
 
@@ -139,13 +124,7 @@ export class Game {
   endReason = '';
   log: string[] = [];
 
-  /** Règle « suivre » : les actions de base profitent aussi aux autres joueurs. */
-  readonly suivre: boolean;
-  /** Action de base jouée ce tour (pour le bonus des autres), ou null si c'est un monstre. */
-  private baseAction: ActionId | null = null;
-
-  constructor(seed: number, names: string[] = ['Solo'], options: GameOptions = {}) {
-    this.suivre = options.suivre ?? true;
+  constructor(seed: number, names: string[] = ['Solo']) {
     this.seed = seed;
     this.rng = makeRng(seed);
     this.piles = splitPiles(shuffle(buildDeck(), this.rng));
@@ -155,7 +134,6 @@ export class Game {
       hand: [],
       resources: [],
       tableau: [],
-      available: { ramasser: true, fouiller: true, creer: true, repos: true },
       trophies: 0,
     }));
     this.refillRiver();
@@ -198,12 +176,6 @@ export class Game {
   }
   set tableau(t: Monster[]) {
     this.me.tableau = t;
-  }
-  get available(): Record<ActionId, boolean> {
-    return this.me.available;
-  }
-  set available(a: Record<ActionId, boolean>) {
-    this.me.available = a;
   }
   get trophies(): number {
     return this.me.trophies;
@@ -303,11 +275,6 @@ export class Game {
     return this.effects(monsterId).flatMap((e) => (e.kind === 'buildDraw' ? [e.from] : []));
   }
 
-  /** Cartes récupérées par un repos maintenant : actions utilisées + monstres épuisés. */
-  get recoverable(): number {
-    return ACTIONS.filter((a) => !this.available[a]).length + this.tableau.filter((m) => m.exhausted).length;
-  }
-
   /** Bonus du repos : ressources et 🏆 donnés par les passifs et l'actif du Dormeur joué. */
   reposStats(monsterId?: number) {
     let draw = 0;
@@ -328,9 +295,8 @@ export class Game {
   whyNot(action: ActionId, monsterId?: number): string | null {
     if (this.over) return 'La partie est finie.';
     if (this.pending) return 'Termine d’abord le choix en cours.';
-    if (monsterId === undefined) {
-      if (!this.available[action]) return 'Carte action déjà utilisée : repose-toi pour la récupérer.';
-    } else {
+    // Sans monstre : action par défaut, toujours disponible. Avec : « activer un monstre ».
+    if (monsterId !== undefined) {
       const m = this.monster(monsterId);
       if (!m) return 'Monstre inconnu.';
       if (m.card.family !== ACTION_FAMILY[action]) return 'Ce monstre ne fait pas cette action.';
@@ -373,12 +339,11 @@ export class Game {
     const why = this.whyNot(action, monsterId);
     if (why) throw new Error(why);
     const by = monsterId === undefined ? '' : ` (${this.monster(monsterId)!.card.name})`;
-    this.baseAction = monsterId === undefined ? action : null;
 
     switch (action) {
       case 'ramasser': {
         const { draw, keep } = this.ramasserStats(monsterId);
-        this.use(action, monsterId);
+        this.use(monsterId);
         const from = pile ?? this.fullerPile;
         const drawn = this.drawMany(draw, from);
         this.say(
@@ -389,7 +354,7 @@ export class Game {
       }
       case 'fouiller': {
         const { look, take } = this.fouillerStats(monsterId);
-        this.use(action, monsterId);
+        this.use(monsterId);
         // Pas assez de cartes au cimetière : on y retourne le dessus de la pioche pour compléter.
         let dug = 0;
         while (this.graveyard.length < look && this.deck.length > 0) {
@@ -408,7 +373,6 @@ export class Game {
         return;
       case 'repos': {
         const { draw, trophies } = this.reposStats(monsterId);
-        for (const a of ACTIONS) this.available[a] = true;
         // Les Dormeurs ne s'épuisent pas : on peut en jouer un à chaque repos.
         for (const m of this.tableau) m.exhausted = false;
         const drawn = this.drawMany(draw);
@@ -464,7 +428,7 @@ export class Game {
     const effects = this.effects(p.monsterId);
     const draws = this.buildDraws(p.monsterId);
 
-    this.use('creer', p.monsterId);
+    this.use(p.monsterId);
     const src = opt.from === 'hand' ? this.hand : this.rivers.find((h) => h.some((c) => c.id === cardId))!;
     src.splice(
       src.findIndex((c) => c.id === cardId),
@@ -546,15 +510,15 @@ export class Game {
   cancel(): void {
     if (this.pending?.type === 'creer') {
       this.pending = null;
-      this.baseAction = null;
     }
   }
 
   // ---------------------------------------------------------------- interne
 
-  private use(action: ActionId, monsterId?: number) {
-    if (monsterId === undefined) this.available[action] = false;
-    else if (this.monster(monsterId)!.card.family !== 'croix') this.monster(monsterId)!.exhausted = true;
+  /** Activer un monstre l’épuise (sauf un Dormeur) ; une action par défaut ne coûte rien. */
+  private use(monsterId?: number) {
+    if (monsterId === undefined) return;
+    if (this.monster(monsterId)!.card.family !== 'croix') this.monster(monsterId)!.exhausted = true;
   }
 
   private fireTrophies(effects: Effect[], built?: Card, kept: Card[] = []) {
@@ -606,86 +570,8 @@ export class Game {
     }
   }
 
-  /** Les créations possibles en bonus « suivre » pour le joueur courant. */
-  followOptions(): BuildOption[] {
-    if (this.pending?.type !== 'suivre') return [];
-    return this.buildOptions().filter((o) => o.from === 'hand' && o.card.cost.length <= FOLLOW.creerMaxCost);
-  }
-
-  /** Bonus Créer d'un autre joueur : crée ce petit monstre de sa main, ou passe (null). */
-  follow(cardId: number | null): void {
-    const p = this.pending;
-    if (p?.type !== 'suivre') throw new Error('Pas de bonus en cours.');
-    if (cardId !== null) {
-      const opt = this.followOptions().find((o) => o.card.id === cardId);
-      if (!opt) throw new Error(`Il faut un monstre de ta main coûtant au plus ${FOLLOW.creerMaxCost}.`);
-      const effects = this.effects();
-      this.hand.splice(
-        this.hand.findIndex((c) => c.id === cardId),
-        1,
-      );
-      for (const used of opt.payment.used) {
-        this.resources.splice(
-          this.resources.findIndex((c) => c.id === used.id),
-          1,
-        );
-        this.graveyard.push(used);
-      }
-      this.tableau.push({ card: opt.card, exhausted: false });
-      this.say(`Bonus Créer : ${opt.card.name}.`);
-      this.fireTrophies(effects, opt.card);
-    }
-    this.nextFollower(p.active, p.queue);
-  }
-
-  private nextFollower(active: number, queue: number[]) {
-    const next = queue.find((i) => {
-      this.current = i;
-      this.pending = { type: 'suivre', active, queue: [] };
-      return this.followOptions().length > 0;
-    });
-    if (next === undefined) {
-      this.current = active;
-      this.pending = null;
-      this.advance();
-      return;
-    }
-    this.current = next;
-    this.pending = { type: 'suivre', active, queue: queue.slice(queue.indexOf(next) + 1) };
-  }
-
-  /** Bonus mineurs des autres joueurs après une action de base. */
-  private giveFollowBonus(action: ActionId): boolean {
-    if (!this.suivre || this.players.length === 1) return false;
-    const active = this.current;
-    const others = this.players.map((_, k) => (active + k) % this.players.length).slice(1);
-    if (action === 'creer') {
-      this.nextFollower(active, others);
-      return this.pending?.type === 'suivre';
-    }
-    for (const i of others) {
-      const p = this.players[i];
-      if (action === 'ramasser') {
-        const c = this.drawOne();
-        if (c) p.resources.push(c);
-      } else if (action === 'fouiller') {
-        const c = this.graveyard.pop();
-        if (c) p.hand.push(c);
-      } else {
-        const c = this.drawOne();
-        if (c) p.hand.push(c);
-      }
-    }
-    const what = { ramasser: '+1 ressource', fouiller: '+1 idée du cimetière', repos: '+1 idée de la pioche', creer: '' }[action];
-    this.say(`Les autres joueurs : ${what}.`);
-    return false;
-  }
-
   private endTurn() {
     this.pending = null;
-    const action = this.baseAction;
-    this.baseAction = null;
-    if (action && this.giveFollowBonus(action)) return;
     this.advance();
   }
 

@@ -1,6 +1,6 @@
 import './style.css';
 import { apply, type Command } from './engine/commands.ts';
-import { BASE, FOLLOW, Game, SETUP, type Pile } from './engine/game.ts';
+import { BASE, Game, SETUP, type Pile } from './engine/game.ts';
 import { ACTION_FAMILY, ACTIONS, MATERIALS, type ActionId, type Card } from './engine/types.ts';
 import { Net, newRoomCode, type Seat } from './net.ts';
 import {
@@ -80,15 +80,14 @@ function actionValue(g: Game, a: ActionId, monsterId?: number): string {
 }
 
 function actionsZone(g: Game): string {
-  const mine = g.players[seat];
   return ACTIONS.map((a) => {
     const fam = ACTION_FAMILY[a];
     const ok = myTurn() && g.canPlay(a);
-    return `<button class="action fam-${fam} ${mine.available[a] ? '' : 'used'}" data-act="action" data-action="${a}"
+    return `<button class="action fam-${fam}" data-act="action" data-action="${a}"
       ${ok ? '' : 'disabled'} title="${myTurn() ? (g.whyNot(a) ?? '') : 'Ce n’est pas ton tour.'}">
       <span class="fam">${FAM_ICON[fam]}</span>
       <span class="aname">${ACTION_NAME[a]}</span>
-      <span class="aval">${!mine.available[a] ? 'utilisée' : myTurn() ? actionValue(g, a) : ''}</span>
+      <span class="aval">${myTurn() ? actionValue(g, a) : ''}</span>
     </button>`;
   }).join('');
 }
@@ -136,14 +135,6 @@ function pendingZone(g: Game): string {
       <button class="primary" data-act="discard" ${selected.size === p.count ? '' : 'disabled'}>Défausser (${selected.size}/${p.count})</button>
     </section>`;
   }
-  if (p.type === 'suivre') {
-    const n = g.followOptions().length;
-    return `<section class="pending">
-      <h3>Bonus Créer offert par ${g.players[p.active].name} : crée un monstre de ta main coûtant ${FOLLOW.creerMaxCost} ou moins</h3>
-      <p>${n} monstre(s) possible(s) : bouton « Créer » sur la carte.</p>
-      <button data-act="follow">Passer</button>
-    </section>`;
-  }
   const by = p.monsterId === undefined ? '' : ` par ${g.monster(p.monsterId)!.card.name}`;
   const n = g.buildOptions(p.monsterId).length;
   return `<section class="pending">
@@ -155,8 +146,8 @@ function pendingZone(g: Game): string {
 
 function buildButton(g: Game, card: Card): { cls: string; extra: string } {
   const p = g.pending;
-  if ((p?.type !== 'creer' && p?.type !== 'suivre') || !myTurn()) return { cls: '', extra: '' };
-  const opt = (p.type === 'suivre' ? g.followOptions() : g.buildOptions(p.monsterId)).find((o) => o.card.id === card.id);
+  if (p?.type !== 'creer' || !myTurn()) return { cls: '', extra: '' };
+  const opt = g.buildOptions(p.monsterId).find((o) => o.card.id === card.id);
   if (!opt) return { cls: 'dim', extra: '' };
   const pay = opt.payment.used.map((c) => backText(c.back)).join(' + ') || 'rien';
   const ign = opt.payment.ignored.length ? ` · ignore ${opt.payment.ignored.map((m) => MAT_ICON[m]).join('')}` : '';
@@ -286,14 +277,14 @@ function renderGame(g: Game) {
 
 
   <section class="zone">
-    <h2>Actions <small>une carte par tour : une carte action ou un monstre prêt (▶) · le repos récupère tout</small></h2>
+    <h2>Actions par défaut <small>toujours disponibles · ou bien active un monstre prêt (▶ dans « Mes monstres ») pour une version plus forte</small></h2>
     <div class="row actions">${actionsZone(g)}</div>
   </section>
 
   ${pendingZone(g)}
 
   <section class="zone">
-    <h2>Mes monstres <small>${mine.tableau.length} · chacun est un ouvrier : le jouer l’épuise et coupe son passif jusqu’au repos</small></h2>
+    <h2>Mes monstres <small>${mine.tableau.length} · l’activer donne son action en plus fort, mais l’épuise et coupe son passif jusqu’au repos</small></h2>
     <div class="row">${tableauZone(g)}</div>
   </section>
 
@@ -311,13 +302,12 @@ function renderGame(g: Game) {
   <details class="zone rules">
     <summary>Règles du prototype</summary>
     <ul>
-      <li>À ton tour, joue <b>une</b> carte : une de tes 4 cartes action, <b>ou un de tes monstres prêts</b>, qui fait l’action de sa famille (● Ramasser, ▲ Fouiller, ■ Créer, ✚ Repos) avec son <b>actif</b> en plus.</li>
-      <li>Un monstre joué est <b>épuisé</b> jusqu’au repos : il perd aussi son <b>passif</b>, qui sert toujours une <i>autre</i> action. Le jouer ou garder son passif ?</li>
+      <li>À ton tour, fais <b>une</b> action : une des 4 <b>actions par défaut</b> (toujours disponibles), <b>ou active un monstre prêt</b> : il fait l’action de sa famille (● Ramasser, ▲ Fouiller, ■ Créer, ✚ Repos) avec son <b>actif</b> en plus.</li>
+      <li>Un monstre activé est <b>épuisé</b> jusqu’au repos : il perd aussi son <b>passif</b>, qui sert toujours une <i>autre</i> action. Le jouer ou garder son passif ?</li>
       <li>Les ✚ Dormeurs n’ont pas de passif, un actif plus fort, et ne s’épuisent jamais.</li>
       <li><b>Ramasser</b> : dans la pioche de ton choix (gauche ou droite : tu vois le dos du dessus), pioche ${BASE.ramasserDraw}, garde ${BASE.ramasserKeep} comme ressources, le reste au cimetière. <b>Fouiller</b> : regarde ${BASE.fouillerLook} cartes du cimetière (complété par la pioche s’il en manque), prends-en ${BASE.fouillerTake} en main.</li>
       <li><b>Créer</b> : un monstre de ta main ou de la rivière, payé avec tes ressources (elles vont au cimetière).</li>
-      <li><b>Se reposer</b> : récupère tout, prends <b>1 idée de monstre dans la rivière</b> (pas de ressource). Puis tu redescends à <b>${BASE.handLimit} cartes</b> (ressources + idées).</li>
-      <li><b>Bonus pour les autres</b> (à plusieurs) : quand tu joues une <b>carte action de base</b>, les autres en profitent — Ramasser : +1 ressource · Fouiller : +1 idée du cimetière · Créer : ils peuvent créer un monstre de leur main coûtant ${FOLLOW.creerMaxCost} ou moins · Se reposer : +1 idée de la pioche. Jouer un <b>monstre</b> ne leur donne rien.</li>
+      <li><b>Se reposer</b> : tes monstres épuisés redeviennent prêts, prends <b>1 idée de monstre dans la rivière</b> (pas de ressource). Puis tu redescends à <b>${BASE.handLimit} cartes</b> (ressources + idées).</li>
       <li>Fin quand : un joueur a <b>${SETUP.monstersToEnd} monstres</b>, <b>ou</b> la réserve de 🏆 (${SETUP.trophiesPerPlayer} par joueur) est vide. Quand les pioches sont vides, le cimetière est remélangé. En multi, on finit le tour de table.</li>
       <li>Score = points des monstres + 🏆.</li>
     </ul>
@@ -492,9 +482,6 @@ app.addEventListener('click', (ev) => {
         if (selected.has(id!)) selected.delete(id!);
         else selected.add(id!);
         break;
-      case 'follow':
-        dispatch({ t: 'follow', id: null });
-        break;
       case 'idea':
         dispatch({ t: 'idea', id: id! });
         break;
@@ -511,7 +498,7 @@ app.addEventListener('click', (ev) => {
         selected = new Set();
         break;
       case 'build':
-        dispatch(game?.pending?.type === 'suivre' ? { t: 'follow', id: id! } : { t: 'build', id: id! });
+        dispatch({ t: 'build', id: id! });
         selected = new Set();
         break;
       case 'cancel':

@@ -107,7 +107,7 @@ describe('partie', () => {
     expect(g.fouillerStats().look).toBe(3);
   });
 
-  it('un monstre fait l’action de sa famille sans dépenser la carte action', () => {
+  it('activer un monstre : action plus forte, monstre épuisé jusqu’au repos', () => {
     const g = new Game(11);
     const rat = buildDeck().find((c) => c.name === 'Fouine Cousue')!; // actif : Ramasser +2 pioche, +1 gardée
     g.tableau.push({ card: rat, exhausted: false });
@@ -115,8 +115,10 @@ describe('partie', () => {
     const p = g.pending!;
     expect(p.type === 'ramasser' && p.keep).toBe(3);
     g.keep(p.type === 'ramasser' ? p.drawn.slice(0, 3).map((c) => c.id) : []);
-    expect(g.available.ramasser).toBe(true);
     expect(g.monster(rat.id)!.exhausted).toBe(true);
+    expect(g.canPlay('ramasser', rat.id)).toBe(false);
+    rest(g);
+    expect(g.canPlay('ramasser', rat.id)).toBe(true);
   });
 
   it('repos : pas de ressource, une idée de la rivière, puis limite de 6', () => {
@@ -217,7 +219,6 @@ describe('partie', () => {
     spy('keep', (ids: number[]) => ({ t: 'keep', ids }));
     spy('take', (ids: number[]) => ({ t: 'take', ids }));
     spy('idea', (id: number) => ({ t: 'idea', id }));
-    spy('follow', (id: number | null) => ({ t: 'follow', id }));
     spy('discard', (ids: number[]) => ({ t: 'discard', ids }));
     spy('build', (id: number) => ({ t: 'build', id }));
     for (let i = 0; i < 300 && !a.over; i++) botTurn(a);
@@ -227,41 +228,6 @@ describe('partie', () => {
       JSON.stringify({ p: a.players, d: a.piles, r: a.rivers, t: a.trophyPool }),
     );
     expect(a.over).toBe(true);
-  });
-
-  it('suivre : une action de base profite aux autres, pas une action de monstre', () => {
-    const g = new Game(47, ['Ana', 'Bob', 'Cid']);
-    const res = g.players.map((p) => p.resources.length);
-    g.play('ramasser');
-    const p = g.pending!;
-    g.keep(p.type === 'ramasser' ? p.drawn.slice(0, p.keep).map((c) => c.id) : []);
-    expect(g.players[1].resources).toHaveLength(res[1] + 1);
-    expect(g.players[2].resources).toHaveLength(res[2] + 1);
-    expect(g.totalCards).toBe(80);
-    // Bob ramasse avec un monstre : Ana et Cid ne gagnent rien.
-    const fouine = buildDeck().find((c) => c.name === 'Fouine Cousue')!;
-    g.players[1].tableau.push({ card: fouine, exhausted: false });
-    const before = [g.players[0].resources.length, g.players[2].resources.length];
-    g.play('ramasser', fouine.id);
-    const q = g.pending!;
-    g.keep(q.type === 'ramasser' ? q.drawn.slice(0, q.keep).map((c) => c.id) : []);
-    expect([g.players[0].resources.length, g.players[2].resources.length]).toEqual(before);
-  });
-
-  it('suivre : Créer laisse les autres créer un petit monstre de leur main', () => {
-    const g = new Game(48, ['Ana', 'Bob']);
-    const asticot = buildDeck().find((c) => c.name === 'Asticot')!; // ❔
-    g.players[1].hand.push(asticot);
-    g.players[0].hand.push(asticot.id === 999 ? asticot : { ...asticot, id: 999 });
-    g.players[0].resources.push({ ...asticot, id: 998, back: ['corps'] });
-    g.play('creer');
-    g.build(999);
-    expect(g.pending?.type).toBe('suivre');
-    expect(g.current).toBe(1);
-    g.follow(asticot.id);
-    expect(g.players[1].tableau.map((m) => m.card.id)).toContain(asticot.id);
-    expect(g.current).toBe(1); // c'est maintenant le tour de Bob
-    expect(g.pending).toBeNull();
   });
 
   it('un joueur à 12 monstres termine la partie', () => {
@@ -332,14 +298,13 @@ describe('partie', () => {
     expect(g.graveyard).toHaveLength(0);
   });
 
-  it('une carte action ne sert qu’une fois avant le repos', () => {
+  it('les actions par défaut sont toujours disponibles', () => {
     const g = new Game(1);
     g.play('ramasser');
     const p = g.pending!;
     g.keep(p.type === 'ramasser' ? p.drawn.slice(0, 2).map((c) => c.id) : []);
-    expect(g.canPlay('ramasser')).toBe(false);
-    rest(g);
     expect(g.canPlay('ramasser')).toBe(true);
+    expect(g.canPlay('repos')).toBe(true);
   });
 
   it('le bot termine des parties sans perdre de carte', () => {

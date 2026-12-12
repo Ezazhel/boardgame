@@ -5,9 +5,6 @@ import { botTurn, PERSONA_NAME, PERSONAS, type Persona } from './engine/bot.ts';
 import { Game } from './engine/game.ts';
 
 const n = Number(process.argv[2] ?? 1000);
-// `npm run sim -- 500 sans` : sans la règle « suivre » (bonus des actions de base pour les autres).
-const suivre = process.argv[3] !== 'sans';
-console.log(`Règle « suivre » : ${suivre ? 'oui' : 'non'}`);
 
 interface Stats {
   games: number;
@@ -33,7 +30,6 @@ function play(seed: number, personas: Persona[]): Game {
   const g = new Game(
     seed,
     personas.map((p) => PERSONA_NAME[p]),
-    { suivre },
   );
   let guard = 0;
   while (!g.over && guard++ < 2000) botTurn(g, personas[g.current]);
