@@ -145,3 +145,6 @@ button.capture { background: #e8dcc4; }
 .player.me .pname { text-decoration: underline; }
 .pname { font-weight: 600; margin-bottom: 0.2rem; }
 .yourturn { color: #e0b84a; font-weight: 700; }
+.river-split { width: 2px; align-self: stretch; background: rgb(255 255 255 / 0.25); margin: 0 6px; }
+.pilezone.chosen .card.deck { box-shadow: 0 0 0 3px #e0b84a; }
+.pilezone button { margin-top: 6px; display: block; }

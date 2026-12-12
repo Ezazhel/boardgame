@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { botTurn } from './bot.ts';
 import { apply, type Command } from './commands.ts';
 import { buildDeck } from './cards.ts';
-import { Game, monsterPoints } from './game.ts';
+import { Game, monsterPoints, type Pile } from './game.ts';
 import { QUARTIERS, conditionMet, progress } from './quartiers.ts';
 import { findPayment, rulesFrom } from './payment.ts';
 import { FAMILY_ACTION, effectAction, type ActionId, type Card, type Material } from './types.ts';
@@ -214,7 +214,7 @@ describe('partie', () => {
         orig(...args);
       };
     };
-    spy('play', (action: ActionId, monster?: number) => ({ t: 'play', action, monster }));
+    spy('play', (action: ActionId, monster?: number, pile?: Pile) => ({ t: 'play', action, monster, pile }));
     spy('keep', (ids: number[]) => ({ t: 'keep', ids }));
     spy('take', (ids: number[]) => ({ t: 'take', ids }));
     spy('build', (id: number) => ({ t: 'build', id }));
@@ -222,8 +222,8 @@ describe('partie', () => {
     for (let i = 0; i < 300 && !a.over; i++) botTurn(a);
     const b = new Game(77, names);
     for (const cmd of log) apply(b, cmd);
-    expect(JSON.stringify({ p: b.players, d: b.deck, q: b.quartiers })).toBe(
-      JSON.stringify({ p: a.players, d: a.deck, q: a.quartiers }),
+    expect(JSON.stringify({ p: b.players, d: b.piles, r: b.rivers, q: b.quartiers })).toBe(
+      JSON.stringify({ p: a.players, d: a.piles, r: a.rivers, q: a.quartiers }),
     );
     expect(a.over).toBe(true);
   });
@@ -240,11 +240,44 @@ describe('partie', () => {
 
   it('mise en place', () => {
     const g = new Game(42);
-    expect(g.river).toHaveLength(4);
+    expect(g.rivers[0]).toHaveLength(3);
+    expect(g.rivers[1]).toHaveLength(3);
     expect(g.resources).toHaveLength(3);
     expect(g.hand).toHaveLength(2);
-    expect(g.graveyard).toHaveLength(3);
+    expect(g.graveyard).toHaveLength(0);
+    expect(Math.abs(g.piles[0].length - g.piles[1].length)).toBeLessThanOrEqual(1);
     expect(g.totalCards).toBe(48);
+  });
+
+  it('Ramasser pioche dans la pioche choisie', () => {
+    const g = new Game(43);
+    const top = g.piles[1][g.piles[1].length - 1];
+    const left = g.piles[0].length;
+    g.play('ramasser', undefined, 1);
+    const p = g.pending!;
+    expect(p.type === 'ramasser' && p.drawn[0].id).toBe(top.id);
+    expect(g.piles[0]).toHaveLength(left);
+  });
+
+  it('Fouiller marche dès le premier tour : le cimetière est complété par la pioche', () => {
+    const g = new Game(44);
+    expect(g.graveyard).toHaveLength(0);
+    expect(g.canPlay('fouiller')).toBe(true);
+    g.play('fouiller');
+    const p = g.pending!;
+    expect(p.type === 'fouiller' && p.looked).toHaveLength(3);
+    g.take(p.type === 'fouiller' ? [p.looked[0].id] : []);
+    expect(g.hand).toHaveLength(3);
+    expect(g.graveyard).toHaveLength(2);
+    expect(g.totalCards).toBe(48);
+  });
+
+  it('chaque moitié de rivière se remplit avec sa pioche', () => {
+    const g = new Game(45);
+    const rightIds = new Set(g.piles[1].map((c) => c.id));
+    g.play('repos');
+    expect(rightIds.has(g.rivers[1][2].id)).toBe(true);
+    expect(g.graveyard).toHaveLength(2);
   });
 
   it('une carte action ne sert qu’une fois avant le repos', () => {

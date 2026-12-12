@@ -11,14 +11,15 @@ Chaque carte a deux faces : **recto** = un monstre, **verso** = une ressource (�
 npm install
 npm run dev      # jouer dans le navigateur (http://localhost:5173)
 npm test         # tests du moteur
-npm run sim -- 2000   # 2000 parties d'un bot glouton (durée, sources de points, fins)
+npm run sim -- 500    # parties de bots : solo par persona, puis tables rush petites / quartiers / trophées
 ```
 
 ## Règles du prototype
 
 > L'extrait en PDF (`docs/regles.pdf`) décrit la version précédente (actif posé sur un monstre, fin à 7 monstres).
 
-Mise en place : 48 cartes mélangées, rivière de 4 monstres, 3 ressources et 2 idées en main, 3 cartes au cimetière,
+Mise en place : 48 cartes mélangées en 2 pioches, rivière de 6 monstres (cases 1-3 remplies par la pioche gauche,
+4-6 par la droite), 3 ressources et 2 idées en main, cimetière vide,
 quartiers révélés (3 en solo, joueurs + 1 sinon), réserve de 12 🏆 par joueur.
 
 À ton tour, joue **une** carte : une de tes 4 cartes action, **ou un monstre prêt** (ton ouvrier), qui fait l'action
@@ -26,8 +27,8 @@ de sa famille avec son actif en plus. Ou bien **capture un quartier**.
 
 | Action | Famille | Effet de base |
 |---|---|---|
-| Ramasser des morceaux | ● Charognard | pioche 3, garde 2 comme ressources, le reste au cimetière |
-| Fouiller le cimetière | ▲ Goule | regarde les 3 du dessus, prends-en 1 en main |
+| Ramasser des morceaux | ● Charognard | dans la pioche gauche ou droite (dos du dessus visible) : pioche 3, garde 2, le reste au cimetière |
+| Fouiller le cimetière | ▲ Goule | regarde les 3 du dessus (complété par la pioche s'il en manque), prends-en 1 en main |
 | Créer un monstre | ■ Golem | crée un monstre de ta main ou de la rivière ; les ressources payées vont au cimetière |
 | Se reposer | ✚ Dormeur | récupère tout, pioche 1 ressource +1 par carte récupérée au-delà de 4 (tribun de Concordia) |
 
@@ -35,7 +36,7 @@ de sa famille avec son actif en plus. Ou bien **capture un quartier**.
 - Les ✚ Dormeurs n'ont pas de passif, un actif plus fort, et ne s'épuisent jamais.
 - **Capturer** : envoie un monstre prêt sur un quartier dont tu remplis la condition (3 Goules, une série des 4 familles,
   6 💀 dans tes coûts…). Il ne travaillera plus, mais compte toujours.
-- **Fin** quand tous les quartiers sont capturés, **ou** la réserve de 🏆 est vide, **ou** la pioche s'épuise une 2e fois.
+- **Fin** quand tous les quartiers sont capturés, **ou** la réserve de 🏆 est vide, **ou** les pioches s'épuisent une 2e fois (joueurs + 1 fois en multi).
   En multijoueur, on finit le tour de table.
 - **Coûts** de 1 à 4 matériaux. ❔ = n'importe quel matériau (monstres plus faciles, mais plus faibles).
 - **Score** = points fixes des monstres + 🏆 + quartiers capturés. Les ✚ Dormeurs coûtent 3-4, valent 2-4 points, sans passif.

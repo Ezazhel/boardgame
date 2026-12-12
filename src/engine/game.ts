@@ -24,8 +24,12 @@ export const BASE = {
   reposDraw: 1,
   /** Repos façon tribun de Concordia : +1 ressource par carte récupérée au-delà de ce nombre. */
   reposThreshold: 4,
-  riverSize: 4,
+  /** Rivière de 6 : cases 1-3 remplies par la pioche gauche, 4-6 par la pioche droite. */
+  riverHalf: 3,
 } as const;
+
+/** Pioche gauche (0) ou droite (1). */
+export type Pile = 0 | 1;
 
 /** Mise en place. */
 export const SETUP = {
@@ -33,14 +37,22 @@ export const SETUP = {
   resources: 3,
   /** Par joueur. */
   hand: 2,
-  graveyard: 3,
+  /** Le cimetière commence vide : Fouiller le complète avec la pioche. */
+  graveyard: 0,
   /** Quartiers révélés : 3 en solo, sinon nombre de joueurs + 1. */
   quartiers: (players: number) => (players === 1 ? 3 : players + 1),
   /** Réserve de trophées 🏆 par joueur : vide, la partie s'arrête. */
   trophiesPerPlayer: 12,
   /** La partie s'arrête quand la pioche s'épuise pour la N-ième fois. */
-  deckExhaustions: 2,
+  /** Solo : 2. En multi, la pioche commune tourne plus vite : nombre de joueurs + 1. */
+  deckExhaustions: (players: number) => (players === 1 ? 2 : players + 1),
 } as const;
+
+/** Partage un paquet en deux pioches de taille égale (à une carte près). */
+function splitPiles(cards: Card[]): [Card[], Card[]] {
+  const half = Math.ceil(cards.length / 2);
+  return [cards.slice(0, half), cards.slice(half)];
+}
 
 /** Points rapportés par un monstre, selon tous les monstres possédés (lui compris). */
 export function monsterPoints(score: Score, cards: Card[]): number {
@@ -102,9 +114,10 @@ export class Game {
   players: Player[];
   /** Index du joueur dont c'est le tour. */
   current = 0;
-  /** Le dessus de la pioche est le dernier élément. */
-  deck: Card[];
-  river: Card[] = [];
+  /** Deux pioches (gauche, droite) ; le dessus est le dernier élément. */
+  piles: [Card[], Card[]];
+  /** Rivière en deux moitiés de 3 ; la plus vieille carte de chaque moitié est à gauche. */
+  rivers: [Card[], Card[]] = [[], []];
   /** Le dessus du cimetière est le dernier élément. */
   graveyard: Card[] = [];
   quartiers: QuartierSlot[];
@@ -121,7 +134,7 @@ export class Game {
   constructor(seed: number, names: string[] = ['Solo']) {
     this.seed = seed;
     this.rng = makeRng(seed);
-    this.deck = shuffle(buildDeck(), this.rng);
+    this.piles = splitPiles(shuffle(buildDeck(), this.rng));
     this.quartiers = shuffle(QUARTIERS, this.rng)
       .slice(0, SETUP.quartiers(names.length))
       .map((quartier) => ({ quartier }));
@@ -141,6 +154,26 @@ export class Game {
     }
     this.graveyard.push(...this.drawMany(SETUP.graveyard));
     this.say(`Nouvelle partie (graine ${seed}), ${names.length} joueur(s).`);
+  }
+
+  // ------------------------------------------------- pioches et rivière
+
+  /** Toutes les cartes des deux pioches. */
+  get deck(): Card[] {
+    return [...this.piles[0], ...this.piles[1]];
+  }
+  /** La rivière entière, cases 1 à 6. */
+  get river(): Card[] {
+    return [...this.rivers[0], ...this.rivers[1]];
+  }
+  /** Nombre d'épuisements de la pioche qui termine la partie. */
+  get exhaustLimit(): number {
+    return SETUP.deckExhaustions(this.players.length);
+  }
+
+  /** La pioche la plus fournie (pour les pioches sans choix). */
+  get fullerPile(): Pile {
+    return this.piles[1].length > this.piles[0].length ? 1 : 0;
   }
 
   // ------------------------------------------------- joueur dont c'est le tour
@@ -308,7 +341,7 @@ export class Game {
       if (m.exhausted) return 'Ce monstre est épuisé jusqu’au repos.';
     }
     if (action === 'ramasser' && this.deck.length + this.graveyard.length === 0) return 'Plus aucune carte à piocher.';
-    if (action === 'fouiller' && this.graveyard.length === 0) return 'Le cimetière est vide.';
+    if (action === 'fouiller' && this.graveyard.length + this.deck.length === 0) return 'Plus rien à fouiller.';
     return null;
   }
 
@@ -353,7 +386,7 @@ export class Game {
   // ---------------------------------------------------------------- actions
 
   /** Joue une carte action, ou un monstre prêt qui fait l'action de sa famille. */
-  play(action: ActionId, monsterId?: number): void {
+  play(action: ActionId, monsterId?: number, pile?: Pile): void {
     const why = this.whyNot(action, monsterId);
     if (why) throw new Error(why);
     const by = monsterId === undefined ? '' : ` (${this.monster(monsterId)!.card.name})`;
@@ -362,14 +395,24 @@ export class Game {
       case 'ramasser': {
         const { draw, keep } = this.ramasserStats(monsterId);
         this.use(action, monsterId);
-        const drawn = this.drawMany(draw);
-        this.say(`Ramasser${by} : ${drawn.length} carte(s) piochée(s), à garder : ${Math.min(keep, drawn.length)}.`);
+        const from = pile ?? this.fullerPile;
+        const drawn = this.drawMany(draw, from);
+        this.say(
+          `Ramasser${by} (pioche ${from === 0 ? 'gauche' : 'droite'}) : ${drawn.length} carte(s) piochée(s), à garder : ${Math.min(keep, drawn.length)}.`,
+        );
         this.pending = { type: 'ramasser', drawn, keep: Math.min(keep, drawn.length), monsterId };
         return;
       }
       case 'fouiller': {
         const { look, take } = this.fouillerStats(monsterId);
         this.use(action, monsterId);
+        // Pas assez de cartes au cimetière : on y retourne le dessus de la pioche pour compléter.
+        let dug = 0;
+        while (this.graveyard.length < look && this.deck.length > 0) {
+          this.graveyard.push(this.piles[this.fullerPile].pop()!);
+          dug++;
+        }
+        if (dug) this.say(`${dug} carte(s) de la pioche retournée(s) au cimetière pour compléter.`);
         const looked = this.graveyard.slice(-look).reverse();
         this.say(`Fouiller${by} : ${looked.length} carte(s) regardée(s), à prendre : ${Math.min(take, looked.length)}.`);
         this.pending = { type: 'fouiller', looked, take: Math.min(take, looked.length), monsterId };
@@ -387,15 +430,15 @@ export class Game {
         const drawn = this.drawMany(draw);
         this.resources.push(...drawn);
         const won = this.takeTrophies(trophies);
-        // Entretien : la plus vieille carte de la rivière part au cimetière.
-        const old = this.river.shift();
-        if (old) this.graveyard.push(old);
+        // Entretien : la plus vieille carte de chaque moitié de rivière part au cimetière.
+        const gone = this.rivers.flatMap((half) => half.splice(0, 1));
+        this.graveyard.push(...gone);
         this.refillRiver();
         this.say(
           `Repos${by} : tout est récupéré, +${drawn.length} ressource(s)` +
             (bonus ? ` (dont ${bonus} de bonus de cycle)` : '') +
             (won ? `, +${won} 🏆` : '') +
-            (old ? `. ${old.name} quitte la rivière.` : '.'),
+            (gone.length ? `. ${gone.map((c) => c.name).join(' et ')} quitte(nt) la rivière.` : '.'),
         );
         this.endTurn();
         return;
@@ -442,7 +485,7 @@ export class Game {
     const draws = this.buildDraws(p.monsterId);
 
     this.use('creer', p.monsterId);
-    const src = opt.from === 'hand' ? this.hand : this.river;
+    const src = opt.from === 'hand' ? this.hand : this.rivers.find((h) => h.some((c) => c.id === cardId))!;
     src.splice(
       src.findIndex((c) => c.id === cardId),
       1,
@@ -513,32 +556,38 @@ export class Game {
     return won;
   }
 
-  /** Pioche n cartes ; si la pioche est vide, on remélange le cimetière. */
-  private drawMany(n: number): Card[] {
+  /** Pioche n cartes (de préférence dans cette pioche). */
+  private drawMany(n: number, pile?: Pile): Card[] {
     const out: Card[] = [];
     for (let i = 0; i < n; i++) {
-      const c = this.drawOne();
+      const c = this.drawOne(pile);
       if (!c) break;
       out.push(c);
     }
     return out;
   }
 
-  private drawOne(): Card | undefined {
+  /**
+   * Pioche une carte dans la pioche demandée, sinon dans l'autre. Quand les deux
+   * sont vides, le cimetière est remélangé et partagé en deux pioches.
+   */
+  private drawOne(pile: Pile = this.fullerPile): Card | undefined {
     if (this.deck.length === 0 && this.graveyard.length > 0 && this.pending?.type !== 'fouiller') {
       this.deckExhausted++;
-      this.deck = shuffle(this.graveyard, this.rng);
+      this.piles = splitPiles(shuffle(this.graveyard, this.rng));
       this.graveyard = [];
-      this.say(`La pioche est épuisée (${this.deckExhausted}/${SETUP.deckExhaustions}) : le cimetière est remélangé.`);
+      this.say(`Les pioches sont épuisées (${this.deckExhausted}/${this.exhaustLimit}) : le cimetière est remélangé.`);
     }
-    return this.deck.pop();
+    return this.piles[pile].pop() ?? this.piles[1 - pile].pop();
   }
 
   private refillRiver() {
-    while (this.river.length < BASE.riverSize) {
-      const c = this.drawOne();
-      if (!c) break;
-      this.river.push(c);
+    for (const h of [0, 1] as const) {
+      while (this.rivers[h].length < BASE.riverHalf) {
+        const c = this.drawOne(h);
+        if (!c) break;
+        this.rivers[h].push(c);
+      }
     }
   }
 
@@ -548,8 +597,8 @@ export class Game {
     if (!this.endReason) {
       if (this.quartiers.every((q) => q.capturedBy !== undefined)) this.endReason = 'tous les quartiers sont capturés';
       else if (this.trophyPool === 0) this.endReason = 'la réserve de 🏆 est vide';
-      else if (this.deckExhausted >= SETUP.deckExhaustions)
-        this.endReason = `la pioche s’est épuisée ${SETUP.deckExhaustions} fois`;
+      else if (this.deckExhausted >= this.exhaustLimit)
+        this.endReason = `la pioche s’est épuisée ${this.exhaustLimit} fois`;
       else if (this.deck.length + this.graveyard.length === 0) this.endReason = 'plus aucune carte à piocher';
       if (this.endReason && this.players.length > 1)
         this.say(`Fin déclenchée : ${this.endReason}. On finit le tour de table.`);

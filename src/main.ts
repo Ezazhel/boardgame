@@ -1,6 +1,6 @@
 import './style.css';
 import { apply, type Command } from './engine/commands.ts';
-import { BASE, Game, SETUP } from './engine/game.ts';
+import { BASE, Game, SETUP, type Pile } from './engine/game.ts';
 import { progress } from './engine/quartiers.ts';
 import { ACTION_FAMILY, ACTIONS, MATERIALS, type ActionId, type Card } from './engine/types.ts';
 import { Net, newRoomCode, type Seat } from './net.ts';
@@ -29,6 +29,8 @@ let net: Net | null = null;
 let lobby: Seat[] = [];
 let status = '';
 let selected = new Set<number>();
+/** Pioche choisie pour Ramasser (gauche 0, droite 1). */
+let pile: Pile = 0;
 let error = '';
 let playerName = localStorage.getItem('monstres.name') ?? '';
 
@@ -235,13 +237,21 @@ function endDialog(g: Game): string {
 }
 
 function renderGame(g: Game) {
-  const top = g.deck[g.deck.length - 1];
   const grave = g.graveyard[g.graveyard.length - 1];
   const mine = g.players[seat];
-  const river = g.river.map((c) => {
+  const card = (c: Card) => {
     const b = buildButton(g, c);
     return front(c, { cls: b.cls, extra: b.extra });
-  });
+  };
+  const pileZone = (p: Pile) => {
+    const cards = g.piles[p];
+    const top = cards[cards.length - 1];
+    return `<section class="zone pilezone ${pile === p ? 'chosen' : ''}">
+      <h2>Pioche ${p === 0 ? 'gauche' : 'droite'} <small>${cards.length} · remplit les cases ${p === 0 ? '1-3' : '4-6'}</small></h2>
+      ${top ? back(top, 'deck', true) : '<div class="card empty-slot">vide</div>'}
+      <button class="small" data-act="pile" data-pile="${p}" ${pile === p ? 'disabled' : ''}>${pile === p ? '✔ Ramasser ici' : 'Ramasser ici'}</button>
+    </section>`;
+  };
   const hand = mine.hand.map((c) => {
     const b = buildButton(g, c);
     return front(c, { cls: b.cls, extra: b.extra });
@@ -256,7 +266,7 @@ function renderGame(g: Game) {
       <span>Tour <b>${g.round}</b></span>
       <span>Score <b>${g.scoreOf(seat)}</b></span>
       <span title="Tes trophées / restant dans la réserve">🏆 ${mine.trophies} · réserve <b>${g.trophyPool}</b></span>
-      <span title="La partie s’arrête à la ${SETUP.deckExhaustions}e fois">Pioche épuisée <b>${g.deckExhausted}/${SETUP.deckExhaustions}</b></span>
+      <span title="La partie s’arrête à la ${g.exhaustLimit}e fois">Pioche épuisée <b>${g.deckExhausted}/${g.exhaustLimit}</b></span>
       <button data-act="home">Accueil</button>
     </div>
   </header>
@@ -267,19 +277,18 @@ function renderGame(g: Game) {
   ${playersZone(g)}
 
   <div class="board">
-    <section class="zone">
-      <h2>Pioche <small>${g.deck.length} carte(s)</small></h2>
-      ${top ? back(top, 'deck', true) : '<div class="card empty-slot">vide</div>'}
-    </section>
-    <section class="zone grow">
-      <h2>Rivière <small>la plus vieille (à gauche) part au cimetière à chaque repos</small></h2>
-      <div class="row">${river.join('')}</div>
-    </section>
+    ${pileZone(0)}
+    ${pileZone(1)}
     <section class="zone">
       <h2>Cimetière <small>${g.graveyard.length} carte(s)</small></h2>
       ${grave ? front(grave, { cls: 'mini' }) : '<div class="card empty-slot">vide</div>'}
     </section>
   </div>
+
+  <section class="zone">
+    <h2>Rivière <small>cases 1-3 ← pioche gauche · cases 4-6 ← pioche droite · à chaque repos, la plus vieille carte de chaque moitié part au cimetière</small></h2>
+    <div class="row">${g.rivers[0].map(card).join('')}<div class="river-split"></div>${g.rivers[1].map(card).join('')}</div>
+  </section>
 
   <section class="zone">
     <h2>Quartiers <small>envoie un monstre prêt capturer un quartier dont tu remplis la condition · la partie s’arrête quand tous sont pris</small></h2>
@@ -315,11 +324,11 @@ function renderGame(g: Game) {
       <li>À ton tour, joue <b>une</b> carte : une de tes 4 cartes action, <b>ou un de tes monstres prêts</b>, qui fait l’action de sa famille (● Ramasser, ▲ Fouiller, ■ Créer, ✚ Repos) avec son <b>actif</b> en plus.</li>
       <li>Un monstre joué est <b>épuisé</b> jusqu’au repos : il perd aussi son <b>passif</b>, qui sert toujours une <i>autre</i> action. Le jouer ou garder son passif ?</li>
       <li>Les ✚ Dormeurs n’ont pas de passif, un actif plus fort, et ne s’épuisent jamais.</li>
-      <li><b>Ramasser</b> : pioche ${BASE.ramasserDraw}, garde ${BASE.ramasserKeep} comme ressources, le reste au cimetière. <b>Fouiller</b> : regarde ${BASE.fouillerLook} cartes du cimetière, prends-en ${BASE.fouillerTake} en main.</li>
+      <li><b>Ramasser</b> : dans la pioche de ton choix (gauche ou droite : tu vois le dos du dessus), pioche ${BASE.ramasserDraw}, garde ${BASE.ramasserKeep} comme ressources, le reste au cimetière. <b>Fouiller</b> : regarde ${BASE.fouillerLook} cartes du cimetière (complété par la pioche s’il en manque), prends-en ${BASE.fouillerTake} en main.</li>
       <li><b>Créer</b> : un monstre de ta main ou de la rivière, payé avec tes ressources (elles vont au cimetière).</li>
       <li><b>Se reposer</b> : récupère tout, pioche ${BASE.reposDraw} ressource <b>+1 par carte récupérée au-delà de ${BASE.reposThreshold}</b>. La plus vieille carte de la rivière part au cimetière.</li>
       <li><b>Capturer</b> (un tour) : envoie un monstre prêt sur un quartier dont tu remplis la condition. Il ne travaillera plus, mais compte toujours.</li>
-      <li>Fin quand : tous les quartiers sont capturés, <b>ou</b> la réserve de 🏆 (${SETUP.trophiesPerPlayer} par joueur) est vide, <b>ou</b> la pioche s’épuise pour la ${SETUP.deckExhaustions}e fois. En multi, on finit le tour de table.</li>
+      <li>Fin quand : tous les quartiers sont capturés, <b>ou</b> la réserve de 🏆 (${SETUP.trophiesPerPlayer} par joueur) est vide, <b>ou</b> les pioches s’épuisent pour la ${g.exhaustLimit}e fois (2 en solo, joueurs + 1 en multi). En multi, on finit le tour de table.</li>
       <li>Score = points des monstres + 🏆 + quartiers capturés. Pas de limite de main.</li>
     </ul>
   </details>
@@ -481,10 +490,14 @@ app.addEventListener('click', (ev) => {
         break;
       case 'action': {
         const monster = el.dataset.monster === undefined ? undefined : Number(el.dataset.monster);
-        dispatch({ t: 'play', action: el.dataset.action as ActionId, monster });
+        const action = el.dataset.action as ActionId;
+        dispatch({ t: 'play', action, monster, ...(action === 'ramasser' ? { pile } : {}) });
         selected = new Set();
         break;
       }
+      case 'pile':
+        pile = Number(el.dataset.pile) as Pile;
+        break;
       case 'select':
         if (selected.has(id!)) selected.delete(id!);
         else selected.add(id!);
