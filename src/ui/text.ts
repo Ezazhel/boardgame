@@ -54,12 +54,8 @@ function trophyWhenText(w: TrophyWhen): string {
       return `Quand tu crées un ${FAM_ICON[w.family]}`;
     case 'buildMaterial':
       return `Quand tu crées un monstre avec ${MAT_ICON[w.material]}`;
-    case 'buildBig':
-      return 'Quand tu crées un monstre à 4 matériaux';
     case 'keep':
       return `Quand tu ramasses et gardes un ${MAT_ICON[w.material]}`;
-    case 'take':
-      return `Quand tu fouilles et prends un ${FAM_ICON[w.family]}`;
   }
 }
 
@@ -72,6 +68,8 @@ export function scoreBadge(s: Score): string {
       return `${s.points}×${MAT_ICON[s.material]}`;
     case 'perFamily':
       return `${s.points}×${FAM_ICON[s.family]}`;
+    case 'perMonster':
+      return `${s.points}×👾`;
   }
 }
 
@@ -83,6 +81,8 @@ export function scoreText(s: Score): string {
       return `${s.points} pt par ${MAT_ICON[s.material]} dans le coût de tes monstres`;
     case 'perFamily':
       return `${s.points} pt par monstre ${FAM_ICON[s.family]} ${FAM_NAME[s.family]}`;
+    case 'perMonster':
+      return `${s.points} pt par monstre posé`;
   }
 }
 

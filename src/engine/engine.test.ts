@@ -79,9 +79,9 @@ describe('score', () => {
   });
 
   it('par matériau dans le coût de ses monstres', () => {
-    // Mille-Poches (CTPM) : 1 pt par ✋ ; Chiffonnier (MM) ajoute deux ✋.
-    const cards = [byName('Mille-Poches'), byName('Chiffonnier')];
-    expect(monsterPoints(byName('Mille-Poches').score, cards)).toBe(3);
+    // Berceuse (TMM) : 1 pt par ✋ ; Chiffonnier (MM) ajoute deux ✋.
+    const cards = [byName('Berceuse'), byName('Chiffonnier')];
+    expect(monsterPoints(byName('Berceuse').score, cards)).toBe(4);
   });
 
   it('par famille', () => {
@@ -146,17 +146,21 @@ describe('partie', () => {
     expect(g.reposStats().bonus).toBe(2);
   });
 
-  it('déclencheur de trophées : créer un monstre à 4 matériaux', () => {
+  it('les Dormeurs ne valent rien seuls : ce sont les multiplicateurs', () => {
+    for (const c of buildDeck()) expect(c.score.kind === 'fixed', c.name).toBe(c.family !== 'croix');
+  });
+
+  it('déclencheur de trophées : créer un monstre d’une famille', () => {
     const g = new Game(14);
     const deck = buildDeck();
-    const spectre = deck.find((c) => c.name === 'Spectre Curieux')!; // passif : à 4 matériaux, +1 🏆
+    const spectre = deck.find((c) => c.name === 'Spectre Curieux')!; // passif : créer un ●, +2 🏆
     const big = deck.find((c) => c.name === 'Vautrin')!; // CCTP
     g.tableau.push({ card: spectre, exhausted: false });
     g.hand.push(big);
     g.resources.push(...(['corps', 'corps', 'tete', 'pied'] as const).map((m, i) => ({ ...big, id: 800 + i, back: [m] })));
     g.play('creer');
     g.build(big.id);
-    expect(g.players[0].trophies).toBe(1);
+    expect(g.players[0].trophies).toBe(2);
   });
 
   it('multijoueur : chacun son tour, fin au bout du tour de table', () => {

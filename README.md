@@ -37,8 +37,8 @@ de sa famille avec son actif en plus. Ou bien **capture un quartier**.
   6 💀 dans tes coûts…). Il ne travaillera plus, mais compte toujours.
 - **Fin** quand tous les quartiers sont capturés, **ou** la réserve de 🏆 est vide, **ou** la pioche s'épuise une 2e fois.
   En multijoueur, on finit le tour de table.
-- **Score** = points des monstres (fixes ; 4 monstres rares à 4 matériaux comptent par ✋, 🦶, ▲ ou ✚) + 🏆 + quartiers capturés.
-- **🏆 déclencheurs** (passifs) : « quand tu crées un ▲ / un monstre avec 🫀 / un monstre à 4 matériaux », « quand tu ramasses et gardes un 💀 », « quand tu fouilles et prends un ● »… Les Dormeurs en gagnent aussi au repos.
+- **Score** = points des monstres (fixes ; les ✚ Dormeurs ne valent rien seuls mais multiplient : par famille, par matériau ou par monstre) + 🏆 + quartiers capturés.
+- **🏆 déclencheurs** (passifs) : « quand tu crées un ▲ » (+1 ou +2), « quand tu crées un monstre avec 🫀 », « quand tu ramasses et gardes un 💀 »… Les Dormeurs en gagnent aussi au repos.
 - Pas de limite de main. Les 6 pouvoirs : Ramasser · Fouiller · Substitution · Ignorer · Créer, puis… (ressource,
   monstre ou cimetière) · Repos +ressources / +🏆 · Déclencheurs de 🏆.
 

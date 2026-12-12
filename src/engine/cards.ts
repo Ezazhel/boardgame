@@ -14,6 +14,7 @@ const T = (when: TrophyWhen, points = 1): Effect => ({ kind: 'trophy', when, poi
 const P = (points: number): Score => ({ kind: 'fixed', points });
 const PM = (material: Material, points = 1): Score => ({ kind: 'perMaterial', material, points });
 const PF = (family: Family, points = 1): Score => ({ kind: 'perFamily', family, points });
+const PX = (points = 1): Score => ({ kind: 'perMonster', points });
 
 const LETTER: Record<string, Material> = { C: 'corps', T: 'tete', P: 'pied', M: 'main' };
 const cost = (s: string): Material[] => [...s].map((c) => LETTER[c]);
@@ -24,7 +25,8 @@ const cost = (s: string): Material[] => [...s].map((c) => LETTER[c]);
  * Lien croisé : l'actif sert l'action de la famille, le passif sert
  * toujours une AUTRE action. Jouer un monstre l'épuise : il perd son passif
  * jusqu'au repos. Les Dormeurs n'ont pas de passif, mais un actif plus fort,
- * et ne s'épuisent jamais.
+ * et ne s'épuisent jamais. Ils ne valent rien seuls : ce sont les multiplicateurs.
+ * Les 🏆 déclenchés par une création de famille valent +1 (monstre bon marché) ou +2.
  */
 type Def = [string, string, Score, Effect | null, Effect];
 
@@ -34,14 +36,14 @@ const ROND: Def[] = [
   ['Corbeau Recousu', 'TM', P(1), T({ on: 'buildFamily', family: 'triangle' }), R(1, 1)],
   ['Chiffonnier', 'MM', P(1), S('pied', 'main'), R(2, 1)],
   ['Pie Voleuse', 'TP', P(1), F(0, 1), R(1, 1)],
-  ['Fouine Cousue', 'CTP', P(2), T({ on: 'take', family: 'rond' }), R(2, 1)],
+  ['Fouine Cousue', 'CTP', P(2), T({ on: 'buildFamily', family: 'rond' }, 2), R(2, 1)],
   ['Ramasse-Os', 'CCM', P(2), I('corps'), R(3, 1)],
   ['Sac-à-Tripes', 'CPM', P(3), F(1, 0), R(1, 1)],
   ['Hyène de Crypte', 'TPM', P(2), D('cimetiere'), R(2, 1)],
   ['Glaneur', 'CTM', P(3), S('tete', 'main'), R(1, 1)],
-  ['Mille-Poches', 'CTPM', PM('main'), F(1, 1), R(2, 2)],
+  ['Mille-Poches', 'CTPM', P(4), F(1, 1), R(2, 2)],
   ['Vautrin', 'CCTP', P(5), Z(1), R(2, 1)],
-  ['Grand Récupérateur', 'TTPM', P(4), T({ on: 'buildBig' }), R(3, 2)],
+  ['Grand Récupérateur', 'TTPM', P(4), T({ on: 'buildFamily', family: 'carre' }, 2), R(3, 2)],
 ];
 
 /** ▲ Triangle — Goules. Actif sur Fouiller ; passifs sur Ramasser / Créer / Repos. */
@@ -55,8 +57,8 @@ const TRIANGLE: Def[] = [
   ['Exhumeur', 'CTP', P(3), T({ on: 'buildMaterial', material: 'corps' }), F(1, 1)],
   ['Veuve Grise', 'TPM', P(2), S('main', 'tete'), F(2, 1)],
   ['Chien de Crypte', 'CCP', P(2), R(0, 1), F(1, 1)],
-  ['Archiviste Mort', 'CTTM', PF('triangle'), I('tete'), F(2, 2)],
-  ['Spectre Curieux', 'TPPM', P(5), T({ on: 'buildBig' }), F(1, 1)],
+  ['Archiviste Mort', 'CTTM', P(4), I('tete'), F(2, 2)],
+  ['Spectre Curieux', 'TPPM', P(5), T({ on: 'buildFamily', family: 'rond' }, 2), F(1, 1)],
   ['Grande Goule', 'CCTM', P(4), Z(2), F(3, 2)],
 ];
 
@@ -70,26 +72,26 @@ const CARRE: Def[] = [
   ['Chimère Boulonnée', 'CPP', P(2), Z(1), I('*')],
   ['Homme-Charpente', 'TPM', P(3), F(1, 0), D('cimetiere')],
   ['Forgeron Cousu', 'CMM', P(2), R(1, 0), I('*')],
-  ['Mécanos', 'CTP', P(3), T({ on: 'take', family: 'triangle' }), I('*')],
-  ['Patchwork', 'CTPM', PM('pied'), F(1, 1), I('*')],
+  ['Mécanos', 'CTP', P(3), T({ on: 'keep', material: 'main' }), I('*')],
+  ['Patchwork', 'CTPM', P(4), F(1, 1), I('*')],
   ['Titan de Briques', 'CCPP', P(5), Z(1), I('*')],
-  ['Colosse', 'CTTM', P(4), R(1, 1), T({ on: 'buildBig' }, 2)],
+  ['Colosse', 'CTTM', P(4), R(1, 1), T({ on: 'buildFamily', family: 'triangle' }, 2)],
 ];
 
 /** ✚ Croix — Dormeurs. Pas de passif ; actif fort sur Se reposer, jamais épuisés. */
 const CROIX: Def[] = [
-  ['Somnambule', 'PT', P(1), null, Z(2)],
-  ['Momie Lasse', 'CM', P(1), null, Z(0, 1)],
-  ['Gisant', 'CC', P(1), null, Z(2)],
-  ['Veilleur', 'TT', P(1), null, Z(1, 1)],
-  ['Linceul', 'CPM', P(2), null, Z(2, 1)],
-  ['Berceuse', 'TMM', P(2), null, Z(3)],
-  ['Dormeur du Caveau', 'CTP', P(2), null, Z(0, 2)],
-  ['Sœur Requiem', 'PPM', P(2), null, Z(3)],
-  ['Vampire Repu', 'CTM', P(2), null, Z(2, 1)],
-  ['Liche Endormie', 'CTPM', PF('croix'), null, Z(2, 2)],
-  ['Sablier', 'TPMM', P(4), null, Z(3, 1)],
-  ['Grand Sommeil', 'CCTT', P(4), null, Z(1, 2)],
+  ['Somnambule', 'PT', PF('rond'), null, Z(2)],
+  ['Momie Lasse', 'CM', PF('triangle'), null, Z(0, 1)],
+  ['Gisant', 'CC', PF('carre'), null, Z(2)],
+  ['Veilleur', 'TT', PM('tete'), null, Z(1, 1)],
+  ['Linceul', 'CPM', PM('corps'), null, Z(2, 1)],
+  ['Berceuse', 'TMM', PM('main'), null, Z(3)],
+  ['Dormeur du Caveau', 'CTP', PM('pied'), null, Z(0, 2)],
+  ['Sœur Requiem', 'PPM', PF('rond', 2), null, Z(3)],
+  ['Vampire Repu', 'CTM', PF('triangle', 2), null, Z(2, 1)],
+  ['Liche Endormie', 'CTPM', PF('carre', 2), null, Z(2, 2)],
+  ['Sablier', 'TPMM', PX(), null, Z(3, 1)],
+  ['Grand Sommeil', 'CCTT', PX(), null, Z(1, 2)],
 ];
 
 const BY_FAMILY: [Family, Def[]][] = [

@@ -50,12 +50,8 @@ export type TrophyWhen =
   | { on: 'buildFamily'; family: Family }
   /** Créer un monstre dont le coût contient ce matériau. */
   | { on: 'buildMaterial'; material: Material }
-  /** Créer un monstre à 4 matériaux. */
-  | { on: 'buildBig' }
   /** Ramasser : garder au moins une ressource de ce matériau. */
-  | { on: 'keep'; material: Material }
-  /** Fouiller : prendre une idée de monstre de cette famille. */
-  | { on: 'take'; family: Family };
+  | { on: 'keep'; material: Material };
 
 /**
  * Ce que donne « Créer, puis… » :
@@ -79,7 +75,7 @@ export function effectAction(e: Effect): ActionId {
     case 'rest':
       return 'repos';
     case 'trophy':
-      return e.when.on === 'keep' ? 'ramasser' : e.when.on === 'take' ? 'fouiller' : 'creer';
+      return e.when.on === 'keep' ? 'ramasser' : 'creer';
   }
 }
 
@@ -90,7 +86,9 @@ export type Score =
   /** X points par matériau de ce type dans le coût de tes monstres (lui compris). */
   | { kind: 'perMaterial'; material: Material; points: number }
   /** X points par monstre de cette famille (lui compris). */
-  | { kind: 'perFamily'; family: Family; points: number };
+  | { kind: 'perFamily'; family: Family; points: number }
+  /** X points par monstre posé (lui compris). */
+  | { kind: 'perMonster'; points: number };
 
 export interface Card {
   id: number;

@@ -51,22 +51,20 @@ export function monsterPoints(score: Score, cards: Card[]): number {
       return score.points * cards.reduce((n, c) => n + c.cost.filter((m) => m === score.material).length, 0);
     case 'perFamily':
       return score.points * cards.filter((c) => c.family === score.family).length;
+    case 'perMonster':
+      return score.points * cards.length;
   }
 }
 
 /** Ce déclencheur de trophées se produit-il ? */
-export function trophyFires(when: TrophyWhen, built?: Card, kept: Card[] = [], taken: Card[] = []): boolean {
+export function trophyFires(when: TrophyWhen, built?: Card, kept: Card[] = []): boolean {
   switch (when.on) {
     case 'buildFamily':
       return built?.family === when.family;
     case 'buildMaterial':
       return !!built?.cost.includes(when.material);
-    case 'buildBig':
-      return (built?.cost.length ?? 0) >= 4;
     case 'keep':
       return kept.some((c) => c.back.includes(when.material));
-    case 'take':
-      return taken.some((c) => c.family === when.family);
   }
 }
 
@@ -413,7 +411,7 @@ export class Game {
       throw new Error(`Choisis exactement ${p.keep} carte(s).`);
     const kept = p.drawn.filter((c) => ids.includes(c.id));
     for (const c of p.drawn) (ids.includes(c.id) ? this.resources : this.graveyard).push(c);
-    this.fireTrophies(this.effects(p.monsterId), undefined, kept, []);
+    this.fireTrophies(this.effects(p.monsterId), undefined, kept);
     this.endTurn();
   }
 
@@ -430,7 +428,6 @@ export class Game {
     }
     this.hand.push(...taken);
     this.say(`Idée(s) récupérée(s) : ${ids.length}.`);
-    this.fireTrophies(this.effects(p.monsterId), undefined, [], taken);
     this.endTurn();
   }
 
@@ -474,7 +471,7 @@ export class Game {
           : `Puis pioche ${c.name} ${from === 'cimetiere' ? 'du cimetière' : 'de la pioche'} en main.`,
       );
     }
-    this.fireTrophies(effects, opt.card, [], []);
+    this.fireTrophies(effects, opt.card);
     this.endTurn();
   }
 
@@ -502,10 +499,10 @@ export class Game {
     else if (this.monster(monsterId)!.card.family !== 'croix') this.monster(monsterId)!.exhausted = true;
   }
 
-  private fireTrophies(effects: Effect[], built?: Card, kept: Card[] = [], taken: Card[] = []) {
+  private fireTrophies(effects: Effect[], built?: Card, kept: Card[] = []) {
     let won = 0;
     for (const e of effects)
-      if (e.kind === 'trophy' && trophyFires(e.when, built, kept, taken)) won += this.takeTrophies(e.points);
+      if (e.kind === 'trophy' && trophyFires(e.when, built, kept)) won += this.takeTrophies(e.points);
     if (won) this.say(`+${won} 🏆 (déclencheur).`);
   }
 
