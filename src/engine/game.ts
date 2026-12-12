@@ -33,16 +33,32 @@ export const BASE = {
 export const SETUP = {
   /** Cartes en main par joueur. Chaque carte est un monstre… et le morceau qu'on obtient en la sacrifiant. */
   hand: 5,
-  /** Un joueur a effrayé ce nombre d'enfants de la même sorte (ou un de chaque sorte) : la partie s'arrête. */
-  sameKindToEnd: 3,
+  /** Un joueur a effrayé ce nombre d'enfants de la même sorte : la partie s'arrête. */
+  sameKindToEnd: 4,
+  /** … ou ce nombre de séries complètes (un enfant de chaque sorte). */
+  setsToEnd: 2,
   /** Réserve de trophées 🏆 par joueur : vide, la partie s'arrête. */
   trophiesPerPlayer: 12,
   /** 🏆 au plus sur l'enfant qui attend. */
   waitingTrophiesMax: 3,
 } as const;
 
-/** Bonus de collection selon le nombre de sortes d'enfants différentes. */
-export const COLLECTION = [0, 0, 1, 3, 6];
+/**
+ * Collection façon Wild Space :
+ * - série identique : dans une même sorte, le 3e enfant et chacun des suivants rapportent `same` ;
+ * - série complète : chaque série d'un enfant de chaque sorte rapporte `set` (cumulable).
+ */
+export const COLLECTION = { sameFrom: 3, same: 2, set: 5 };
+
+/** Nombre d'enfants de chaque sorte. */
+export const kindCounts = (kids: Child[]): number[] => CHILD_KINDS.map((k) => kids.filter((c) => c.kind === k).length);
+/** Séries complètes (un enfant de chaque sorte). */
+export const setsOf = (kids: Child[]): number => Math.min(...kindCounts(kids));
+/** Points de collection de ces enfants. */
+export function collectionScore(kids: Child[]): number {
+  const same = kindCounts(kids).reduce((s, n) => s + Math.max(0, n - COLLECTION.sameFrom + 1), 0);
+  return same * COLLECTION.same + setsOf(kids) * COLLECTION.set;
+}
 const KIND_PLURAL: Record<ChildKind, string> = {
   gourmand: 'gourmands',
   menteur: 'menteurs',
@@ -178,7 +194,7 @@ export class Game {
   }
   /** Bonus de collection : 1 / 2 / 3 / 4 sortes différentes rapportent 0 / 1 / 3 / 6. */
   collectionOf(i: number): number {
-    return COLLECTION[this.kindsOf(i)];
+    return collectionScore(this.players[i].children);
   }
   scoreOf(i: number): number {
     return this.childScoreOf(i) + this.collectionOf(i) + this.monsterScoreOf(i) + this.players[i].trophies;
@@ -186,7 +202,8 @@ export class Game {
   /** Ce joueur déclenche la fin : 3 enfants d'une même sorte, ou un de chaque sorte. Sinon null. */
   collectionEnd(i: number): string | null {
     const kids = this.players[i].children;
-    if (this.kindsOf(i) === CHILD_KINDS.length) return 'un enfant de chaque sorte';
+    const sets = setsOf(kids);
+    if (sets >= SETUP.setsToEnd) return `${sets} séries complètes`;
     for (const k of CHILD_KINDS)
       if (kids.filter((c) => c.kind === k).length >= SETUP.sameKindToEnd) return `${SETUP.sameKindToEnd} enfants ${KIND_PLURAL[k]}`;
     return null;

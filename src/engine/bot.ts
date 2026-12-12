@@ -1,4 +1,4 @@
-import { COLLECTION, traitMet, type DrawFrom, type Game } from './game.ts';
+import { collectionScore, traitMet, type DrawFrom, type Game } from './game.ts';
 import { findPayment, rulesFrom, type Payment } from './payment.ts';
 import { type ActionId, type Card, type Child, type Effect, type Material, type Monster } from './types.ts';
 
@@ -149,8 +149,7 @@ function bestMission(game: Game, persona: Persona): Mission | null {
       if (!ids) continue;
       const used = ids.length + (by === undefined ? 0 : 1);
       const me = game.players[game.current];
-      const newKind = !me.children.some((c) => c.kind === child.kind);
-      const collection = newKind ? COLLECTION[game.kindsOf(game.current) + 1] - game.collectionOf(game.current) : 0;
+      const collection = collectionScore([...me.children, child]) - collectionScore(me.children);
       const gain = child.points + child.trophies + collection;
       const worth = persona === 'petites' ? gain * 2 + 3 : gain * 3;
       const score = worth - used * 0.8 - (by === undefined ? 0 : 0.5);

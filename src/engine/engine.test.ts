@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { botTurn } from './bot.ts';
 import { apply, type Command } from './commands.ts';
 import { buildChildren, buildDeck } from './cards.ts';
-import { Game } from './game.ts';
+import { Game, collectionScore } from './game.ts';
 import { findPayment, rulesFrom } from './payment.ts';
 import { FAMILY_ACTION, effectAction, type ActionId, type Card, type Child, type Material, CHILD_KINDS } from './types.ts';
 
@@ -300,9 +300,19 @@ describe('partie', () => {
     expect(g.over).toBe(true);
   });
 
-  it('3 enfants d’une même sorte terminent la partie', () => {
+  it('collection façon Wild Space : séries identiques dès le 3e, séries complètes cumulables', () => {
+    const k = (kind: 'gourmand' | 'menteur' | 'capricieux' | 'vandale', n: number) => Array.from({ length: n }, (_, i) => kid(i, 2, { kind }));
+    expect(collectionScore(k('gourmand', 2))).toBe(0);
+    expect(collectionScore(k('gourmand', 4))).toBe(4); // 3e et 4e : +2 chacun
+    const set = [...k('gourmand', 1), ...k('menteur', 1), ...k('capricieux', 1), ...k('vandale', 1)];
+    expect(collectionScore(set)).toBe(5);
+    expect(collectionScore([...set, ...set])).toBe(10);
+    expect(collectionScore([...set, ...set, ...k('vandale', 1)])).toBe(12); // 3 vandales
+  });
+
+  it('4 enfants d’une même sorte terminent la partie', () => {
     const g = new Game(46);
-    g.players[0].children.push(kid(8, 2), kid(9, 2));
+    g.players[0].children.push(kid(7, 2), kid(8, 2), kid(9, 2));
     g.tableau.push({ card: byName('Vautrin'), exhausted: false });
     g.kidRiver = [kid(1, 2, { kind: 'menteur' }), kid(2, 2)];
     g.play('envoyer');
@@ -312,22 +322,21 @@ describe('partie', () => {
     g.play('envoyer');
     g.send(502, [g.tableau[0].card.id]);
     expect(g.over).toBe(true);
-    expect(g.endReason).toBe('tu as effrayé 3 enfants gourmands');
+    expect(g.endReason).toBe('tu as effrayé 4 enfants gourmands');
   });
 
-  it('un enfant de chaque sorte termine la partie ; collection 0 / 1 / 3 / 6', () => {
+  it('2 séries complètes terminent la partie', () => {
     const g = new Game(47);
-    const kinds = ['gourmand', 'menteur', 'capricieux'] as const;
+    const kinds = ['gourmand', 'menteur', 'capricieux', 'vandale', 'gourmand', 'menteur', 'capricieux'] as const;
     g.players[0].children.push(...kinds.map((kind, i) => kid(10 + i, 2, { kind })));
-    expect(g.collectionOf(0)).toBe(3);
     g.tableau.push({ card: byName('Vautrin'), exhausted: false });
     g.kidRiver = [kid(1, 2, { kind: 'vandale' })];
     g.play('envoyer');
     g.send(501, [g.tableau[0].card.id]);
-    expect(g.collectionOf(0)).toBe(6);
-    expect(g.endReason).toBe('tu as effrayé un enfant de chaque sorte');
+    expect(g.collectionOf(0)).toBe(10);
+    expect(g.endReason).toBe('tu as effrayé 2 séries complètes');
     // Score = enfants + collection + monstres + 🏆
-    expect(g.scoreOf(0)).toBe(4 * 1 + 6 + 3 + g.players[0].trophies);
+    expect(g.scoreOf(0)).toBe(8 * 1 + 10 + 3 + g.players[0].trophies);
   });
 
   it('l’enfant le plus ancien prend 1 🏆 par tour de table ; on les gagne en l’effrayant', () => {

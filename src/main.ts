@@ -1,6 +1,6 @@
 import './style.css';
 import { apply, type Command } from './engine/commands.ts';
-import { BASE, COLLECTION, Game, SETUP } from './engine/game.ts';
+import { BASE, COLLECTION, Game, SETUP, setsOf } from './engine/game.ts';
 import { ACTION_FAMILY, ACTIONS, CHILD_KINDS, type ActionId, type Card, type Child, type Monster } from './engine/types.ts';
 import { Net, newRoomCode, type Seat } from './net.ts';
 import { ACTION_NAME, FAM_ICON, FAM_NAME, KIND_ICON, KIND_NAME, MAT_ICON, MAT_NAME, backText, effectText, traitText } from './ui/text.ts';
@@ -216,7 +216,7 @@ function endDialog(g: Game): string {
     const p = g.players[i];
     return `<table class="breakdown">${p.children
       .map((k) => `<tr><td>${KIND_ICON[k.kind]} ${k.name}</td><td>😱 ${k.fear}${k.trait ? ` · ${traitText(k)}` : ''}</td><td><b>${k.points}</b></td></tr>`)
-      .join('')}<tr><td>🎨 Collection</td><td>${g.kindsOf(i)} sorte(s)</td><td><b>${g.collectionOf(i)}</b></td></tr>
+      .join('')}<tr><td>🎨 Collection</td><td>${setsOf(g.players[i].children)} série(s) complète(s)</td><td><b>${g.collectionOf(i)}</b></td></tr>
       <tr><td>👾 Monstres</td><td>${p.tableau.length} créé(s)</td><td><b>${g.monsterScoreOf(i)}</b></td></tr>
       <tr><td>🏆 Trophées</td><td></td><td><b>${p.trophies}</b></td></tr></table>`;
   };
@@ -256,7 +256,7 @@ function renderGame(g: Game) {
       ${turnInfo}
       <span>Tour <b>${g.round}</b></span>
       <span>Score <b>${g.scoreOf(seat)}</b></span>
-      <span title="Enfants effrayés par sorte : 3 d'une sorte, ou un de chaque, termine la partie">🧒 ${kidsLine(mine.children)}</span>
+      <span title="Enfants effrayés par sorte : ${SETUP.sameKindToEnd} d'une sorte, ou ${SETUP.setsToEnd} séries complètes, termine la partie">🧒 ${kidsLine(mine.children)}</span>
       <span title="Tes trophées / restant dans la réserve">🏆 ${mine.trophies} · réserve <b>${g.trophyPool}</b></span>
       <button data-act="home">Accueil</button>
     </div>
@@ -321,9 +321,9 @@ function renderGame(g: Game) {
       <li><b>▲ Envoyer</b> : choisis une équipe de monstres <b>prêts</b>. Si sa Frayeur 😱 atteint celle d’un enfant de la rivière (et qu’elle a ce qui le terrifie), tu le prends. Toute l’équipe est <b>épuisée</b>. Une Goule activée mène l’équipe et ajoute son bonus.</li>
       <li>Un monstre épuisé perd son <b>passif</b> jusqu’au repos. L’activer, l’envoyer, ou garder son passif ?</li>
       <li><b>✚ Se reposer</b> : tes monstres redeviennent prêts, prends ${BASE.reposCards} carte, puis redescends à <b>${BASE.handLimit} cartes</b>. Un Dormeur activé pour se reposer n’est pas épuisé.</li>
-      <li>4 sortes d’enfants : ${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}. <b>Collection</b> : 2 / 3 / 4 sortes différentes rapportent ${COLLECTION[2]} / ${COLLECTION[3]} / ${COLLECTION[4]} pts.</li>
-      <li>À chaque tour de table, l’enfant qui attend depuis le plus longtemps (à gauche) prend <b>1 🏆</b> de la réserve : celui qui l’effraie les gagne.</li>
-      <li>Fin quand un joueur a effrayé <b>${SETUP.sameKindToEnd} enfants d’une même sorte</b> ou <b>un de chaque sorte</b>, que la pile d’enfants est vide, ou que la réserve de 🏆 est vide. En multi, on finit le tour de table.</li>
+      <li>4 sortes d’enfants : ${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}. <b>Collection</b> (façon Wild Space) : dans une même sorte, le ${COLLECTION.sameFrom}e enfant et chacun des suivants rapportent <b>+${COLLECTION.same}</b> ; chaque <b>série complète</b> (un enfant de chaque sorte) rapporte <b>+${COLLECTION.set}</b>.</li>
+      <li>À chaque tour de table, l’enfant qui attend depuis le plus longtemps (à gauche) prend <b>1 🏆</b> (${SETUP.waitingTrophiesMax} au plus, hors réserve) : celui qui l’effraie les gagne.</li>
+      <li>Fin quand un joueur a effrayé <b>${SETUP.sameKindToEnd} enfants d’une même sorte</b> ou <b>${SETUP.setsToEnd} séries complètes</b>, que la pile d’enfants est vide, ou que la réserve de 🏆 est vide. En multi, on finit le tour de table.</li>
       <li>Score = enfants + collection + monstres créés (0 à 3 pts selon le coût) + 🏆.</li>
     </ul>
   </details>

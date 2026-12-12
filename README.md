@@ -45,9 +45,10 @@ celui qui l'effraie les gagne. Façon Century, ça évite qu'un enfant difficile
 
 - Un monstre épuisé (activé ou parti en mission) perd son **passif** jusqu'au repos.
 - Les ✚ Dormeurs n'ont pas de passif, un actif plus fort, et ne s'épuisent pas quand on les active pour se reposer (mais bien en mission).
-- **Fin** quand un joueur a effrayé **3 enfants d'une même sorte** ou **un de chaque sorte**, que la pile d'enfants est vide,
+- **Fin** quand un joueur a effrayé **4 enfants d'une même sorte** ou **2 séries complètes**, que la pile d'enfants est vide,
   ou que la réserve de 🏆 est vide. En multijoueur, on finit le tour de table.
-- **Collection** : 2 / 3 / 4 sortes différentes rapportent 1 / 3 / 6 pts.
+- **Collection** (façon Wild Space) : dans une même sorte, le 3e enfant et chacun des suivants rapportent **+2** ;
+  chaque **série complète** (un enfant de chaque sorte) rapporte **+5**, et elles se cumulent.
 - **Score** = enfants effrayés + collection + monstres créés + 🏆.
 - **🏆 déclencheurs** (passifs) : « quand tu crées un ▲ », « quand tu crées un monstre avec 🫀 », « quand tu pioches un 💀 »… Les Dormeurs en gagnent aussi au repos.
 - **Coûts** de 1 à 4 morceaux. ❔ = n'importe quel morceau. Pouvoirs : Piocher +N · Mission +N 😱 · Substitution · Ignorer · Créer, puis pioche 1 · Repos +cartes / +🏆 · Déclencheurs de 🏆.
