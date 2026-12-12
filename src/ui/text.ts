@@ -1,8 +1,14 @@
 import type { Condition } from '../engine/quartiers.ts';
-import type { ActionId, DrawSource, Effect, Family, Material, Score, TrophyWhen } from '../engine/types.ts';
+import type { ActionId, CostSlot, DrawSource, Effect, Family, Material, Score, TrophyWhen } from '../engine/types.ts';
 
-export const MAT_ICON: Record<Material, string> = { corps: '🫀', tete: '💀', pied: '🦶', main: '✋' };
-export const MAT_NAME: Record<Material, string> = { corps: 'Corps', tete: 'Tête', pied: 'Pied', main: 'Main' };
+export const MAT_ICON: Record<CostSlot, string> = { corps: '🫀', tete: '💀', pied: '🦶', main: '✋', any: '❔' };
+export const MAT_NAME: Record<CostSlot, string> = {
+  corps: 'Corps',
+  tete: 'Tête',
+  pied: 'Pied',
+  main: 'Main',
+  any: 'N’importe quel matériau',
+};
 
 export const FAM_ICON: Record<Family, string> = { rond: '●', triangle: '▲', carre: '■', croix: '✚' };
 export const FAM_NAME: Record<Family, string> = {

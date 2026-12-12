@@ -1,4 +1,4 @@
-import type { Card, Effect, Material } from './types.ts';
+import type { Card, CostSlot, Effect, Material } from './types.ts';
 
 export interface PayRules {
   substitutes: { from: Material; to: Material | '*' }[];
@@ -9,7 +9,7 @@ export interface Payment {
   /** Cartes ressources dépensées. */
   used: Card[];
   /** Matériaux du coût qui ont été ignorés. */
-  ignored: Material[];
+  ignored: CostSlot[];
 }
 
 export function rulesFrom(effects: Effect[]): PayRules {
@@ -22,8 +22,8 @@ export function rulesFrom(effects: Effect[]): PayRules {
 }
 
 /** Cette ressource peut-elle payer ce matériau (directement ou par substitution) ? */
-export function canCover(res: Card, req: Material, rules: PayRules): boolean {
-  if (res.back.includes(req)) return true;
+export function canCover(res: Card, req: CostSlot, rules: PayRules): boolean {
+  if (req === 'any' || res.back.includes(req)) return true;
   return rules.substitutes.some((s) => res.back.includes(s.from) && (s.to === req || s.to === '*'));
 }
 
@@ -31,12 +31,12 @@ export function canCover(res: Card, req: Material, rules: PayRules): boolean {
  * Cherche le paiement le moins cher : le moins de cartes possible,
  * en gardant de préférence les dos doubles (plus flexibles).
  */
-export function findPayment(cost: Material[], resources: Card[], rules: PayRules): Payment | null {
+export function findPayment(cost: CostSlot[], resources: Card[], rules: PayRules): Payment | null {
   let best: Payment | null = null;
   let bestWeight = Infinity;
   const seen = new Set<string>();
 
-  const tryRemaining = (remaining: Material[], ignored: Material[]) => {
+  const tryRemaining = (remaining: CostSlot[], ignored: CostSlot[]) => {
     const key = [...remaining].sort().join(',');
     if (seen.has(key)) return;
     seen.add(key);
@@ -48,12 +48,13 @@ export function findPayment(cost: Material[], resources: Card[], rules: PayRules
   };
 
   // Chaque effet « ignorer » peut retirer un matériau du coût (ou ne pas servir).
-  const recurse = (i: number, remaining: Material[], ignored: Material[]) => {
+  const recurse = (i: number, remaining: CostSlot[], ignored: CostSlot[]) => {
     if (i === rules.ignores.length) return tryRemaining(remaining, ignored);
     recurse(i + 1, remaining, ignored);
     const ig = rules.ignores[i];
-    const tried = new Set<Material>();
+    const tried = new Set<CostSlot>();
     remaining.forEach((r, idx) => {
+      // « Ignorer ✱ » retire n'importe quel emplacement ; « ignorer 💀 » seulement un 💀.
       if ((ig === '*' || ig === r) && !tried.has(r)) {
         tried.add(r);
         recurse(
@@ -69,7 +70,7 @@ export function findPayment(cost: Material[], resources: Card[], rules: PayRules
   return best;
 }
 
-function match(reqs: Material[], resources: Card[], rules: PayRules): { used: Card[]; weight: number } | null {
+function match(reqs: CostSlot[], resources: Card[], rules: PayRules): { used: Card[]; weight: number } | null {
   const cands = reqs.map((r) => resources.map((_, i) => i).filter((i) => canCover(resources[i], r, rules)));
   if (cands.some((c) => c.length === 0)) return null;
   const order = reqs.map((_, i) => i).sort((a, b) => cands[a].length - cands[b].length);

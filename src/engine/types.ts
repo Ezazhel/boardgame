@@ -79,6 +79,9 @@ export function effectAction(e: Effect): ActionId {
   }
 }
 
+/** Un emplacement de coût : un matériau précis, ou n'importe lequel. */
+export type CostSlot = Material | 'any';
+
 /** Comment un monstre rapporte des points en fin de partie. */
 export type Score =
   /** Points fixes. */
@@ -95,7 +98,8 @@ export interface Card {
   name: string;
   family: Family;
   /** Matériaux requis pour créer le monstre (2 à 4). */
-  cost: Material[];
+  /** Matériaux à payer ; « any » = n'importe quel matériau. */
+  cost: CostSlot[];
   score: Score;
   /** Les Dormeurs (✚) n'ont pas de passif. */
   passive: Effect | null;

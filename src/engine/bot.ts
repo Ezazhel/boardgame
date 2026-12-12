@@ -17,7 +17,7 @@ function neededMaterials(game: Game): Map<Material, number> {
   const need = new Map<Material, number>();
   const have = new Map<Material, number>();
   for (const r of game.resources) for (const m of r.back) have.set(m, (have.get(m) ?? 0) + 1 / r.back.length);
-  for (const c of [...game.hand, ...game.river]) for (const m of c.cost) need.set(m, (need.get(m) ?? 0) + 1);
+  for (const c of [...game.hand, ...game.river]) for (const m of c.cost) if (m !== 'any') need.set(m, (need.get(m) ?? 0) + 1);
   for (const [m, n] of need) need.set(m, Math.max(0, n - (have.get(m) ?? 0)));
   return need;
 }

@@ -19,12 +19,12 @@ const res = (id: number, ...back: Material[]): Card => ({
 });
 
 describe('deck', () => {
-  it('a 48 cartes, 12 par famille, coûts de 2 à 4', () => {
+  it('a 48 cartes, 12 par famille, coûts de 1 à 4', () => {
     const deck = buildDeck();
     expect(deck).toHaveLength(48);
     for (const f of ['rond', 'triangle', 'carre', 'croix'])
       expect(deck.filter((c) => c.family === f)).toHaveLength(12);
-    for (const c of deck) expect(c.cost.length).toBeGreaterThanOrEqual(2);
+    for (const c of deck) expect(c.cost.length).toBeGreaterThanOrEqual(c.family === 'croix' ? 3 : 1);
     for (const c of deck) expect(c.cost.length).toBeLessThanOrEqual(4);
   });
 
@@ -79,9 +79,9 @@ describe('score', () => {
   });
 
   it('par matériau dans le coût de ses monstres', () => {
-    // Berceuse (TMM) : 1 pt par ✋ ; Chiffonnier (MM) ajoute deux ✋.
+    // 1 pt par ✋ : Berceuse (TMM) + Chiffonnier (MM) = quatre ✋.
     const cards = [byName('Berceuse'), byName('Chiffonnier')];
-    expect(monsterPoints(byName('Berceuse').score, cards)).toBe(4);
+    expect(monsterPoints({ kind: 'perMaterial', material: 'main', points: 1 }, cards)).toBe(4);
   });
 
   it('par famille', () => {
@@ -128,7 +128,7 @@ describe('partie', () => {
 
   it('un monstre fait l’action de sa famille sans dépenser la carte action', () => {
     const g = new Game(11);
-    const rat = buildDeck().find((c) => c.name === 'Rat-Glouton')!; // actif : Ramasser +2 pioche, +1 gardée
+    const rat = buildDeck().find((c) => c.name === 'Fouine Cousue')!; // actif : Ramasser +2 pioche, +1 gardée
     g.tableau.push({ card: rat, exhausted: false });
     g.play('ramasser', rat.id);
     const p = g.pending!;
@@ -146,8 +146,22 @@ describe('partie', () => {
     expect(g.reposStats().bonus).toBe(2);
   });
 
-  it('les Dormeurs ne valent rien seuls : ce sont les multiplicateurs', () => {
-    for (const c of buildDeck()) expect(c.score.kind === 'fixed', c.name).toBe(c.family !== 'croix');
+  it('points fixes ; les Dormeurs coûtent 3 ou 4 et n’ont pas de passif', () => {
+    for (const c of buildDeck()) {
+      expect(c.score.kind, c.name).toBe('fixed');
+      if (c.family === 'croix') {
+        expect(c.cost.length, c.name).toBeGreaterThanOrEqual(3);
+        expect(c.passive, c.name).toBeNull();
+      }
+    }
+  });
+
+  it('❔ se paie avec n’importe quel matériau', () => {
+    const asticot = buildDeck().find((c) => c.name === 'Asticot')!;
+    expect(asticot.cost).toEqual(['any']);
+    expect(findPayment(asticot.cost, [res(900, 'pied')], rulesFrom([]))?.used).toHaveLength(1);
+    expect(findPayment(['tete', 'any'], [res(901, 'tete')], rulesFrom([]))).toBeNull();
+    expect(findPayment(['tete', 'any'], [res(902, 'tete'), res(903, 'main')], rulesFrom([]))?.used).toHaveLength(2);
   });
 
   it('déclencheur de trophées : créer un monstre d’une famille', () => {
