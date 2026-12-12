@@ -14,6 +14,8 @@ interface Stats {
   cost: number[];
   kids: number[];
   kidPts: number[];
+  monPts: number[];
+  coll: number[];
   trophies: number[];
 }
 const newStats = (): Stats => ({
@@ -24,6 +26,8 @@ const newStats = (): Stats => ({
   cost: [],
   kids: [],
   kidPts: [],
+  monPts: [],
+  coll: [],
   trophies: [],
 });
 const avg = (a: number[]) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0).toFixed(1);
@@ -47,26 +51,30 @@ function record(s: Stats, g: Game, i: number, won: boolean) {
   if (p.tableau.length) s.cost.push(p.tableau.reduce((a, m) => a + m.card.cost.length, 0) / p.tableau.length);
   s.kids.push(p.children.length);
   s.kidPts.push(g.childScoreOf(i));
+  s.monPts.push(g.monsterScoreOf(i));
+  s.coll.push(g.collectionOf(i));
   s.trophies.push(p.trophies);
 }
 
 function table(title: string, rows: [string, Stats][], withWins: boolean) {
   console.log(`\n${title}`);
   console.log(
-    `  ${'persona'.padEnd(22)}${withWins ? 'victoires  ' : ''}score  monstres (coût moy)  enfants (pts)  🏆`,
+    `  ${'persona'.padEnd(22)}${withWins ? 'victoires  ' : ''}score  monstres (coût moy, pts)  enfants (pts)  collec  🏆`,
   );
   for (const [name, s] of rows) {
     console.log(
       `  ${name.padEnd(22)}${withWins ? `${((s.wins / s.games) * 100).toFixed(0).padStart(4)} %     ` : ''}` +
-        `${avg(s.score).padStart(5)}  ${avg(s.monsters).padStart(4)} (${avg(s.cost)})        ` +
-        `${avg(s.kids).padStart(5)} (${avg(s.kidPts)})   ${avg(s.trophies).padStart(4)}`,
+        `${avg(s.score).padStart(5)}  ${avg(s.monsters).padStart(4)} (${avg(s.cost)}, ${avg(s.monPts)})       ` +
+        `${avg(s.kids).padStart(5)} (${avg(s.kidPts)})   ${avg(s.coll).padStart(4)}   ${avg(s.trophies).padStart(4)}`,
     );
   }
 }
 
 function ends(label: string, games: Game[]) {
   const reasons = new Map<string, number>();
-  for (const g of games) reasons.set(g.endReason, (reasons.get(g.endReason) ?? 0) + 1);
+  const short = (r: string) =>
+    r.includes('de chaque sorte') ? 'un de chaque sorte' : r.includes(' enfants ') ? '3 d’une sorte' : r;
+  for (const g of games) reasons.set(short(g.endReason), (reasons.get(short(g.endReason)) ?? 0) + 1);
   console.log(
     `  ${label} : ${avg(games.map((g) => g.round))} tours de table · fins : ` +
       [...reasons]

@@ -1,5 +1,5 @@
 import type { Card, Child, CostSlot, DrawSource, Effect, Family, Material, Trait, TrophyWhen } from './types.ts';
-import { FAMILIES, MATERIALS } from './types.ts';
+import { CHILD_KINDS, FAMILIES, MATERIALS } from './types.ts';
 
 // Raccourcis pour écrire la liste des cartes.
 // Pouvoirs
@@ -151,6 +151,7 @@ function backFor(index: number): Material[] {
 }
 
 /** Frayeur d'un monstre : 1 pour un coût de 1-2, 2 pour 3, 3 pour 4. */
+export const pointsOf = (cost: CostSlot[]): number => cost.length - 1;
 export const fearOf = (cost: CostSlot[]): number => (cost.length <= 2 ? 1 : cost.length - 1);
 
 export function buildDeck(): Card[] {
@@ -159,7 +160,7 @@ export function buildDeck(): Card[] {
     for (const [name, c, , passive, active] of defs) {
       const id = cards.length;
       const slots = cost(c);
-      cards.push({ id, name, family, cost: slots, fear: fearOf(slots), passive, active, back: backFor(id) });
+      cards.push({ id, name, family, cost: slots, fear: fearOf(slots), points: pointsOf(slots), passive, active, back: backFor(id) });
     }
   }
   return cards;
@@ -192,6 +193,8 @@ export function buildChildren(): Child[] {
       : k % 2 === 0
         ? { kind: 'family', family: FAMILIES[(k / 2) % 3] } // ●▲■ : les Dormeurs ne font peur à personne
         : { kind: 'material', material: MATERIALS[((k - 1) / 2) % 4] };
-    return { id, name: CHILD_NAMES[id], fear, trait, points: fear - 1 + (trait ? 1 : 0) };
+    // Chaque groupe de 4 enfants a une sorte de chaque : 9 par sorte, Frayeurs bien réparties.
+    const kind = CHILD_KINDS[(id + Math.floor(id / 4)) % 4];
+    return { id, name: CHILD_NAMES[id], kind, fear, trait, points: fear - 1 + (trait ? 1 : 0), trophies: 0 };
   });
 }

@@ -1,4 +1,4 @@
-import { traitMet, type DrawFrom, type Game } from './game.ts';
+import { COLLECTION, traitMet, type DrawFrom, type Game } from './game.ts';
 import { findPayment, rulesFrom, type Payment } from './payment.ts';
 import { type ActionId, type Card, type Child, type Effect, type Material, type Monster } from './types.ts';
 
@@ -53,7 +53,7 @@ function cardValue(game: Game, card: Card, persona: Persona): number {
   const n = card.cost.length;
   // Au-delà de 7 ouvriers, un de plus sert moins.
   const crowd = Math.max(0, game.tableau.length - 6) * 0.8;
-  const base = card.fear * 2 + powerValue(card) - crowd;
+  const base = card.fear * 2 + card.points * 1.5 + powerValue(card) - crowd;
   switch (persona) {
     case 'glouton':
       return base * (3 / (n + 1)) + card.fear;
@@ -148,7 +148,11 @@ function bestMission(game: Game, persona: Persona): Mission | null {
       const ids = teamFor(game, child, by);
       if (!ids) continue;
       const used = ids.length + (by === undefined ? 0 : 1);
-      const worth = persona === 'petites' ? child.points * 2 + 3 : child.points * 3;
+      const me = game.players[game.current];
+      const newKind = !me.children.some((c) => c.kind === child.kind);
+      const collection = newKind ? COLLECTION[game.kindsOf(game.current) + 1] - game.collectionOf(game.current) : 0;
+      const gain = child.points + child.trophies + collection;
+      const worth = persona === 'petites' ? gain * 2 + 3 : gain * 3;
       const score = worth - used * 0.8 - (by === undefined ? 0 : 0.5);
       if (!best || score > best.score) best = { by, child, ids, score };
     }

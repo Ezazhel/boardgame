@@ -4,7 +4,7 @@ import { apply, type Command } from './commands.ts';
 import { buildChildren, buildDeck } from './cards.ts';
 import { Game } from './game.ts';
 import { findPayment, rulesFrom } from './payment.ts';
-import { FAMILY_ACTION, effectAction, type ActionId, type Card, type Child, type Material } from './types.ts';
+import { FAMILY_ACTION, effectAction, type ActionId, type Card, type Child, type Material, CHILD_KINDS } from './types.ts';
 
 /** Repos complet : prend les cartes dans la pioche, défausse les premières cartes au besoin. */
 const rest = (g: Game, monster?: number) => {
@@ -20,6 +20,7 @@ const res = (id: number, ...back: Material[]): Card => ({
   family: 'rond',
   cost: [],
   fear: 1,
+  points: 0,
   passive: null,
   active: { kind: 'rest', draw: 0, trophies: 0 },
   back,
@@ -88,7 +89,15 @@ describe('paiement', () => {
 
 const deck = buildDeck();
 const byName = (n: string) => deck.find((c) => c.name === n)!;
-const kid = (id: number, fear: number, extra: Partial<Child> = {}): Child => ({ id: 500 + id, name: `k${id}`, fear, points: fear - 1, ...extra });
+const kid = (id: number, fear: number, extra: Partial<Child> = {}): Child => ({
+  id: 500 + id,
+  name: `k${id}`,
+  kind: 'gourmand',
+  fear,
+  points: fear - 1,
+  trophies: 0,
+  ...extra,
+});
 
 describe('enfants', () => {
   it('36 enfants, Frayeur de 2 à 7 ; un trait rapporte 1 point de plus', () => {
@@ -101,8 +110,21 @@ describe('enfants', () => {
     }
   });
 
-  it('Frayeur des monstres : 1 (coût 1-2), 2 (coût 3), 3 (coût 4)', () => {
-    for (const c of deck) expect(c.fear, c.name).toBe(c.cost.length <= 2 ? 1 : c.cost.length - 1);
+  it('Frayeur des monstres : 1 (coût 1-2), 2 (coût 3), 3 (coût 4) ; points : coût − 1', () => {
+    for (const c of deck) {
+      expect(c.fear, c.name).toBe(c.cost.length <= 2 ? 1 : c.cost.length - 1);
+      expect(c.points, c.name).toBe(c.cost.length - 1);
+    }
+  });
+
+  it('4 sortes d’enfants, 9 de chaque, Frayeurs réparties', () => {
+    const kids = buildChildren();
+    for (const k of CHILD_KINDS) {
+      const of = kids.filter((c) => c.kind === k);
+      expect(of).toHaveLength(9);
+      expect(of.some((c) => c.trait)).toBe(true);
+      expect(of.reduce((s, c) => s + c.fear, 0) / 9).toBeGreaterThan(3.5);
+    }
   });
 });
 
@@ -167,7 +189,7 @@ describe('partie', () => {
     expect(g.whyNotSend(502, [vautrin.id, goule.id])).toBeNull();
     g.send(501, [vautrin.id, asticot.id]);
     expect(g.players[0].children.map((k) => k.id)).toEqual([501]);
-    expect(g.score).toBe(3);
+    expect(g.childScoreOf(0)).toBe(3);
     expect(g.monster(vautrin.id)!.exhausted).toBe(true);
     expect(g.monster(asticot.id)!.exhausted).toBe(true);
     expect(g.monster(goule.id)!.exhausted).toBe(false);
@@ -278,15 +300,56 @@ describe('partie', () => {
     expect(g.over).toBe(true);
   });
 
-  it('effrayer 7 enfants termine la partie', () => {
+  it('3 enfants d’une même sorte terminent la partie', () => {
     const g = new Game(46);
-    g.players[0].children.push(...buildChildren().slice(0, 6));
+    g.players[0].children.push(kid(8, 2), kid(9, 2));
     g.tableau.push({ card: byName('Vautrin'), exhausted: false });
-    g.kidRiver = [kid(1, 2)];
+    g.kidRiver = [kid(1, 2, { kind: 'menteur' }), kid(2, 2)];
     g.play('envoyer');
     g.send(501, [g.tableau[0].card.id]);
+    expect(g.over).toBe(false); // un menteur : pas encore
+    rest(g);
+    g.play('envoyer');
+    g.send(502, [g.tableau[0].card.id]);
     expect(g.over).toBe(true);
-    expect(g.endReason).toBe('tu as effrayé 7 enfants');
+    expect(g.endReason).toBe('tu as effrayé 3 enfants gourmands');
+  });
+
+  it('un enfant de chaque sorte termine la partie ; collection 0 / 1 / 3 / 6', () => {
+    const g = new Game(47);
+    const kinds = ['gourmand', 'menteur', 'capricieux'] as const;
+    g.players[0].children.push(...kinds.map((kind, i) => kid(10 + i, 2, { kind })));
+    expect(g.collectionOf(0)).toBe(3);
+    g.tableau.push({ card: byName('Vautrin'), exhausted: false });
+    g.kidRiver = [kid(1, 2, { kind: 'vandale' })];
+    g.play('envoyer');
+    g.send(501, [g.tableau[0].card.id]);
+    expect(g.collectionOf(0)).toBe(6);
+    expect(g.endReason).toBe('tu as effrayé un enfant de chaque sorte');
+    // Score = enfants + collection + monstres + 🏆
+    expect(g.scoreOf(0)).toBe(4 * 1 + 6 + 3 + g.players[0].trophies);
+  });
+
+  it('l’enfant le plus ancien prend 1 🏆 par tour de table ; on les gagne en l’effrayant', () => {
+    const g = new Game(48, ['Ana', 'Bob']);
+    const oldest = g.kidRiver[0];
+    rest(g);
+    expect(oldest.trophies).toBe(0); // le tour de table n'est pas fini
+    rest(g);
+    expect(oldest.trophies).toBe(1);
+    rest(g);
+    rest(g);
+    rest(g);
+    rest(g);
+    rest(g);
+    rest(g);
+    expect(oldest.trophies).toBe(3); // 3 au plus
+    g.current = 0;
+    g.tableau.push({ card: byName('Grande Goule'), exhausted: false }, { card: byName('Vautrin'), exhausted: false });
+    g.kidRiver[0] = { ...oldest, fear: 2, trait: undefined };
+    g.play('envoyer');
+    g.send(oldest.id, [g.tableau[0].card.id]);
+    expect(g.players[0].trophies).toBe(3);
   });
 
   it('la réserve de trophées vide termine la partie', () => {

@@ -1,9 +1,9 @@
 import './style.css';
 import { apply, type Command } from './engine/commands.ts';
-import { BASE, Game, SETUP } from './engine/game.ts';
-import { ACTION_FAMILY, ACTIONS, type ActionId, type Card, type Child, type Monster } from './engine/types.ts';
+import { BASE, COLLECTION, Game, SETUP } from './engine/game.ts';
+import { ACTION_FAMILY, ACTIONS, CHILD_KINDS, type ActionId, type Card, type Child, type Monster } from './engine/types.ts';
 import { Net, newRoomCode, type Seat } from './net.ts';
-import { ACTION_NAME, FAM_ICON, FAM_NAME, MAT_ICON, MAT_NAME, backText, effectText, traitText } from './ui/text.ts';
+import { ACTION_NAME, FAM_ICON, FAM_NAME, KIND_ICON, KIND_NAME, MAT_ICON, MAT_NAME, backText, effectText, traitText } from './ui/text.ts';
 
 const app = document.getElementById('app')!;
 const newSeed = () => Math.floor(Math.random() * 1_000_000);
@@ -34,6 +34,7 @@ function front(card: Card, opts: { exhausted?: boolean; extra?: string; cls?: st
       <span class="fam" title="${FAM_NAME[card.family]}">${FAM_ICON[card.family]}</span>
       <span class="name">${card.name}</span>
       <span class="pts" title="Frayeur qu'il apporte en mission">😱${card.fear}</span>
+      ${card.points ? `<span class="pts" title="Points en fin de partie">${card.points} pt</span>` : ''}
     </div>
     <div class="cost">${card.cost.map((m) => `<span title="${MAT_NAME[m]}">${MAT_ICON[m]}</span>`).join('')}</div>
     ${
@@ -47,9 +48,15 @@ function front(card: Card, opts: { exhausted?: boolean; extra?: string; cls?: st
   </div>`;
 }
 
+function kidsLine(kids: Child[]): string {
+  if (!kids.length) return '0';
+  return CHILD_KINDS.map((k) => `${KIND_ICON[k]}${kids.filter((c) => c.kind === k).length}`).join(' ');
+}
+
 function childCard(c: Child, extra = '', cls = ''): string {
-  return `<div class="card child ${cls}">
-    <div class="head"><span class="name">🧒 ${c.name}</span><span class="pts" title="Points">${c.points} pt</span></div>
+  return `<div class="card child kind-${c.kind} ${cls}">
+    <div class="head"><span class="name">${KIND_ICON[c.kind]} ${c.name}</span><span class="pts" title="Points">${c.points} pt</span></div>
+    <div class="kindname">${KIND_NAME[c.kind]}${c.trophies ? ` · <b>+${c.trophies} 🏆</b> en attente` : ''}</div>
     <div class="fearneed">😱 <b>${c.fear}</b></div>
     ${c.trait ? `<div class="trait">${traitText(c)}</div>` : '<div class="trait none">pas de phobie</div>'}
     ${extra}
@@ -193,7 +200,8 @@ function playersZone(g: Game): string {
       const ready = p.tableau.filter((m) => !m.exhausted).length;
       return `<div class="player ${i === g.current && !g.over ? 'turn' : ''} ${i === seat ? 'me' : ''}">
         <div class="pname">${i === g.current && !g.over ? '▶ ' : ''}${p.name}${i === seat ? ' (toi)' : ''}</div>
-        <div>Score <b>${g.scoreOf(i)}</b> · 🧒 ${p.children.length}/${SETUP.childrenToEnd} · 🏆 ${p.trophies}</div>
+        <div>Score <b>${g.scoreOf(i)}</b> · 🏆 ${p.trophies}</div>
+        <div>🧒 ${kidsLine(p.children)}</div>
         <div>${p.tableau.length} monstre(s) dont ${ready} prêt(s)</div>
         <div>${p.hand.length} carte(s) en main</div>
         <div class="muted">${p.tableau.map((m) => FAM_ICON[m.card.family]).join(' ')}</div>
@@ -207,8 +215,10 @@ function endDialog(g: Game): string {
   const detail = (i: number) => {
     const p = g.players[i];
     return `<table class="breakdown">${p.children
-      .map((k) => `<tr><td>🧒 ${k.name}</td><td>😱 ${k.fear}${k.trait ? ` · ${traitText(k)}` : ''}</td><td><b>${k.points}</b></td></tr>`)
-      .join('')}<tr><td>🏆 Trophées</td><td></td><td><b>${p.trophies}</b></td></tr></table>`;
+      .map((k) => `<tr><td>${KIND_ICON[k.kind]} ${k.name}</td><td>😱 ${k.fear}${k.trait ? ` · ${traitText(k)}` : ''}</td><td><b>${k.points}</b></td></tr>`)
+      .join('')}<tr><td>🎨 Collection</td><td>${g.kindsOf(i)} sorte(s)</td><td><b>${g.collectionOf(i)}</b></td></tr>
+      <tr><td>👾 Monstres</td><td>${p.tableau.length} créé(s)</td><td><b>${g.monsterScoreOf(i)}</b></td></tr>
+      <tr><td>🏆 Trophées</td><td></td><td><b>${p.trophies}</b></td></tr></table>`;
   };
   return `<div class="overlay"><div class="dialog">
     <h2>Fin de partie</h2>
@@ -246,7 +256,7 @@ function renderGame(g: Game) {
       ${turnInfo}
       <span>Tour <b>${g.round}</b></span>
       <span>Score <b>${g.scoreOf(seat)}</b></span>
-      <span title="Enfants effrayés / pour finir la partie">🧒 ${mine.children.length}/${SETUP.childrenToEnd}</span>
+      <span title="Enfants effrayés par sorte : 3 d'une sorte, ou un de chaque, termine la partie">🧒 ${kidsLine(mine.children)}</span>
       <span title="Tes trophées / restant dans la réserve">🏆 ${mine.trophies} · réserve <b>${g.trophyPool}</b></span>
       <button data-act="home">Accueil</button>
     </div>
@@ -311,7 +321,10 @@ function renderGame(g: Game) {
       <li><b>▲ Envoyer</b> : choisis une équipe de monstres <b>prêts</b>. Si sa Frayeur 😱 atteint celle d’un enfant de la rivière (et qu’elle a ce qui le terrifie), tu le prends. Toute l’équipe est <b>épuisée</b>. Une Goule activée mène l’équipe et ajoute son bonus.</li>
       <li>Un monstre épuisé perd son <b>passif</b> jusqu’au repos. L’activer, l’envoyer, ou garder son passif ?</li>
       <li><b>✚ Se reposer</b> : tes monstres redeviennent prêts, prends ${BASE.reposCards} carte, puis redescends à <b>${BASE.handLimit} cartes</b>. Un Dormeur activé pour se reposer n’est pas épuisé.</li>
-      <li>Fin quand un joueur a effrayé <b>${SETUP.childrenToEnd} enfants</b>, ou que la réserve de 🏆 est vide. En multi, on finit le tour de table. Score = enfants + 🏆.</li>
+      <li>4 sortes d’enfants : ${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}. <b>Collection</b> : 2 / 3 / 4 sortes différentes rapportent ${COLLECTION[2]} / ${COLLECTION[3]} / ${COLLECTION[4]} pts.</li>
+      <li>À chaque tour de table, l’enfant qui attend depuis le plus longtemps (à gauche) prend <b>1 🏆</b> de la réserve : celui qui l’effraie les gagne.</li>
+      <li>Fin quand un joueur a effrayé <b>${SETUP.sameKindToEnd} enfants d’une même sorte</b> ou <b>un de chaque sorte</b>, que la pile d’enfants est vide, ou que la réserve de 🏆 est vide. En multi, on finit le tour de table.</li>
+      <li>Score = enfants + collection + monstres créés (0 à 3 pts selon le coût) + 🏆.</li>
     </ul>
   </details>
 

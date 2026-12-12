@@ -27,9 +27,12 @@ quand on la sacrifie. Pas de réserve de ressources : pour créer un monstre, on
 Mise en place : 80 cartes (20 par famille) en une pioche, rivière de 4 monstres, 5 cartes en main, cimetière vide.
 36 enfants en une pile, **rivière de 4 enfants**. Réserve de 12 🏆 par joueur.
 
-Chaque monstre a une **Frayeur 😱** : 1 (coût 1-2), 2 (coût 3), 3 (coût 4).
+Chaque monstre a une **Frayeur 😱** : 1 (coût 1-2), 2 (coût 3), 3 (coût 4), et rapporte des points en fin de partie (coût − 1 : 0 à 3).
 Chaque enfant a une Frayeur à atteindre (2 à 7), parfois une **phobie** (une famille ou un morceau que l'équipe doit avoir), et des points
-(Frayeur − 1, +1 s'il a une phobie).
+(Frayeur − 1, +1 s'il a une phobie). Il y a **4 sortes** d'enfants, 9 de chaque : 🍭 Gourmand, 🤥 Menteur, 😤 Capricieux, 🖍️ Vandale.
+
+À chaque tour de table, l'enfant qui attend depuis le plus longtemps (le plus à gauche) prend **1 🏆** (3 au plus, hors réserve) :
+celui qui l'effraie les gagne. Façon Century, ça évite qu'un enfant difficile bloque la rivière.
 
 À ton tour, fais **une** action, ou **active un monstre prêt** : il fait l'action de sa famille avec son actif en plus.
 
@@ -42,8 +45,10 @@ Chaque enfant a une Frayeur à atteindre (2 à 7), parfois une **phobie** (une f
 
 - Un monstre épuisé (activé ou parti en mission) perd son **passif** jusqu'au repos.
 - Les ✚ Dormeurs n'ont pas de passif, un actif plus fort, et ne s'épuisent pas quand on les active pour se reposer (mais bien en mission).
-- **Fin** quand un joueur a effrayé **7 enfants**, que la pile d'enfants est vide, ou que la réserve de 🏆 est vide. En multijoueur, on finit le tour de table.
-- **Score** = points des enfants effrayés + 🏆.
+- **Fin** quand un joueur a effrayé **3 enfants d'une même sorte** ou **un de chaque sorte**, que la pile d'enfants est vide,
+  ou que la réserve de 🏆 est vide. En multijoueur, on finit le tour de table.
+- **Collection** : 2 / 3 / 4 sortes différentes rapportent 1 / 3 / 6 pts.
+- **Score** = enfants effrayés + collection + monstres créés + 🏆.
 - **🏆 déclencheurs** (passifs) : « quand tu crées un ▲ », « quand tu crées un monstre avec 🫀 », « quand tu pioches un 💀 »… Les Dormeurs en gagnent aussi au repos.
 - **Coûts** de 1 à 4 morceaux. ❔ = n'importe quel morceau. Pouvoirs : Piocher +N · Mission +N 😱 · Substitution · Ignorer · Créer, puis pioche 1 · Repos +cartes / +🏆 · Déclencheurs de 🏆.
 

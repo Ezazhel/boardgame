@@ -3,10 +3,12 @@ import { findPayment, rulesFrom, type Payment } from './payment.ts';
 import { makeRng, shuffle } from './rng.ts';
 import {
   ACTION_FAMILY,
+  CHILD_KINDS,
   FAMILY_ACTION,
   type ActionId,
   type Card,
   type Child,
+  type ChildKind,
   type DrawSource,
   type Effect,
   type Monster,
@@ -31,11 +33,22 @@ export const BASE = {
 export const SETUP = {
   /** Cartes en main par joueur. Chaque carte est un monstre… et le morceau qu'on obtient en la sacrifiant. */
   hand: 5,
-  /** Un joueur a effrayé ce nombre d'enfants : la partie s'arrête. */
-  childrenToEnd: 7,
+  /** Un joueur a effrayé ce nombre d'enfants de la même sorte (ou un de chaque sorte) : la partie s'arrête. */
+  sameKindToEnd: 3,
   /** Réserve de trophées 🏆 par joueur : vide, la partie s'arrête. */
   trophiesPerPlayer: 12,
+  /** 🏆 au plus sur l'enfant qui attend. */
+  waitingTrophiesMax: 3,
 } as const;
+
+/** Bonus de collection selon le nombre de sortes d'enfants différentes. */
+export const COLLECTION = [0, 0, 1, 3, 6];
+const KIND_PLURAL: Record<ChildKind, string> = {
+  gourmand: 'gourmands',
+  menteur: 'menteurs',
+  capricieux: 'capricieux',
+  vandale: 'vandales',
+};
 
 /** Ce déclencheur de trophées se produit-il ? */
 export function trophyFires(when: TrophyWhen, built?: Card, drawn: Card[] = []): boolean {
@@ -155,8 +168,28 @@ export class Game {
   childScoreOf(i: number): number {
     return this.players[i].children.reduce((s, c) => s + c.points, 0);
   }
+  /** Points des monstres créés (selon leur coût). */
+  monsterScoreOf(i: number): number {
+    return this.players[i].tableau.reduce((s, m) => s + m.card.points, 0);
+  }
+  /** Sortes d'enfants différentes effrayées. */
+  kindsOf(i: number): number {
+    return new Set(this.players[i].children.map((c) => c.kind)).size;
+  }
+  /** Bonus de collection : 1 / 2 / 3 / 4 sortes différentes rapportent 0 / 1 / 3 / 6. */
+  collectionOf(i: number): number {
+    return COLLECTION[this.kindsOf(i)];
+  }
   scoreOf(i: number): number {
-    return this.childScoreOf(i) + this.players[i].trophies;
+    return this.childScoreOf(i) + this.collectionOf(i) + this.monsterScoreOf(i) + this.players[i].trophies;
+  }
+  /** Ce joueur déclenche la fin : 3 enfants d'une même sorte, ou un de chaque sorte. Sinon null. */
+  collectionEnd(i: number): string | null {
+    const kids = this.players[i].children;
+    if (this.kindsOf(i) === CHILD_KINDS.length) return 'un enfant de chaque sorte';
+    for (const k of CHILD_KINDS)
+      if (kids.filter((c) => c.kind === k).length >= SETUP.sameKindToEnd) return `${SETUP.sameKindToEnd} enfants ${KIND_PLURAL[k]}`;
+    return null;
   }
   get score(): number {
     return this.scoreOf(this.current);
@@ -403,8 +436,10 @@ export class Game {
       1,
     )[0];
     this.me.children.push(child);
+    this.me.trophies += child.trophies;
     this.refillKids();
-    this.say(`${team.map((m) => m.card.name).join(' + ')} ${team.length > 1 ? 'effraient' : 'effraie'} ${child.name} (Frayeur ${fear}) : +${child.points}.`);
+    const bonus = child.trophies ? `, +${child.trophies} 🏆 (il attendait)` : '';
+    this.say(`${team.map((m) => m.card.name).join(' + ')} ${team.length > 1 ? 'effraient' : 'effraie'} ${child.name} (Frayeur ${fear}) : +${child.points}${bonus}.`);
     this.endTurn();
   }
 
@@ -551,9 +586,9 @@ export class Game {
   private advance() {
     this.turn++;
     if (!this.endReason) {
-      const top = this.players.find((p) => p.children.length >= SETUP.childrenToEnd);
-      if (top)
-        this.endReason = `${this.players.length > 1 ? `${top.name} a` : 'tu as'} effrayé ${SETUP.childrenToEnd} enfants`;
+      const i = this.current;
+      const why = this.collectionEnd(i);
+      if (why) this.endReason = `${this.players.length > 1 ? `${this.me.name} a` : 'tu as'} effrayé ${why}`;
       else if (this.kidRiver.length === 0) this.endReason = 'plus aucun enfant à effrayer';
       else if (this.trophyPool === 0) this.endReason = 'la réserve de 🏆 est vide';
       if (this.endReason && this.players.length > 1)
@@ -568,6 +603,10 @@ export class Game {
         return;
       }
       this.round++;
+      // Façon Century : l'enfant qui attend depuis le plus longtemps prend 1 🏆 à chaque tour de table
+      // (jusqu'à 3). Ces 🏆 ne viennent pas de la réserve : ils ne rapprochent pas la fin.
+      const oldest = this.kidRiver[0];
+      if (oldest && oldest.trophies < SETUP.waitingTrophiesMax) oldest.trophies++;
     }
   }
 

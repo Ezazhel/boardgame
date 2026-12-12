@@ -1,4 +1,4 @@
-import type { ActionId, Child, CostSlot, DrawSource, Effect, Family, Material, TrophyWhen } from '../engine/types.ts';
+import type { ActionId, Child, ChildKind, CostSlot, DrawSource, Effect, Family, Material, TrophyWhen } from '../engine/types.ts';
 
 export const MAT_ICON: Record<CostSlot, string> = { corps: '🫀', tete: '💀', pied: '🦶', main: '✋', any: '❔' };
 export const MAT_NAME: Record<CostSlot, string> = {
@@ -72,3 +72,11 @@ export function traitText(c: Child): string {
 
 export const backText = (back: Material[]) => back.map((m) => MAT_ICON[m]).join(' / ');
 
+
+export const KIND_ICON: Record<ChildKind, string> = { gourmand: '🍭', menteur: '🤥', capricieux: '😤', vandale: '🖍️' };
+export const KIND_NAME: Record<ChildKind, string> = {
+  gourmand: 'Gourmand',
+  menteur: 'Menteur',
+  capricieux: 'Capricieux',
+  vandale: 'Vandale',
+};

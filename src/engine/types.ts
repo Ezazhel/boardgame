@@ -85,6 +85,8 @@ export interface Card {
   cost: CostSlot[];
   /** Frayeur qu'apporte ce monstre dans une mission (1 à 3, selon son coût). */
   fear: number;
+  /** Points en fin de partie (0 à 3, selon son coût) : un gros monstre vaut un enfant moyen. */
+  points: number;
   /** Les Dormeurs (✚) n'ont pas de passif. */
   passive: Effect | null;
   active: Effect;
@@ -104,14 +106,21 @@ export interface Monster {
 /** Ce qu'un enfant exige en plus de la Frayeur : une famille, ou un morceau dans l'équipe. */
 export type Trait = { kind: 'family'; family: Family } | { kind: 'material'; material: Material };
 
+/** Les 4 sortes d'enfants pas sages : on les collectionne. */
+export type ChildKind = 'gourmand' | 'menteur' | 'capricieux' | 'vandale';
+export const CHILD_KINDS: ChildKind[] = ['gourmand', 'menteur', 'capricieux', 'vandale'];
+
 /** Un enfant pas sage, dans la rivière des enfants : on l'effraie en y envoyant une équipe. */
 export interface Child {
   id: number;
   name: string;
+  kind: ChildKind;
   /** Frayeur totale que doit atteindre l'équipe. */
   fear: number;
   /** Si présent : l'équipe doit compter un monstre de cette famille, ou avec ce morceau dans son coût. */
   trait?: Trait;
   /** Points rapportés. */
   points: number;
+  /** 🏆 posés dessus tant qu'il attend dans la rivière : on les gagne en l'effrayant. */
+  trophies: number;
 }
