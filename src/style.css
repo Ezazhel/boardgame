@@ -105,8 +105,13 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
   width: 1.55em; height: 1.55em; flex: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
   font-weight: 800; line-height: 1;
 }
-.tok.mat { border-radius: 50%; border: 0.13em solid var(--ink); background: var(--paper); color: var(--ink); font-size: 1em; }
-.tok.mat.any { background: #8a7b6c; color: white; }
+.tok.mat { border-radius: 50%; border: 0.12em solid white; background: var(--mat); color: white; font-size: 1em; box-shadow: 0 0.05em 0.15em rgba(0, 0, 0, 0.35); }
+.tok.mat svg { width: 72%; height: 72%; }
+.mat-corps { --mat: #b8453a; }
+.mat-tete { --mat: #5b6472; }
+.mat-main { --mat: #c98a2b; }
+.mat-pied { --mat: #6b4a2e; }
+.mat-any { --mat: #f4ecdc; color: var(--ink); }
 .tok.fam { border: 0.14em solid white; background: var(--fam); color: white; border-radius: 0.3em; box-shadow: 0 0.08em 0.2em rgba(0, 0, 0, 0.35); }
 .tok.fam.fam-rond { border-radius: 50%; }
 .fam-rond { --fam: var(--rond); --tint: rgba(95, 143, 78, 0.16); }
@@ -141,7 +146,7 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
   flex: none; width: 2.9em; background: var(--ink); display: flex; flex-direction: column; align-items: center;
   gap: 0.35em; padding: 0.6em 0;
 }
-.mc-rail .tok.mat { border-color: var(--paper); font-size: 1.15em; }
+.mc-rail .tok.mat { font-size: 1.25em; }
 .mc-start { writing-mode: vertical-rl; transform: rotate(180deg); color: var(--paper); font-weight: 700; font-size: 1em; letter-spacing: 0.1em; text-transform: uppercase; margin-top: 0.4em; }
 .mc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0.6em 0.6em 0.4em; gap: 0.4em; }
 .mc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.4em; }
@@ -165,7 +170,7 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
 .mc-foot { display: flex; align-items: center; justify-content: space-between; padding: 0.4em 0.6em 0.5em 0.5em; min-height: 3.4em; }
 .sac { display: inline-flex; align-items: center; gap: 0.3em; padding: 0.25em 0.4em 0.25em 0.35em; border-radius: 0.7em; background: var(--gold); color: var(--ink); }
 .sac .ico { width: 1.5em; height: 1.5em; }
-.sac .tok.mat { width: 2em; height: 2em; font-size: 1.25em; border-width: 0.12em; }
+.sac .tok.mat { width: 2.1em; height: 2.1em; font-size: 1.25em; }
 
 /* Dos de la pioche */
 .mc.back {

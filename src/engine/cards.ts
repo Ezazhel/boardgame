@@ -129,19 +129,9 @@ const BY_FAMILY: [Family, Def[]][] = [
   ['croix', CROIX],
 ];
 
-/**
- * Le dos d'une carte : chaque famille a 3 dos de chaque matériau,
- * et une carte sur 6 a un dos double (« X / Y »).
- */
+/** Le morceau qu'une carte donne quand on la sacrifie : un seul, et chaque famille a 5 cartes de chaque morceau. */
 function backFor(index: number): Material[] {
-  // Une carte sur 6 a un dos double ; ils tournent sur les 4 matériaux.
-  if (index % 6 === 5) {
-    const k = Math.floor(index / 6);
-    return [MATERIALS[k % 4], MATERIALS[(k + 1) % 4]];
-  }
-  // Les dos simples tournent aussi, en sautant les doubles.
-  const singlesBefore = index - Math.floor((index + 1) / 6);
-  return [MATERIALS[singlesBefore % 4]];
+  return [MATERIALS[index % 4]];
 }
 
 /** Frayeur d'un monstre : 1 pour un coût de 1-2, 2 pour 3, 3 pour 4. */

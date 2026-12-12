@@ -150,7 +150,8 @@ const rules = () => `<ul>
   <li>L’enfant qui attend depuis le plus longtemps prend 1 🏆 par tour de table (${SETUP.waitingTrophiesMax} au plus).</li>
   <li>Fin : <b>${SETUP.sameKindToEnd} enfants d’une sorte</b> ou <b>un de chaque sorte</b> (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}), plus d’enfants, ou réserve de 🏆 vide. En multi, on finit le tour de table.</li>
   <li>Score = enfants + points des monstres + collection + 🏆.</li>
-</ul>`;
+</ul>
+<p class="muted">Icônes des morceaux : game-icons.net (CC BY 3.0) — Delapouite, Lorc.</p>`;
 
 function renderGame(g: Game) {
   const p = myTurn() ? g.pending : null;

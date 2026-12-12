@@ -39,6 +39,14 @@ describe('deck', () => {
     for (const c of deck) expect(c.cost.length).toBeLessThanOrEqual(4);
   });
 
+  it('chaque carte donne un seul morceau ; 5 de chaque morceau par famille', () => {
+    const deck = buildDeck();
+    for (const c of deck) expect(c.back, c.name).toHaveLength(1);
+    for (const f of ['rond', 'triangle', 'carre', 'croix'])
+      for (const m of ['corps', 'tete', 'main', 'pied'])
+        expect(deck.filter((c) => c.family === f && c.back[0] === m)).toHaveLength(5);
+  });
+
   it('un seul pouvoir : la version renforcée de l’action de sa famille', () => {
     for (const c of buildDeck()) expect(effectAction(c.effect), c.name).toBe(FAMILY_ACTION[c.family]);
   });
@@ -52,11 +60,6 @@ describe('paiement', () => {
 
   it('échoue sans le bon matériau', () => {
     expect(findPayment(['main'], [res(1, 'corps')], rulesFrom([]))).toBeNull();
-  });
-
-  it('un dos double paie l’un ou l’autre, mais on garde les doubles si possible', () => {
-    const p = findPayment(['tete'], [res(1, 'corps', 'tete'), res(2, 'tete')], rulesFrom([]));
-    expect(p?.used.map((c) => c.id)).toEqual([2]);
   });
 
   it('substitution', () => {

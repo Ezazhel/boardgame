@@ -3,7 +3,7 @@
 Jouer en ligne : https://ezazhel.github.io/monsters/ (solo, ou salle pair-à-pair entre amis).
 
 Jeu de cartes engine-building : on assemble des monstres à partir de morceaux, puis on les envoie effrayer des enfants.
-Chaque carte est un monstre, et donne un morceau quand on la sacrifie (🫀 Corps, 💀 Tête, 🦶 Pied, ✋ Main, ou un double « X / Y »).
+Chaque carte est un monstre, et donne un morceau quand on la sacrifie (Corps, Tête, Main ou Pied : un seul par carte).
 
 ## Lancer
 
@@ -63,3 +63,7 @@ Chaque monstre créé donne une action de plus. À ton tour, fais **une** action
   puis chaque joueur diffuse ses commandes, que tous rejouent dans le même ordre. Connexion WebRTC via
   [Trystero](https://github.com/dmotz/trystero) (signalisation par relais Nostr publics, aucun serveur à héberger).
 - Déploiement : `.github/workflows/deploy.yml` publie sur GitHub Pages à chaque push sur `main`.
+
+## Crédits
+
+Icônes des morceaux : [game-icons.net](https://game-icons.net), licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) — Delapouite (Muscular torso), Lorc (Skull crack, Hand, Footprint).
