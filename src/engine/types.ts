@@ -32,7 +32,8 @@ export type Effect =
   /** Piocher : +cards cartes. */
   | { kind: 'piocher'; cards: number }
   /** Envoyer en mission : +fear Frayeur pour l'équipe. */
-  | { kind: 'envoyer'; fear: number }
+  /** Mission : +Frayeur, et/ou un symbole (famille ou morceau) qui compte pour la phobie de l'enfant. */
+  | { kind: 'envoyer'; fear: number; symbol?: Trait }
   /** Créer : un matériau `from` peut payer un `to` ('*' = n'importe lequel). */
   | { kind: 'substitute'; from: Material; to: Material | '*' }
   /** Créer : ignorer un matériau du coût ('*' = au choix). */
@@ -123,4 +124,6 @@ export interface Child {
   points: number;
   /** 🏆 posés dessus tant qu'il attend dans la rivière : on les gagne en l'effrayant. */
   trophies: number;
+  /** Une fois effrayé : les monstres de l'équipe, bloqués sous lui (ils comptent au score). */
+  team: Card[];
 }

@@ -212,3 +212,4 @@ button.capture { background: #e8dcc4; }
 .card.child.mini { min-height: 0; }
 .card.back.deck { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
 .card.child .pts { background: #8a5cc2; color: #fff; }
+.card.child .locked { font-size: 11px; margin-top: 6px; border-top: 1px dashed #8a5cc2; padding-top: 4px; }

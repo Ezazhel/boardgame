@@ -7,6 +7,16 @@ import { CHILD_KINDS, FAMILIES, MATERIALS } from './types.ts';
 const R = (draw: number, keep: number): Effect => ({ kind: 'piocher', cards: draw + keep >= 3 ? 2 : 1 });
 // Anciennes valeurs Fouiller (regardée, prise) → Envoyer +1 à +3 Frayeur.
 const F = (look: number, take: number): Effect => ({ kind: 'envoyer', fear: Math.min(3, Math.max(1, look + take)) });
+/** Actif des Goules : un symbole pour la phobie de l'enfant (et parfois un peu de Frayeur). */
+const Y = (symbol: Material | Family, fear = 0): Effect => ({
+  kind: 'envoyer',
+  fear,
+  symbol: (MATERIALS as readonly string[]).includes(symbol)
+    ? { kind: 'material', material: symbol as Material }
+    : { kind: 'family', family: symbol as Family },
+});
+/** Actif des Goules : de la Frayeur. */
+const Fe = (fear: number): Effect => ({ kind: 'envoyer', fear });
 const S = (from: Material, to: Material | '*'): Effect => ({ kind: 'substitute', from, to });
 const I = (material: Material | '*'): Effect => ({ kind: 'ignore', material });
 const D = (from: DrawSource): Effect => ({ kind: 'buildDraw', from });
@@ -56,28 +66,28 @@ const ROND: Def[] = [
   ['Roi des Rats', 'TTMM', P(5), Z(1), R(3, 1)],
 ];
 
-/** ▲ Triangle — Goules. Actif sur Fouiller ; passifs sur Ramasser / Créer / Repos. */
+/** ▲ Triangle — Goules. Actif : Mission, elles restent en retrait et donnent un symbole ou de la Frayeur. */
 const TRIANGLE: Def[] = [
-  ['Goule Pâle', 'C', P(1), R(1, 0), F(1, 0)],
-  ['Fossoyeur', 'P', P(1), T({ on: 'draw', material: 'tete' }), F(1, 0)],
-  ['Ver de Caveau', 'X', P(0), R(1, 0), F(1, 0)],
-  ['Taupe Nécrophage', 'PP', P(1), S('corps', 'pied'), F(1, 1)],
-  ['Creuse-Tombe', 'CM', P(1), D('pioche'), F(2, 1)],
-  ['Rôdeur des Tombes', 'XX', P(1), Z(1), F(1, 1)],
-  ["Liseur d'Épitaphes", 'TTM', P(2), Z(0, 1), F(1, 1)],
-  ['Exhumeur', 'CTP', P(2), T({ on: 'buildMaterial', material: 'corps' }), F(1, 1)],
-  ['Veuve Grise', 'TPX', P(2), S('main', 'tete'), F(1, 1)],
-  ['Archiviste Mort', 'CTTM', P(4), I('tete'), F(2, 2)],
-  ['Spectre Curieux', 'TPPM', P(4), T({ on: 'buildFamily', family: 'rond' }, 2), F(1, 1)],
-  ['Grande Goule', 'CCTM', P(5), Z(2), F(3, 2)],
-  ['Larve Blême', 'T', P(1), Z(1), F(1, 0)],
-  ['Chauve-Souris', 'M', P(1), T({ on: 'draw', material: 'corps' }), F(1, 0)],
-  ['Pilleur de Linceuls', 'TP', P(1), R(1, 0), F(1, 1)],
-  ['Rat de Bibliothèque', 'MX', P(1), S('pied', '*'), F(1, 0)],
-  ['Croque-Mort', 'CCT', P(2), T({ on: 'buildFamily', family: 'croix' }), F(2, 1)],
-  ['Pleureuse', 'PMM', P(2), Z(1), F(1, 1)],
-  ['Nécrophage Ancien', 'CTPP', P(4), R(1, 1), F(2, 1)],
-  ['Reine des Goules', 'TTPM', P(5), T({ on: 'buildFamily', family: 'triangle' }, 2), F(2, 2)],
+  ['Goule Pâle', 'C', P(1), R(1, 0), Y('corps')],
+  ['Fossoyeur', 'P', P(1), T({ on: 'draw', material: 'tete' }), Y('pied')],
+  ['Ver de Caveau', 'X', P(0), R(1, 0), Y('rond')],
+  ['Taupe Nécrophage', 'PP', P(1), S('corps', 'pied'), Fe(2)],
+  ['Creuse-Tombe', 'CM', P(1), D('pioche'), Y('carre', 1)],
+  ['Rôdeur des Tombes', 'XX', P(1), Z(1), Fe(2)],
+  ["Liseur d'Épitaphes", 'TTM', P(2), Z(0, 1), Y('tete', 1)],
+  ['Exhumeur', 'CTP', P(2), T({ on: 'buildMaterial', material: 'corps' }), Fe(2)],
+  ['Veuve Grise', 'TPX', P(2), S('main', 'tete'), Y('main', 1)],
+  ['Archiviste Mort', 'CTTM', P(4), I('tete'), Fe(3)],
+  ['Spectre Curieux', 'TPPM', P(4), T({ on: 'buildFamily', family: 'rond' }, 2), Y('triangle', 2)],
+  ['Grande Goule', 'CCTM', P(5), Z(2), Fe(4)],
+  ['Larve Blême', 'T', P(1), Z(1), Y('tete')],
+  ['Chauve-Souris', 'M', P(1), T({ on: 'draw', material: 'corps' }), Y('main')],
+  ['Pilleur de Linceuls', 'TP', P(1), R(1, 0), Y('triangle')],
+  ['Rat de Bibliothèque', 'MX', P(1), S('pied', '*'), Y('carre')],
+  ['Croque-Mort', 'CCT', P(2), T({ on: 'buildFamily', family: 'croix' }), Fe(3)],
+  ['Pleureuse', 'PMM', P(2), Z(1), Y('pied', 1)],
+  ['Nécrophage Ancien', 'CTPP', P(4), R(1, 1), Y('rond', 2)],
+  ['Reine des Goules', 'TTPM', P(5), T({ on: 'buildFamily', family: 'triangle' }, 2), Fe(4)],
 ];
 
 /** ■ Carré — Golems. Actif sur Créer ; passifs sur Ramasser / Fouiller / Repos. */
@@ -195,6 +205,7 @@ export function buildChildren(): Child[] {
         : { kind: 'material', material: MATERIALS[((k - 1) / 2) % 4] };
     // Chaque groupe de 4 enfants a une sorte de chaque : 9 par sorte, Frayeurs bien réparties.
     const kind = CHILD_KINDS[(id + Math.floor(id / 4)) % 4];
-    return { id, name: CHILD_NAMES[id], kind, fear, trait, points: fear - 1 + (trait ? 1 : 0), trophies: 0 };
+    // Une équipe ne revient pas : la Frayeur demandée est un cran sous les points rapportés.
+    return { id, name: CHILD_NAMES[id], kind, fear: fear - 1, trait, points: fear - 1 + (trait ? 1 : 0), trophies: 0, team: [] };
   });
 }

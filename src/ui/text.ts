@@ -1,4 +1,4 @@
-import type { ActionId, Child, ChildKind, CostSlot, DrawSource, Effect, Family, Material, TrophyWhen } from '../engine/types.ts';
+import type { ActionId, Child, ChildKind, Trait, CostSlot, DrawSource, Effect, Family, Material, TrophyWhen } from '../engine/types.ts';
 
 export const MAT_ICON: Record<CostSlot, string> = { corps: '🫀', tete: '💀', pied: '🦶', main: '✋', any: '❔' };
 export const MAT_NAME: Record<CostSlot, string> = {
@@ -36,7 +36,7 @@ export function effectText(e: Effect): string {
     case 'piocher':
       return `Piocher : +${e.cards} carte${e.cards > 1 ? 's' : ''}`;
     case 'envoyer':
-      return `Mission : +${e.fear} 😱`;
+      return `Mission${e.symbol ? ` : compte comme ${symbolText(e.symbol)}` : ''}${e.fear ? `${e.symbol ? ',' : ' :'} +${e.fear} 😱` : ''}`;
     case 'substitute':
       return `Créer : ${MAT_ICON[e.from]} peut remplacer ${mat(e.to)}`;
     case 'ignore':
@@ -64,6 +64,8 @@ function trophyWhenText(w: TrophyWhen): string {
 }
 
 /** Ce qui terrifie un enfant, en plus de la Frayeur : « a peur des ▲ », « un 💀 dans l'équipe ». */
+export const symbolText = (t: Trait): string => (t.kind === 'family' ? `${FAM_ICON[t.family]} ${FAM_NAME[t.family]}` : MAT_ICON[t.material]);
+
 export function traitText(c: Child): string {
   const t = c.trait;
   if (!t) return '';

@@ -4,6 +4,7 @@ import { makeRng, shuffle } from './rng.ts';
 import {
   ACTION_FAMILY,
   CHILD_KINDS,
+  FAMILIES,
   FAMILY_ACTION,
   type ActionId,
   type Card,
@@ -12,6 +13,7 @@ import {
   type DrawSource,
   type Effect,
   type Monster,
+  type Trait,
   type TrophyWhen,
 } from './types.ts';
 
@@ -33,10 +35,8 @@ export const BASE = {
 export const SETUP = {
   /** Cartes en main par joueur. Chaque carte est un monstre… et le morceau qu'on obtient en la sacrifiant. */
   hand: 5,
-  /** Un joueur a effrayé ce nombre d'enfants de la même sorte : la partie s'arrête. */
-  sameKindToEnd: 4,
-  /** … ou ce nombre de séries complètes (un enfant de chaque sorte). */
-  setsToEnd: 2,
+  /** Un joueur a effrayé ce nombre d'enfants de la même sorte (ou un de chaque sorte) : la partie s'arrête. */
+  sameKindToEnd: 3,
   /** Réserve de trophées 🏆 par joueur : vide, la partie s'arrête. */
   trophiesPerPlayer: 12,
   /** 🏆 au plus sur l'enfant qui attend. */
@@ -44,20 +44,20 @@ export const SETUP = {
 } as const;
 
 /**
- * Collection façon Wild Space :
- * - série identique : dans une même sorte, le 3e enfant et chacun des suivants rapportent `same` ;
- * - série complète : chaque série d'un enfant de chaque sorte rapporte `set` (cumulable).
+ * Collection des monstres (créés ou bloqués sous les enfants), façon Wild Space :
+ * - série identique : dans une même famille, le 3e monstre et chacun des suivants rapportent `same` ;
+ * - série complète : chaque série d'un monstre de chaque famille (● ▲ ■ ✚) rapporte `set` (cumulable).
  */
-export const COLLECTION = { sameFrom: 3, same: 2, set: 5 };
+export const COLLECTION = { sameFrom: 3, same: 1, set: 3 };
 
-/** Nombre d'enfants de chaque sorte. */
-export const kindCounts = (kids: Child[]): number[] => CHILD_KINDS.map((k) => kids.filter((c) => c.kind === k).length);
-/** Séries complètes (un enfant de chaque sorte). */
-export const setsOf = (kids: Child[]): number => Math.min(...kindCounts(kids));
-/** Points de collection de ces enfants. */
-export function collectionScore(kids: Child[]): number {
-  const same = kindCounts(kids).reduce((s, n) => s + Math.max(0, n - COLLECTION.sameFrom + 1), 0);
-  return same * COLLECTION.same + setsOf(kids) * COLLECTION.set;
+/** Nombre de monstres de chaque famille. */
+export const familyCounts = (cards: Card[]): number[] => FAMILIES.map((f) => cards.filter((c) => c.family === f).length);
+/** Séries complètes (un monstre de chaque famille). */
+export const setsOf = (cards: Card[]): number => Math.min(...familyCounts(cards));
+/** Points de collection de ces monstres. */
+export function collectionScore(cards: Card[]): number {
+  const same = familyCounts(cards).reduce((s, n) => s + Math.max(0, n - COLLECTION.sameFrom + 1), 0);
+  return same * COLLECTION.same + setsOf(cards) * COLLECTION.set;
 }
 const KIND_PLURAL: Record<ChildKind, string> = {
   gourmand: 'gourmands',
@@ -78,10 +78,12 @@ export function trophyFires(when: TrophyWhen, built?: Card, drawn: Card[] = []):
   }
 }
 
-/** L'équipe remplit-elle le trait de l'enfant ? */
-export function traitMet(child: Child, team: Card[]): boolean {
+/** L'équipe (ou un symbole donné par une Goule) remplit-elle la phobie de l'enfant ? */
+export function traitMet(child: Child, team: Card[], symbols: Trait[] = []): boolean {
   const t = child.trait;
   if (!t) return true;
+  if (symbols.some((s) => (s.kind === 'family' ? t.kind === 'family' && s.family === t.family : t.kind === 'material' && s.material === t.material)))
+    return true;
   return t.kind === 'family'
     ? team.some((c) => c.family === t.family)
     : team.some((c) => c.cost.includes(t.material));
@@ -184,26 +186,26 @@ export class Game {
   childScoreOf(i: number): number {
     return this.players[i].children.reduce((s, c) => s + c.points, 0);
   }
-  /** Points des monstres créés (selon leur coût). */
+  /** Tous les monstres d'un joueur : en jeu, et bloqués sous les enfants effrayés. */
+  monstersOf(i: number): Card[] {
+    const p = this.players[i];
+    return [...p.tableau.map((m) => m.card), ...p.children.flatMap((c) => c.team)];
+  }
+  /** Points des monstres (selon leur coût), y compris ceux bloqués sous les enfants. */
   monsterScoreOf(i: number): number {
-    return this.players[i].tableau.reduce((s, m) => s + m.card.points, 0);
+    return this.monstersOf(i).reduce((s, c) => s + c.points, 0);
   }
-  /** Sortes d'enfants différentes effrayées. */
-  kindsOf(i: number): number {
-    return new Set(this.players[i].children.map((c) => c.kind)).size;
-  }
-  /** Bonus de collection : 1 / 2 / 3 / 4 sortes différentes rapportent 0 / 1 / 3 / 6. */
+  /** Bonus de collection des monstres (familles). */
   collectionOf(i: number): number {
-    return collectionScore(this.players[i].children);
+    return collectionScore(this.monstersOf(i));
   }
   scoreOf(i: number): number {
     return this.childScoreOf(i) + this.collectionOf(i) + this.monsterScoreOf(i) + this.players[i].trophies;
   }
-  /** Ce joueur déclenche la fin : 3 enfants d'une même sorte, ou un de chaque sorte. Sinon null. */
+  /** Ce joueur déclenche la fin (façon Zenith) : N enfants d'une même sorte, ou un de chaque sorte. Sinon null. */
   collectionEnd(i: number): string | null {
     const kids = this.players[i].children;
-    const sets = setsOf(kids);
-    if (sets >= SETUP.setsToEnd) return `${sets} séries complètes`;
+    if (CHILD_KINDS.every((k) => kids.some((c) => c.kind === k))) return 'un enfant de chaque sorte';
     for (const k of CHILD_KINDS)
       if (kids.filter((c) => c.kind === k).length >= SETUP.sameKindToEnd) return `${SETUP.sameKindToEnd} enfants ${KIND_PLURAL[k]}`;
     return null;
@@ -217,7 +219,7 @@ export class Game {
       this.deck.length +
       this.river.length +
       this.graveyard.length +
-      this.players.reduce((n, p) => n + p.hand.length + p.tableau.length, 0)
+      this.players.reduce((n, p) => n + p.hand.length + p.tableau.length + p.children.reduce((k, c) => k + c.team.length, 0), 0)
     );
   }
 
@@ -252,7 +254,12 @@ export class Game {
     return n;
   }
 
-  /** Frayeur ajoutée à la mission par les passifs et l'actif de la Goule qui mène. */
+  /** Symboles donnés à la mission par la Goule activée. */
+  envoyerSymbols(monsterId?: number): Trait[] {
+    return this.effects(monsterId).flatMap((e) => (e.kind === 'envoyer' && e.symbol ? [e.symbol] : []));
+  }
+
+  /** Frayeur ajoutée à la mission par les passifs et l'actif de la Goule activée. */
   envoyerBonus(monsterId?: number): number {
     let n = 0;
     for (const e of this.effects(monsterId)) if (e.kind === 'envoyer') n += e.fear;
@@ -336,14 +343,14 @@ export class Game {
     return pay && pay.used.length === chosen.length ? pay : null;
   }
 
-  /** L'équipe : les monstres choisis, plus la Goule activée qui la mène. */
+  /** L'équipe : les monstres choisis. La Goule activée reste en retrait : elle n'en fait pas partie. */
   team(ids: number[], monsterId?: number): Monster[] {
     const all = new Set(ids);
-    if (monsterId !== undefined) all.add(monsterId);
+    if (monsterId !== undefined) all.delete(monsterId);
     return this.tableau.filter((m) => all.has(m.card.id));
   }
 
-  /** Frayeur d'une équipe : Frayeur de ses monstres + bonus des passifs et de la Goule qui mène. */
+  /** Frayeur d'une équipe : Frayeur de ses monstres + bonus des passifs et de la Goule activée. */
   teamFear(ids: number[], monsterId?: number): number {
     return this.team(ids, monsterId).reduce((s, m) => s + m.card.fear, 0) + this.envoyerBonus(monsterId);
   }
@@ -359,12 +366,13 @@ export class Game {
       const m = this.monster(id);
       if (!m) return 'Monstre inconnu.';
       if (!this.isReady(m)) return `${m.card.name} est épuisé.`;
+      if (id === p.monsterId) return `${m.card.name} reste en retrait : elle ne part pas en mission.`;
     }
     const team = this.team(ids, p.monsterId);
     if (!team.length) return 'Il faut au moins un monstre.';
     const fear = this.teamFear(ids, p.monsterId);
     if (fear < child.fear) return `Frayeur ${fear} / ${child.fear} : pas assez effrayant.`;
-    if (!traitMet(child, team.map((m) => m.card))) return 'Il manque ce qui terrifie cet enfant.';
+    if (!traitMet(child, team.map((m) => m.card), this.envoyerSymbols(p.monsterId))) return 'Il manque ce qui terrifie cet enfant.';
     return null;
   }
 
@@ -385,7 +393,7 @@ export class Game {
         return;
       }
       case 'envoyer':
-        // La Goule activée n'est épuisée qu'au départ de la mission (elle en fait partie).
+        // La Goule activée n'est épuisée qu'au départ de la mission (elle reste en retrait).
         this.pending = { type: 'envoyer', monsterId };
         return;
       case 'creer':
@@ -440,23 +448,32 @@ export class Game {
     else this.endTurn();
   }
 
-  /** Envoyer : l'équipe part effrayer l'enfant ; tous ses monstres sont épuisés. */
+  /**
+   * Envoyer : l'équipe part effrayer l'enfant et ne revient pas : ses monstres restent bloqués
+   * sous l'enfant (ils comptent au score). La Goule activée reste en retrait, épuisée.
+   */
   send(childId: number, ids: number[]): void {
     const why = this.whyNotSend(childId, ids);
     if (why) throw new Error(why);
     const p = this.pending as { type: 'envoyer'; monsterId?: number };
     const team = this.team(ids, p.monsterId);
     const fear = this.teamFear(ids, p.monsterId);
-    for (const m of team) m.exhausted = true;
+    if (p.monsterId !== undefined) this.use(p.monsterId);
     const child = this.kidRiver.splice(
       this.kidRiver.findIndex((k) => k.id === childId),
       1,
     )[0];
+    child.team = team.map((m) => m.card);
+    this.tableau = this.tableau.filter((m) => !team.includes(m));
     this.me.children.push(child);
     this.me.trophies += child.trophies;
     this.refillKids();
     const bonus = child.trophies ? `, +${child.trophies} 🏆 (il attendait)` : '';
-    this.say(`${team.map((m) => m.card.name).join(' + ')} ${team.length > 1 ? 'effraient' : 'effraie'} ${child.name} (Frayeur ${fear}) : +${child.points}${bonus}.`);
+    const lead = p.monsterId === undefined ? '' : ` (menés par ${this.monster(p.monsterId)!.card.name})`;
+    this.say(
+      `${team.map((m) => m.card.name).join(' + ')}${lead} ${team.length > 1 ? 'effraient' : 'effraie'} ${child.name} (Frayeur ${fear}) : +${child.points}${bonus}. ` +
+        `${team.length > 1 ? 'Ils restent bloqués' : 'Il reste bloqué'} sous l’enfant.`,
+    );
     this.endTurn();
   }
 

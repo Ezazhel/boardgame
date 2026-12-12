@@ -1,9 +1,9 @@
 import './style.css';
 import { apply, type Command } from './engine/commands.ts';
-import { BASE, COLLECTION, Game, SETUP, setsOf } from './engine/game.ts';
-import { ACTION_FAMILY, ACTIONS, CHILD_KINDS, type ActionId, type Card, type Child, type Monster } from './engine/types.ts';
+import { BASE, COLLECTION, Game, SETUP, familyCounts, setsOf } from './engine/game.ts';
+import { ACTION_FAMILY, ACTIONS, CHILD_KINDS, FAMILIES, type ActionId, type Card, type Child, type Monster } from './engine/types.ts';
 import { Net, newRoomCode, type Seat } from './net.ts';
-import { ACTION_NAME, FAM_ICON, FAM_NAME, KIND_ICON, KIND_NAME, MAT_ICON, MAT_NAME, backText, effectText, traitText } from './ui/text.ts';
+import { ACTION_NAME, FAM_ICON, FAM_NAME, KIND_ICON, KIND_NAME, MAT_ICON, MAT_NAME, backText, effectText, symbolText, traitText } from './ui/text.ts';
 
 const app = document.getElementById('app')!;
 const newSeed = () => Math.floor(Math.random() * 1_000_000);
@@ -69,7 +69,9 @@ function actionValue(g: Game, a: ActionId, monsterId?: number): string {
   if (a === 'piocher') return `prends ${g.piocherStats(monsterId)} carte(s)`;
   if (a === 'envoyer') {
     const b = g.envoyerBonus(monsterId);
-    return monsterId === undefined ? `une équipe prête${b ? `, +${b} 😱` : ''}` : `mène l’équipe, +${b} 😱`;
+    const sym = g.envoyerSymbols(monsterId).map(symbolText);
+    const extra = [...sym.map((x) => `compte comme ${x}`), ...(b ? [`+${b} 😱`] : [])].join(', ');
+    return monsterId === undefined ? `une équipe prête${extra ? `, ${extra}` : ''}` : `reste en retrait${extra ? `, ${extra}` : ''}`;
   }
   if (a === 'creer') return 'sacrifie des cartes';
   const s = g.reposStats(monsterId);
@@ -113,7 +115,8 @@ function pendingZone(g: Game): string {
     const team = g.team([...selected], p.monsterId).map((m) => m.card.name);
     return `<section class="pending">
       <h3>Envoyer en mission${by} : coche ton équipe dans « Mes monstres », puis choisis l’enfant ↑</h3>
-      <p>Équipe : ${team.join(' + ') || 'personne'} · Frayeur <b>${fear}</b></p>
+      <p>Équipe : ${team.join(' + ') || 'personne'} · Frayeur <b>${fear}</b>${g.envoyerSymbols(p.monsterId).length ? ` · compte comme ${g.envoyerSymbols(p.monsterId).map(symbolText).join(', ')}` : ''}
+        — <b>attention</b> : l’équipe ne revient pas, elle reste bloquée sous l’enfant (ses points comptent toujours).</p>
       <button data-act="cancel">Annuler</button>
     </section>`;
   }
@@ -162,7 +165,7 @@ function monsterCell(g: Game, m: Monster): string {
   if (!myTurn()) return front(m.card, { exhausted: m.exhausted });
   const p = g.pending;
   if (p?.type === 'envoyer') {
-    if (m.card.id === p.monsterId) return front(m.card, { cls: 'chosen', extra: '<div class="paywith">mène l’équipe</div>' });
+    if (m.card.id === p.monsterId) return front(m.card, { cls: 'chosen', extra: '<div class="paywith">reste en retrait</div>' });
     if (m.exhausted) return front(m.card, { exhausted: true });
     const on = selected.has(m.card.id);
     return front(m.card, {
@@ -216,7 +219,7 @@ function endDialog(g: Game): string {
     const p = g.players[i];
     return `<table class="breakdown">${p.children
       .map((k) => `<tr><td>${KIND_ICON[k.kind]} ${k.name}</td><td>😱 ${k.fear}${k.trait ? ` · ${traitText(k)}` : ''}</td><td><b>${k.points}</b></td></tr>`)
-      .join('')}<tr><td>🎨 Collection</td><td>${setsOf(g.players[i].children)} série(s) complète(s)</td><td><b>${g.collectionOf(i)}</b></td></tr>
+      .join('')}<tr><td>🎨 Collection</td><td>${familyCounts(g.monstersOf(i)).map((n, f) => `${FAM_ICON[FAMILIES[f]]}${n}`).join(' ')} · ${setsOf(g.monstersOf(i))} série(s)</td><td><b>${g.collectionOf(i)}</b></td></tr>
       <tr><td>👾 Monstres</td><td>${p.tableau.length} créé(s)</td><td><b>${g.monsterScoreOf(i)}</b></td></tr>
       <tr><td>🏆 Trophées</td><td></td><td><b>${p.trophies}</b></td></tr></table>`;
   };
@@ -256,7 +259,7 @@ function renderGame(g: Game) {
       ${turnInfo}
       <span>Tour <b>${g.round}</b></span>
       <span>Score <b>${g.scoreOf(seat)}</b></span>
-      <span title="Enfants effrayés par sorte : ${SETUP.sameKindToEnd} d'une sorte, ou ${SETUP.setsToEnd} séries complètes, termine la partie">🧒 ${kidsLine(mine.children)}</span>
+      <span title="Enfants effrayés par sorte : ${SETUP.sameKindToEnd} d'une sorte, ou un de chaque, termine la partie">🧒 ${kidsLine(mine.children)}</span>
       <span title="Tes trophées / restant dans la réserve">🏆 ${mine.trophies} · réserve <b>${g.trophyPool}</b></span>
       <button data-act="home">Accueil</button>
     </div>
@@ -306,7 +309,9 @@ function renderGame(g: Game) {
 
   ${
     mine.children.length
-      ? `<section class="zone"><h2>Enfants effrayés <small>${g.childScoreOf(seat)} pts</small></h2><div class="row">${mine.children.map((k) => childCard(k, '', 'mini')).join('')}</div></section>`
+      ? `<section class="zone"><h2>Enfants effrayés <small>${g.childScoreOf(seat)} pts · les monstres envoyés restent bloqués dessous</small></h2><div class="row">${mine.children
+          .map((k) => childCard(k, `<div class="locked">${k.team.map((c) => `${FAM_ICON[c.family]} ${c.name}${c.points ? ` (${c.points} pt)` : ''}`).join('<br>')}</div>`, 'mini'))
+          .join('')}</div></section>`
       : ''
   }
 
@@ -318,13 +323,14 @@ function renderGame(g: Game) {
       <li><b>Main unique</b> : chaque carte est un monstre, et porte le <b>morceau ✂</b> qu’elle donne si tu la sacrifies.</li>
       <li><b>● Piocher</b> : prends ${BASE.piocher} cartes, une à une, dans la pioche (cachée), la rivière de monstres, ou sur le dessus du cimetière.</li>
       <li><b>■ Créer</b> : un monstre de ta main ou de la rivière, payé en <b>sacrifiant</b> d’autres cartes de ta main (elles vont au cimetière, face visible). <b>2 cartes quelconques</b> valent 1 morceau qui te manque.</li>
-      <li><b>▲ Envoyer</b> : choisis une équipe de monstres <b>prêts</b>. Si sa Frayeur 😱 atteint celle d’un enfant de la rivière (et qu’elle a ce qui le terrifie), tu le prends. Toute l’équipe est <b>épuisée</b>. Une Goule activée mène l’équipe et ajoute son bonus.</li>
+      <li><b>▲ Envoyer</b> : choisis une équipe de monstres <b>prêts</b>. Si sa Frayeur 😱 atteint celle d’un enfant de la rivière (et qu’elle a ce qui le terrifie), tu le prends. L’équipe <b>ne revient pas</b> : elle reste bloquée sous l’enfant (ses points comptent en fin de partie). Une Goule activée <b>reste en retrait</b> (épuisée) et donne un symbole pour la phobie ou de la Frayeur : de quoi économiser tes monstres.</li>
       <li>Un monstre épuisé perd son <b>passif</b> jusqu’au repos. L’activer, l’envoyer, ou garder son passif ?</li>
       <li><b>✚ Se reposer</b> : tes monstres redeviennent prêts, prends ${BASE.reposCards} carte, puis redescends à <b>${BASE.handLimit} cartes</b>. Un Dormeur activé pour se reposer n’est pas épuisé.</li>
-      <li>4 sortes d’enfants : ${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}. <b>Collection</b> (façon Wild Space) : dans une même sorte, le ${COLLECTION.sameFrom}e enfant et chacun des suivants rapportent <b>+${COLLECTION.same}</b> ; chaque <b>série complète</b> (un enfant de chaque sorte) rapporte <b>+${COLLECTION.set}</b>.</li>
+      <li>4 sortes d’enfants : ${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}.</li>
+      <li><b>Collection de monstres</b> (créés ou bloqués sous les enfants) : dans une même famille, le ${COLLECTION.sameFrom}e monstre et chacun des suivants rapportent <b>+${COLLECTION.same}</b> ; chaque <b>série complète</b> (● ▲ ■ ✚) rapporte <b>+${COLLECTION.set}</b>.</li>
       <li>À chaque tour de table, l’enfant qui attend depuis le plus longtemps (à gauche) prend <b>1 🏆</b> (${SETUP.waitingTrophiesMax} au plus, hors réserve) : celui qui l’effraie les gagne.</li>
-      <li>Fin quand un joueur a effrayé <b>${SETUP.sameKindToEnd} enfants d’une même sorte</b> ou <b>${SETUP.setsToEnd} séries complètes</b>, que la pile d’enfants est vide, ou que la réserve de 🏆 est vide. En multi, on finit le tour de table.</li>
-      <li>Score = enfants + collection + monstres créés (0 à 3 pts selon le coût) + 🏆.</li>
+      <li>Fin quand un joueur a effrayé <b>${SETUP.sameKindToEnd} enfants d’une même sorte</b> ou <b>un de chaque sorte</b>, que la pile d’enfants est vide, ou que la réserve de 🏆 est vide. En multi, on finit le tour de table.</li>
+      <li>Score = enfants + monstres (0 à 3 pts selon le coût, bloqués compris) + collection de monstres + 🏆.</li>
     </ul>
   </details>
 

@@ -40,7 +40,7 @@ function trophyPotential(card: Card): number {
 function powerValue(card: Card): number {
   let v = 0;
   for (const e of effectsOf(card)) {
-    if (e.kind === 'envoyer') v += e.fear * 1.2;
+    if (e.kind === 'envoyer') v += e.fear * 1.2 + (e.symbol ? 1.2 : 0);
     if (e.kind === 'piocher') v += e.cards;
     if (e.kind === 'substitute' || e.kind === 'ignore' || e.kind === 'buildDraw') v += 0.8;
     if (e.kind === 'rest') v += e.draw * 0.5;
@@ -53,7 +53,9 @@ function cardValue(game: Game, card: Card, persona: Persona): number {
   const n = card.cost.length;
   // Au-delà de 7 ouvriers, un de plus sert moins.
   const crowd = Math.max(0, game.tableau.length - 6) * 0.8;
-  const base = card.fear * 2 + card.points * 1.5 + powerValue(card) - crowd;
+  const mine = game.monstersOf(game.current);
+  const collection = collectionScore([...mine, card]) - collectionScore(mine);
+  const base = card.fear * 2 + card.points * 1.5 + collection * 1.5 + powerValue(card) - crowd;
   switch (persona) {
     case 'glouton':
       return base * (3 / (n + 1)) + card.fear;
@@ -114,31 +116,36 @@ interface Mission {
   score: number;
 }
 
+/** Ce qu'on perd en envoyant ce monstre : il ne revient pas (ses points restent, ses pouvoirs partent). */
+const lossOf = (card: Card) => powerValue(card) + 0.5;
+
 /**
- * L'équipe la plus économe pour cet enfant : on prend d'abord un monstre qui remplit
- * le trait, puis les plus effrayants, puis on retire ceux qui ne servent à rien.
+ * L'équipe la plus économe pour cet enfant : on prend d'abord un monstre qui remplit la phobie
+ * (si la Goule activée ne la donne pas), puis les plus rentables (Frayeur / perte),
+ * puis on retire ceux qui ne servent à rien. La Goule activée reste en retrait.
  */
 function teamFor(game: Game, child: Child, by?: number): number[] | null {
-  const lead = by === undefined ? undefined : game.monster(by);
   const pool = game.ready.filter((m) => m.card.id !== by);
   const bonus = game.envoyerBonus(by);
-  const team: Monster[] = lead ? [lead] : [];
+  const symbols = game.envoyerSymbols(by);
+  const team: Monster[] = [];
   const fearOf = (t: Monster[]) => t.reduce((s, m) => s + m.card.fear, 0) + bonus;
-  if (!traitMet(child, team.map((m) => m.card))) {
-    const fit = pool.filter((m) => traitMet(child, [m.card])).sort((a, b) => a.card.fear - b.card.fear)[0];
+  const ok = (t: Monster[]) => traitMet(child, t.map((m) => m.card), symbols);
+  if (!ok(team)) {
+    const fit = pool.filter((m) => traitMet(child, [m.card])).sort((a, b) => lossOf(a.card) - lossOf(b.card))[0];
     if (!fit) return null;
     team.push(fit);
   }
-  const rest = pool.filter((m) => !team.includes(m)).sort((a, b) => b.card.fear - a.card.fear);
+  const rest = pool
+    .filter((m) => !team.includes(m))
+    .sort((a, b) => b.card.fear / lossOf(b.card) - a.card.fear / lossOf(a.card));
   while ((fearOf(team) < child.fear || team.length === 0) && rest.length) team.push(rest.shift()!);
   if (fearOf(team) < child.fear || !team.length) return null;
-  // Retire les monstres en trop (sauf la Goule qui mène).
-  for (const m of [...team].sort((a, b) => a.card.fear - b.card.fear)) {
-    if (m === lead) continue;
+  for (const m of [...team].sort((a, b) => lossOf(b.card) - lossOf(a.card))) {
     const without = team.filter((x) => x !== m);
-    if (without.length && fearOf(without) >= child.fear && traitMet(child, without.map((x) => x.card))) team.splice(team.indexOf(m), 1);
+    if (without.length && fearOf(without) >= child.fear && ok(without)) team.splice(team.indexOf(m), 1);
   }
-  return team.filter((m) => m !== lead).map((m) => m.card.id);
+  return team.map((m) => m.card.id);
 }
 
 function bestMission(game: Game, persona: Persona): Mission | null {
@@ -147,12 +154,10 @@ function bestMission(game: Game, persona: Persona): Mission | null {
     for (const child of game.kidRiver) {
       const ids = teamFor(game, child, by);
       if (!ids) continue;
-      const used = ids.length + (by === undefined ? 0 : 1);
-      const me = game.players[game.current];
-      const collection = collectionScore([...me.children, child]) - collectionScore(me.children);
-      const gain = child.points + child.trophies + collection;
+      const loss = ids.reduce((s, id) => s + lossOf(game.monster(id)!.card), 0);
+      const gain = child.points + child.trophies;
       const worth = persona === 'petites' ? gain * 2 + 3 : gain * 3;
-      const score = worth - used * 0.8 - (by === undefined ? 0 : 0.5);
+      const score = worth - loss * 1.2 - (by === undefined ? 0 : 0.5);
       if (!best || score > best.score) best = { by, child, ids, score };
     }
   }
