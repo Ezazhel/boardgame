@@ -28,7 +28,12 @@ export function botTurn(game: Game): void {
   if (game.over) return;
   if (game.pending?.type === 'defausser') {
     const need = neededMaterials(game);
-    const sorted = [...game.resources].sort((a, b) => resourceValue(a, need) - resourceValue(b, need));
+    const zone = game.pending.zone === 'hand' ? game.hand : game.resources;
+    const value = (c: Card) =>
+      game.pending?.type === 'defausser' && game.pending.zone === 'hand'
+        ? (game.scoreWith(c) - game.score) / c.cost.length
+        : resourceValue(c, need);
+    const sorted = [...zone].sort((a, b) => value(a) - value(b));
     game.discard(sorted.slice(0, game.pending.count).map((c) => c.id));
     return;
   }

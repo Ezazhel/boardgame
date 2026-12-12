@@ -115,3 +115,4 @@ button.small { font-size: 11px; padding: 3px 6px; margin-top: 6px; width: 100%; 
 .card .power.off { text-decoration: line-through; opacity: 0.6; }
 .breakdown { margin: 8px auto 16px; border-collapse: collapse; font-size: 13px; text-align: left; }
 .breakdown td { padding: 3px 8px; border-bottom: 1px solid #0001; }
+.card .power.none { color: var(--muted); font-style: italic; }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { botTurn } from './bot.ts';
 import { buildDeck } from './cards.ts';
-import { Game, monsterPoints } from './game.ts';
+import { Game, completeSets, monsterPoints } from './game.ts';
 import { findPayment, rulesFrom } from './payment.ts';
 import { FAMILY_ACTION, effectAction, type Card, type Material } from './types.ts';
 
@@ -11,8 +11,8 @@ const res = (id: number, ...back: Material[]): Card => ({
   family: 'rond',
   cost: [],
   score: { kind: 'fixed', points: 0 },
-  passive: { kind: 'rest', draw: 0 },
-  active: { kind: 'rest', draw: 0 },
+  passive: null,
+  active: { kind: 'rest', draw: 0, trophies: 0 },
   back,
 });
 
@@ -29,7 +29,8 @@ describe('deck', () => {
   it('lien croisé : actif sur l’action de la famille, passif sur une autre', () => {
     for (const c of buildDeck()) {
       expect(effectAction(c.active), c.name).toBe(FAMILY_ACTION[c.family]);
-      expect(effectAction(c.passive), c.name).not.toBe(FAMILY_ACTION[c.family]);
+      if (c.family === 'croix') expect(c.passive, c.name).toBeNull();
+      else expect(effectAction(c.passive!), c.name).not.toBe(FAMILY_ACTION[c.family]);
     }
   });
 });
@@ -81,10 +82,16 @@ describe('score', () => {
     expect(monsterPoints(byName('Ramasse-Os').score, cards)).toBe(4);
   });
 
-  it('par famille et par famille différente', () => {
+  it('par famille et par ressources gardées', () => {
     const cards = [byName('Hyène de Crypte'), byName('Rat-Glouton'), byName('Goule Pâle')];
     expect(monsterPoints(byName('Hyène de Crypte').score, cards)).toBe(2);
-    expect(monsterPoints(byName('Mille-Poches').score, cards)).toBe(2);
+    expect(monsterPoints(byName('Mille-Poches').score, cards, 5)).toBe(2);
+  });
+
+  it('série des 4 familles', () => {
+    const one = (f: string) => deck.find((c) => c.family === f)!;
+    expect(completeSets([one('rond'), one('triangle'), one('carre')])).toBe(0);
+    expect(completeSets([one('rond'), one('triangle'), one('carre'), one('croix')])).toBe(1);
   });
 });
 
@@ -139,7 +146,7 @@ describe('partie', () => {
         expect(g.totalCards).toBe(48);
       }
       expect(g.over).toBe(true);
-      expect(g.tableau.length).toBe(12);
+      expect(g.tableau.length).toBe(g.goal);
     }
   });
 });

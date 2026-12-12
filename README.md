@@ -9,7 +9,7 @@ Chaque carte a deux faces : **recto** = un monstre, **verso** = une ressource (�
 npm install
 npm run dev      # jouer dans le navigateur (http://localhost:5173)
 npm test         # tests du moteur
-npm run sim -- 2000 12   # 2000 parties d'un bot glouton, objectif 12 monstres
+npm run sim -- 2000 7   # 2000 parties d'un bot glouton, objectif 7 monstres
 ```
 
 ## Règles du prototype solo
@@ -26,20 +26,23 @@ Mise en place : 48 cartes mélangées, rivière de 4 monstres, 3 ressources, 2 i
 | Se reposer | ✚ Dormeur | récupère toutes les actions, réveille les monstres, pioche 1 ressource ; la plus vieille carte de la rivière part au cimetière |
 
 Une carte action utilisée ne revient qu'avec **Se reposer**.
-Fin de tour : au-delà de 8 ressources, on défausse l'excédent au cimetière.
+Fin de tour : au-delà de 8 ressources ou de 5 idées en main, on défausse l'excédent au cimetière.
 Si la pioche est vide, le cimetière est remélangé.
 
 **Monstres** : coût de 2 à 4 matériaux, un score, un **actif** et un **passif**.
 - **Actif** : pose l'action de sa famille sur le monstre pour ajouter son actif à l'action.
 - **Passif** : toujours lié à une *autre* action que celle de sa famille (lien croisé).
-- Un monstre activé est **épuisé** jusqu'au repos suivant : il perd aussi son passif. Un ✚ activé pendant un repos reste épuisé jusqu'au repos d'après.
+- Un monstre activé est **épuisé** jusqu'au repos suivant : il perd aussi son passif. Le dilemme : activer, ou garder le passif ?
+- Les ✚ Dormeurs n'ont pas de passif, mais un actif plus fort, et ne s'épuisent jamais.
 
-**Les pouvoirs** : Ramasser +pioche/+garde · Fouiller +regard/+prise · Créer : substitution, ignorer un matériau, piocher après création · Repos +ressources · Trophées 🏆.
+**Les 6 pouvoirs** : Ramasser +pioche/+garde · Fouiller +regard/+prise · Créer : substitution · Créer : ignorer un matériau · Créer, puis pioche 1 (ressource, monstre ou cimetière) · Repos +ressources / +🏆.
 
-**Score** : certains monstres valent des points fixes, d'autres sont des multiplicateurs :
-1 pt par matériau donné dans le coût de tes monstres (×💀…), par monstre d'une famille (×●…), ou par famille différente (×◆).
+**Score** :
+- points fixes, ou multiplicateurs façon Concordia : 1 pt par matériau donné dans le coût de tes monstres (×💀…), par monstre d'une famille (×●…), ou par 2 ressources gardées (×🎒, comme Vesta) ;
+- façon Wild Space : +3 par série complète des 4 familles ;
+- + les 🏆 gagnés au repos.
 
-**Fin** : dès que tu possèdes 12 monstres (objectif 7 sélectionnable). Score = points des monstres + 🏆.
+**Fin** : dès que tu possèdes 7 monstres (5, 6 ou 12 au choix).
 
 ## Code
 

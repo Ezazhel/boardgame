@@ -1,7 +1,7 @@
 import { buildDeck } from './cards.ts';
 import { findPayment, rulesFrom, type Payment } from './payment.ts';
 import { makeRng, shuffle } from './rng.ts';
-import { ACTION_FAMILY, ACTIONS, type ActionId, type Card, type Effect, type Monster, type Score } from './types.ts';
+import { ACTION_FAMILY, ACTIONS, FAMILIES, type ActionId, type Card, type Effect, type DrawSource, type Monster, type Score } from './types.ts';
 
 /** Valeurs de base des actions, avant les pouvoirs des monstres. */
 export const BASE = {
@@ -13,16 +13,21 @@ export const BASE = {
   riverSize: 4,
   /** Au-delà, on défausse des ressources à la fin du tour. */
   resourceLimit: 8,
+  /** Au-delà, on défausse des idées de monstres à la fin du tour. */
+  handLimit: 5,
 } as const;
+
+/** Façon Wild Space : chaque série complète des 4 familles rapporte ce bonus. */
+export const SET_BONUS = 3;
 
 /** Mise en place solo. */
 export const SETUP = { resources: 3, hand: 2, graveyard: 3 } as const;
 
 /** La partie s'arrête dès qu'on possède ce nombre de monstres. */
-export const DEFAULT_GOAL = 12;
+export const DEFAULT_GOAL = 7;
 
-/** Points rapportés par un monstre, selon les monstres possédés (lui compris). */
-export function monsterPoints(score: Score, cards: Card[]): number {
+/** Points rapportés par un monstre, selon les monstres possédés (lui compris) et les ressources gardées. */
+export function monsterPoints(score: Score, cards: Card[], resources = 0): number {
   switch (score.kind) {
     case 'fixed':
       return score.points;
@@ -30,16 +35,21 @@ export function monsterPoints(score: Score, cards: Card[]): number {
       return score.points * cards.reduce((n, c) => n + c.cost.filter((m) => m === score.material).length, 0);
     case 'perFamily':
       return score.points * cards.filter((c) => c.family === score.family).length;
-    case 'perDistinctFamily':
-      return score.points * new Set(cards.map((c) => c.family)).size;
+    case 'perResources':
+      return score.points * Math.floor(resources / 2);
   }
+}
+
+/** Nombre de séries complètes des 4 familles. */
+export function completeSets(cards: Card[]): number {
+  return Math.min(...FAMILIES.map((f) => cards.filter((c) => c.family === f).length));
 }
 
 export type Pending =
   | { type: 'ramasser'; drawn: Card[]; keep: number }
   | { type: 'fouiller'; looked: Card[]; take: number }
   | { type: 'creer'; monsterId?: number }
-  | { type: 'defausser'; count: number };
+  | { type: 'defausser'; zone: 'resources' | 'hand'; count: number };
 
 export interface BuildOption {
   card: Card;
@@ -89,7 +99,12 @@ export class Game {
   /** Score si l'on ajoutait ces cartes à ses monstres (pour prévoir un gain). */
   scoreWith(...extra: Card[]): number {
     const cards = [...this.tableau.map((m) => m.card), ...extra];
-    return cards.reduce((s, c) => s + monsterPoints(c.score, cards), 0) + this.trophies;
+    const res = this.resources.length;
+    return (
+      cards.reduce((s, c) => s + monsterPoints(c.score, cards, res), 0) +
+      SET_BONUS * completeSets(cards) +
+      this.trophies
+    );
   }
 
   /** Points actuels d'un monstre posé. */
@@ -97,7 +112,12 @@ export class Game {
     return monsterPoints(
       card.score,
       this.tableau.map((m) => m.card),
+      this.resources.length,
     );
+  }
+
+  get setBonus(): number {
+    return SET_BONUS * completeSets(this.tableau.map((m) => m.card));
   }
 
   get totalCards(): number {
@@ -118,7 +138,8 @@ export class Game {
 
   /** Passifs des monstres prêts (un monstre épuisé perd son passif) + actif du monstre activé. */
   effects(monsterId?: number): Effect[] {
-    const list = this.tableau.filter((m) => !m.exhausted).map((m) => m.card.passive);
+    const list: Effect[] = [];
+    for (const m of this.tableau) if (!m.exhausted && m.card.passive) list.push(m.card.passive);
     const m = monsterId === undefined ? undefined : this.monster(monsterId);
     if (m) list.push(m.card.active);
     return list;
@@ -148,16 +169,19 @@ export class Game {
     return { look, take: Math.min(take, look) };
   }
 
-  buildDrawStats(monsterId?: number): number {
-    return this.effects(monsterId).reduce((n, e) => n + (e.kind === 'buildDraw' ? e.draw : 0), 0);
+  /** Les « Créer, puis pioche 1 » qui s'appliqueront. */
+  buildDraws(monsterId?: number): DrawSource[] {
+    return this.effects(monsterId).flatMap((e) => (e.kind === 'buildDraw' ? [e.from] : []));
   }
 
   reposStats(monsterId?: number) {
     let draw = BASE.reposDraw;
     let trophies = 0;
     for (const e of this.effects(monsterId)) {
-      if (e.kind === 'rest') draw += e.draw;
-      if (e.kind === 'trophy') trophies += e.points;
+      if (e.kind === 'rest') {
+        draw += e.draw;
+        trophies += e.trophies;
+      }
     }
     return { draw, trophies };
   }
@@ -230,9 +254,8 @@ export class Game {
       case 'repos': {
         const { draw, trophies } = this.reposStats(monsterId);
         for (const a of ACTIONS) this.available[a] = true;
+        // Les Dormeurs ne s'épuisent pas : on peut en activer un à chaque repos.
         for (const m of this.tableau) m.exhausted = false;
-        // Le dormeur activé reste épuisé jusqu'au repos suivant (et perd son passif d'ici là).
-        if (monsterId !== undefined) this.monster(monsterId)!.exhausted = true;
         const drawn = this.drawMany(draw);
         this.resources.push(...drawn);
         this.trophies += trophies;
@@ -283,7 +306,7 @@ export class Game {
     if (p?.type !== 'creer') throw new Error('Choisis d’abord l’action Créer.');
     const opt = this.buildOptions(p.monsterId).find((o) => o.card.id === cardId);
     if (!opt) throw new Error('Pas assez de matériaux pour ce monstre.');
-    const bonusDraw = this.buildDrawStats(p.monsterId);
+    const draws = this.buildDraws(p.monsterId);
 
     this.use('creer', p.monsterId);
     const src = opt.from === 'hand' ? this.hand : this.river;
@@ -300,13 +323,21 @@ export class Game {
     }
     this.tableau.push({ card: opt.card, exhausted: false });
     if (opt.from === 'river') this.refillRiver();
-    const drawn = this.drawMany(bonusDraw);
-    this.resources.push(...drawn);
     this.say(
       `Créé : ${opt.card.name} avec ${opt.payment.used.length} ressource(s)` +
-        (opt.payment.ignored.length ? `, ${opt.payment.ignored.length} matériau(x) ignoré(s)` : '') +
-        (drawn.length ? `, +${drawn.length} ressource(s) piochée(s).` : '.'),
+        (opt.payment.ignored.length ? `, ${opt.payment.ignored.length} matériau(x) ignoré(s).` : '.'),
     );
+    // Créer, puis pioche 1 (après paiement : le cimetière contient les ressources payées).
+    for (const from of draws) {
+      const c = from === 'cimetiere' ? this.graveyard.pop() : this.drawOne();
+      if (!c) continue;
+      (from === 'ressource' ? this.resources : this.hand).push(c);
+      this.say(
+        from === 'ressource'
+          ? 'Puis pioche 1 ressource.'
+          : `Puis pioche ${c.name} ${from === 'cimetiere' ? 'du cimetière' : 'de la pioche'} en main.`,
+      );
+    }
     this.pending = null;
     this.endTurn();
   }
@@ -315,16 +346,17 @@ export class Game {
   discard(ids: number[]): void {
     const p = this.pending;
     if (p?.type !== 'defausser') throw new Error('Rien à défausser.');
-    if (new Set(ids).size !== p.count || ids.some((id) => !this.resources.some((c) => c.id === id)))
-      throw new Error(`Défausse exactement ${p.count} ressource(s).`);
+    const zone = p.zone === 'hand' ? this.hand : this.resources;
+    if (new Set(ids).size !== p.count || ids.some((id) => !zone.some((c) => c.id === id)))
+      throw new Error(`Défausse exactement ${p.count} carte(s).`);
     for (const id of ids)
       this.graveyard.push(
-        ...this.resources.splice(
-          this.resources.findIndex((c) => c.id === id),
+        ...zone.splice(
+          zone.findIndex((c) => c.id === id),
           1,
         ),
       );
-    this.say(`${ids.length} ressource(s) défaussée(s).`);
+    this.say(`${ids.length} ${p.zone === 'hand' ? 'idée(s)' : 'ressource(s)'} défaussée(s).`);
     this.pending = null;
     this.endTurn();
   }
@@ -371,9 +403,15 @@ export class Game {
 
   private endTurn() {
     this.pending = null;
-    if (this.tableau.length < this.goal && this.resources.length > BASE.resourceLimit) {
-      this.pending = { type: 'defausser', count: this.resources.length - BASE.resourceLimit };
-      return;
+    if (this.tableau.length < this.goal) {
+      if (this.resources.length > BASE.resourceLimit) {
+        this.pending = { type: 'defausser', zone: 'resources', count: this.resources.length - BASE.resourceLimit };
+        return;
+      }
+      if (this.hand.length > BASE.handLimit) {
+        this.pending = { type: 'defausser', zone: 'hand', count: this.hand.length - BASE.handLimit };
+        return;
+      }
     }
     this.turn++;
     if (this.tableau.length >= this.goal) {

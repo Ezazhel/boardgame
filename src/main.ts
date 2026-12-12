@@ -1,5 +1,5 @@
 import './style.css';
-import { BASE, DEFAULT_GOAL, Game } from './engine/game.ts';
+import { BASE, DEFAULT_GOAL, Game, SET_BONUS } from './engine/game.ts';
 import { ACTION_FAMILY, ACTIONS, MATERIALS, type ActionId, type Card } from './engine/types.ts';
 import { ACTION_NAME, FAM_ICON, FAM_NAME, MAT_ICON, MAT_NAME, backText, effectText, scoreBadge, scoreText } from './ui/text.ts';
 
@@ -23,7 +23,11 @@ function front(card: Card, opts: { exhausted?: boolean; extra?: string; cls?: st
     </div>
     <div class="scoreline">${scoreText(card.score)}${opts.now === undefined || card.score.kind === 'fixed' ? '' : ` · <b>${opts.now} pt</b>`}</div>
     <div class="cost">${card.cost.map((m) => `<span title="${MAT_NAME[m]}">${MAT_ICON[m]}</span>`).join('')}</div>
-    <div class="power ${opts.exhausted ? 'off' : ''}"><b>Passif</b> ${effectText(card.passive)}</div>
+    ${
+      card.passive
+        ? `<div class="power ${opts.exhausted ? 'off' : ''}"><b>Passif</b> ${effectText(card.passive)}</div>`
+        : '<div class="power none">Pas de passif · jamais épuisé</div>'
+    }
     <div class="power active"><b>Actif ${FAM_ICON[card.family]}</b> ${effectText(card.active)}</div>
     <div class="backhint">dos : ${backText(card.back)}</div>
     ${opts.extra ?? ''}
@@ -93,9 +97,12 @@ function pendingZone(): string {
   }
   if (p.type === 'defausser') {
     return `<section class="pending">
-      <h3>Limite de ${BASE.resourceLimit} ressources : défausse ${p.count} carte(s) au cimetière</h3>
-      <div class="row small-cards">${game.resources
-        .map((c) => `<div class="pick ${selected.has(c.id) ? 'sel' : ''}" data-act="select" data-id="${c.id}">${back(c)}</div>`)
+      <h3>Limite de ${p.zone === 'hand' ? `${BASE.handLimit} idées en main` : `${BASE.resourceLimit} ressources`} : défausse ${p.count} carte(s) au cimetière</h3>
+      <div class="row ${p.zone === 'hand' ? '' : 'small-cards'}">${(p.zone === 'hand' ? game.hand : game.resources)
+        .map(
+          (c) =>
+            `<div class="pick ${selected.has(c.id) ? 'sel' : ''}" data-act="select" data-id="${c.id}">${p.zone === 'hand' ? front(c) : back(c)}</div>`,
+        )
         .join('')}</div>
       <button class="primary" data-act="discard" ${selected.size === p.count ? '' : 'disabled'}>Défausser (${selected.size}/${p.count})</button>
     </section>`;
@@ -166,7 +173,7 @@ function render() {
       <span>Score <b>${game.score}</b></span>
       <span>🏆 ${game.trophies}</span>
       <span>Graine ${game.seed}</span>
-      <label>Objectif <select id="goal">${[12, 7].map((g) => `<option ${g === goal ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
+      <label>Objectif <select id="goal">${[5, 6, 7, 12].map((g) => `<option ${g === goal ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
       <button data-act="new">Nouvelle partie</button>
     </div>
   </header>
@@ -220,10 +227,11 @@ function render() {
       <li><b>Créer</b> : construis un monstre de ta main ou de la rivière en dépensant des ressources. Les ressources payées vont au cimetière.</li>
       <li><b>Se reposer</b> : récupère tes actions, réveille tes monstres, pioche ${BASE.reposDraw} ressource. La plus vieille carte de la rivière part au cimetière.</li>
       <li>Pour l’<b>actif</b>, pose l’action sur un monstre de sa famille (● Ramasser, ▲ Fouiller, ■ Créer, ✚ Repos). Le <b>passif</b> d’un monstre sert toujours une <i>autre</i> action.</li>
-      <li>Un monstre activé est <b>épuisé</b> jusqu’au repos suivant : il perd aussi son passif. Un ✚ activé pendant un repos reste épuisé jusqu’au repos d’après.</li>
-      <li>Fin de tour : au-delà de ${BASE.resourceLimit} ressources, défausse l’excédent au cimetière.</li>
+      <li>Un monstre activé est <b>épuisé</b> jusqu’au repos suivant : il perd aussi son passif. Activer ou garder le passif, à toi de voir !</li>
+      <li>Les ✚ Dormeurs n’ont pas de passif mais un actif plus fort, et ne s’épuisent jamais.</li>
+      <li>Fin de tour : au-delà de ${BASE.resourceLimit} ressources ou de ${BASE.handLimit} idées en main, défausse l’excédent au cimetière.</li>
       <li>Si la pioche est vide, le cimetière est remélangé.</li>
-      <li>La partie s’arrête dès que tu as <b>${game.goal} monstres</b>. Score = points des monstres (fixes ou multiplicateurs) + 🏆.</li>
+      <li>La partie s’arrête dès que tu as <b>${game.goal} monstres</b>. Score = points des monstres (fixes ou multiplicateurs) + ${SET_BONUS} par série des 4 familles + 🏆.</li>
     </ul>
   </details>
 
@@ -239,7 +247,7 @@ function render() {
           <p class="big">${game.score} points</p>
           <table class="breakdown">${game.tableau
             .map((m) => `<tr><td>${FAM_ICON[m.card.family]} ${m.card.name}</td><td>${scoreText(m.card.score)}</td><td><b>${game.pointsOf(m.card)}</b></td></tr>`)
-            .join('')}<tr><td>🏆 Trophées</td><td></td><td><b>${game.trophies}</b></td></tr></table>
+            .join('')}<tr><td>Séries des 4 familles</td><td>${SET_BONUS} pt par série</td><td><b>${game.setBonus}</b></td></tr><tr><td>🏆 Trophées</td><td></td><td><b>${game.trophies}</b></td></tr></table>
           <p>${game.tableau.length} monstre(s), ${game.trophies} 🏆, en ${game.turn - 1} tours.</p>
           <button class="primary" data-act="new">Nouvelle partie</button>
         </div></div>`

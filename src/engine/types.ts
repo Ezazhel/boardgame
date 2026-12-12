@@ -37,12 +37,18 @@ export type Effect =
   | { kind: 'substitute'; from: Material; to: Material | '*' }
   /** Créer : ignorer un matériau du coût ('*' = au choix). */
   | { kind: 'ignore'; material: Material | '*' }
-  /** Créer : après la création, piocher +draw ressources (façon Race for the Galaxy). */
-  | { kind: 'buildDraw'; draw: number }
-  /** Repos : piocher +draw ressources. */
-  | { kind: 'rest'; draw: number }
-  /** Repos : gagner des trophées (points). */
-  | { kind: 'trophy'; points: number };
+  /** Créer, puis piocher 1 carte : une ressource, une idée de monstre, ou le dessus du cimetière. */
+  | { kind: 'buildDraw'; from: DrawSource }
+  /** Repos : piocher +draw ressources et gagner des trophées (points). */
+  | { kind: 'rest'; draw: number; trophies: number };
+
+/**
+ * Où pioche « Créer, puis pioche 1 » :
+ * - ressource : dessus de la pioche, dans tes ressources ;
+ * - monstre : dessus de la pioche, dans ta main (idée) ;
+ * - cimetiere : dessus du cimetière, dans ta main (idée).
+ */
+export type DrawSource = 'ressource' | 'monstre' | 'cimetiere';
 
 /** L'action à laquelle un pouvoir s'applique. */
 export function effectAction(e: Effect): ActionId {
@@ -56,7 +62,6 @@ export function effectAction(e: Effect): ActionId {
     case 'buildDraw':
       return 'creer';
     case 'rest':
-    case 'trophy':
       return 'repos';
   }
 }
@@ -69,8 +74,8 @@ export type Score =
   | { kind: 'perMaterial'; material: Material; points: number }
   /** X points par monstre de cette famille (lui compris). */
   | { kind: 'perFamily'; family: Family; points: number }
-  /** X points par famille différente parmi tes monstres. */
-  | { kind: 'perDistinctFamily'; points: number };
+  /** X points par tranche de 2 ressources gardées en fin de partie (comme Vesta). */
+  | { kind: 'perResources'; points: number };
 
 export interface Card {
   id: number;
@@ -79,7 +84,8 @@ export interface Card {
   /** Matériaux requis pour créer le monstre (2 à 4). */
   cost: Material[];
   score: Score;
-  passive: Effect;
+  /** Les Dormeurs (✚) n'ont pas de passif. */
+  passive: Effect | null;
   active: Effect;
   /** Dos de la carte : la ressource qu'elle fournit (1 matériau, ou 2 au choix). */
   back: Material[];
@@ -87,6 +93,9 @@ export interface Card {
 
 export interface Monster {
   card: Card;
-  /** Un monstre activé est épuisé jusqu'au prochain Repos : plus d'actif ni de passif. */
+  /**
+   * Un monstre activé est épuisé jusqu'au prochain Repos : plus d'actif ni de passif.
+   * Les Dormeurs (✚) ne s'épuisent jamais.
+   */
   exhausted: boolean;
 }
