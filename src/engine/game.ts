@@ -560,11 +560,9 @@ export class Game {
   }
 
   private finishRest(log: string) {
-    // Entretien : la plus vieille carte de chaque moitié de rivière part au cimetière.
-    const gone = this.rivers.flatMap((half) => half.splice(0, 1));
-    this.graveyard.push(...gone);
+    // La rivière n'est pas vidée : on comble seulement la case de l'idée prise.
     this.refillRiver();
-    this.say(log + (gone.length ? `. ${gone.map((c) => c.name).join(' et ')} quitte(nt) la rivière.` : '.'));
+    this.say(log + '.');
     this.endTurn();
   }
 

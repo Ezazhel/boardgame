@@ -305,7 +305,7 @@ function renderGame(g: Game) {
   </div>
 
   <section class="zone">
-    <h2>Rivière <small>cases 1-3 ← pioche gauche · cases 4-6 ← pioche droite · à chaque repos, la plus vieille carte de chaque moitié part au cimetière</small></h2>
+    <h2>Rivière <small>cases 1-3 ← pioche gauche · cases 4-6 ← pioche droite</small></h2>
     <div class="row">${g.rivers[0].map(card).join('')}<div class="river-split"></div>${g.rivers[1].map(card).join('')}</div>
   </section>
 
@@ -345,7 +345,7 @@ function renderGame(g: Game) {
       <li>Les ✚ Dormeurs n’ont pas de passif, un actif plus fort, et ne s’épuisent jamais.</li>
       <li><b>Ramasser</b> : dans la pioche de ton choix (gauche ou droite : tu vois le dos du dessus), pioche ${BASE.ramasserDraw}, garde ${BASE.ramasserKeep} comme ressources, le reste au cimetière. <b>Fouiller</b> : regarde ${BASE.fouillerLook} cartes du cimetière (complété par la pioche s’il en manque), prends-en ${BASE.fouillerTake} en main.</li>
       <li><b>Créer</b> : un monstre de ta main ou de la rivière, payé avec tes ressources (elles vont au cimetière).</li>
-      <li><b>Se reposer</b> : récupère tout, prends <b>1 idée de monstre dans la rivière</b> (pas de ressource). Puis tu redescends à <b>${BASE.handLimit} cartes</b> (ressources + idées). La plus vieille carte de chaque moitié de rivière part au cimetière.</li>
+      <li><b>Se reposer</b> : récupère tout, prends <b>1 idée de monstre dans la rivière</b> (pas de ressource). Puis tu redescends à <b>${BASE.handLimit} cartes</b> (ressources + idées).</li>
       <li><b>Capturer</b> (un tour) : envoie un monstre prêt sur un quartier dont tu remplis la condition. Il ne travaillera plus, mais compte toujours.</li>
       <li>Fin quand : tous les quartiers sont capturés, <b>ou</b> la réserve de 🏆 (${SETUP.trophiesPerPlayer} par joueur) est vide. Quand les pioches sont vides, le cimetière est remélangé. En multi, on finit le tour de table.</li>
       <li>Score = points des monstres + 🏆 + quartiers capturés.</li>

@@ -304,9 +304,12 @@ describe('partie', () => {
   it('chaque moitié de rivière se remplit avec sa pioche', () => {
     const g = new Game(45);
     const rightIds = new Set(g.piles[1].map((c) => c.id));
-    rest(g);
+    const kept = g.rivers[0].map((c) => c.id);
+    g.play('repos');
+    g.idea(g.rivers[1][0].id); // l'idée est prise à droite : la case se remplit avec la pioche droite
     expect(rightIds.has(g.rivers[1][2].id)).toBe(true);
-    expect(g.graveyard).toHaveLength(2);
+    expect(g.rivers[0].map((c) => c.id)).toEqual(kept); // le repos ne vide pas la rivière
+    expect(g.graveyard).toHaveLength(0);
   });
 
   it('une carte action ne sert qu’une fois avant le repos', () => {
