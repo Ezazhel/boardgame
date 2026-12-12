@@ -3,7 +3,7 @@
 Jouer en ligne : https://ezazhel.github.io/monsters/ (solo, ou salle pair-à-pair entre amis).
 
 Jeu de cartes engine-building : on assemble des monstres à partir de morceaux.
-Chaque carte a deux faces : **recto** = un monstre, **verso** = une ressource (🫀 Corps, 💀 Tête, 🦶 Pied, ✋ Main, ou un dos double « X / Y »).
+Chaque carte est un monstre, et donne un morceau quand on la sacrifie (🫀 Corps, 💀 Tête, 🦶 Pied, ✋ Main, ou un double « X / Y »).
 
 ## Lancer
 
@@ -47,8 +47,8 @@ il fait l'action de sa famille avec son actif en plus (version plus forte).
   la colonne de gauche ne sert qu'à donner des conditions.
 - **Score** = grille + 🏆. Les ✚ Dormeurs coûtent 3-4, sans passif.
 - **🏆 déclencheurs** (passifs) : « quand tu crées un ▲ » (+1 ou +2), « quand tu crées un monstre avec 🫀 », « quand tu ramasses et gardes un 💀 »… Les Dormeurs en gagnent aussi au repos.
-- Limite de main : 6 cartes, appliquée au repos. Les 6 pouvoirs : Ramasser · Fouiller · Substitution · Ignorer · Créer, puis… (ressource,
-  monstre ou cimetière) · Repos +ressources / +🏆 · Déclencheurs de 🏆.
+- Limite de main : 6 cartes, appliquée au repos. Les pouvoirs : Piocher · Fouiller · Substitution · Ignorer · Créer, puis pioche 1
+  (pioche ou cimetière) · Repos +cartes / +🏆 · Déclencheurs de 🏆.
 
 ## Code
 
