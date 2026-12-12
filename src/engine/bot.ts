@@ -107,6 +107,14 @@ function choosePile(game: Game, need: Map<Material, number>): Pile {
 export function botTurn(game: Game, persona: Persona = 'glouton'): void {
   if (game.over) return;
 
+  // 0. Bonus Créer offert par un autre joueur : le meilleur petit monstre, s'il vaut le coup.
+  if (game.pending?.type === 'suivre') {
+    const opts = game.followOptions().filter((o) => cardValue(game, o.card, persona) > 0);
+    const best = opts.sort((a, b) => cardValue(game, b.card, persona) - cardValue(game, a.card, persona))[0];
+    game.follow(best ? best.card.id : null);
+    return;
+  }
+
   // 1. Capturer un quartier avec le monstre prêt le moins utile.
   for (let i = 0; i < game.quartiers.length; i++) {
     const ready = game.tableau.filter((m) => game.whyNotCapture(i, m.card.id) === null);

@@ -245,6 +245,7 @@ describe('partie', () => {
     spy('keep', (ids: number[]) => ({ t: 'keep', ids }));
     spy('take', (ids: number[]) => ({ t: 'take', ids }));
     spy('idea', (id: number) => ({ t: 'idea', id }));
+    spy('follow', (id: number | null) => ({ t: 'follow', id }));
     spy('discard', (ids: number[]) => ({ t: 'discard', ids }));
     spy('build', (id: number) => ({ t: 'build', id }));
     spy('capture', (quartier: number, monster: number) => ({ t: 'capture', quartier, monster }));
@@ -255,6 +256,41 @@ describe('partie', () => {
       JSON.stringify({ p: a.players, d: a.piles, r: a.rivers, q: a.quartiers }),
     );
     expect(a.over).toBe(true);
+  });
+
+  it('suivre : une action de base profite aux autres, pas une action de monstre', () => {
+    const g = new Game(47, ['Ana', 'Bob', 'Cid']);
+    const res = g.players.map((p) => p.resources.length);
+    g.play('ramasser');
+    const p = g.pending!;
+    g.keep(p.type === 'ramasser' ? p.drawn.slice(0, p.keep).map((c) => c.id) : []);
+    expect(g.players[1].resources).toHaveLength(res[1] + 1);
+    expect(g.players[2].resources).toHaveLength(res[2] + 1);
+    expect(g.totalCards).toBe(80);
+    // Bob ramasse avec un monstre : Ana et Cid ne gagnent rien.
+    const fouine = buildDeck().find((c) => c.name === 'Fouine Cousue')!;
+    g.players[1].tableau.push({ card: fouine, exhausted: false });
+    const before = [g.players[0].resources.length, g.players[2].resources.length];
+    g.play('ramasser', fouine.id);
+    const q = g.pending!;
+    g.keep(q.type === 'ramasser' ? q.drawn.slice(0, q.keep).map((c) => c.id) : []);
+    expect([g.players[0].resources.length, g.players[2].resources.length]).toEqual(before);
+  });
+
+  it('suivre : Créer laisse les autres créer un petit monstre de leur main', () => {
+    const g = new Game(48, ['Ana', 'Bob']);
+    const asticot = buildDeck().find((c) => c.name === 'Asticot')!; // ❔
+    g.players[1].hand.push(asticot);
+    g.players[0].hand.push(asticot.id === 999 ? asticot : { ...asticot, id: 999 });
+    g.players[0].resources.push({ ...asticot, id: 998, back: ['corps'] });
+    g.play('creer');
+    g.build(999);
+    expect(g.pending?.type).toBe('suivre');
+    expect(g.current).toBe(1);
+    g.follow(asticot.id);
+    expect(g.players[1].tableau.map((m) => m.card.id)).toContain(asticot.id);
+    expect(g.current).toBe(1); // c'est maintenant le tour de Bob
+    expect(g.pending).toBeNull();
   });
 
   it('un joueur à 12 monstres termine la partie', () => {

@@ -32,6 +32,9 @@ de sa famille avec son actif en plus. Ou bien **capture un quartier**.
 | Créer un monstre | ■ Golem | crée un monstre de ta main ou de la rivière ; les ressources payées vont au cimetière |
 | Se reposer | ✚ Dormeur | récupère tout, prends 1 idée de monstre dans la rivière (pas de ressource), puis redescends à 6 cartes (ressources + idées) |
 
+- **Bonus pour les autres** (à plusieurs, façon Earth) : une **carte action de base** profite aussi aux autres joueurs —
+  Ramasser +1 ressource · Fouiller +1 idée du cimetière · Créer : un monstre de leur main coûtant 2 ou moins · Repos +1 idée
+  de la pioche. Un **monstre** joué ne profite qu'à son joueur. (`npm run sim -- 500 sans` pour comparer sans la règle.)
 - Un monstre joué est **épuisé** jusqu'au repos et perd son **passif** (qui sert toujours une autre action).
 - Les ✚ Dormeurs n'ont pas de passif, un actif plus fort, et ne s'épuisent jamais.
 - **Capturer** : envoie un monstre prêt sur un quartier dont tu remplis la condition (3 Goules, une série des 4 familles,

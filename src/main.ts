@@ -1,6 +1,6 @@
 import './style.css';
 import { apply, type Command } from './engine/commands.ts';
-import { BASE, Game, SETUP, type Pile } from './engine/game.ts';
+import { BASE, FOLLOW, Game, SETUP, type Pile } from './engine/game.ts';
 import { progress } from './engine/quartiers.ts';
 import { ACTION_FAMILY, ACTIONS, MATERIALS, type ActionId, type Card } from './engine/types.ts';
 import { Net, newRoomCode, type Seat } from './net.ts';
@@ -138,6 +138,14 @@ function pendingZone(g: Game): string {
       <button class="primary" data-act="discard" ${selected.size === p.count ? '' : 'disabled'}>Défausser (${selected.size}/${p.count})</button>
     </section>`;
   }
+  if (p.type === 'suivre') {
+    const n = g.followOptions().length;
+    return `<section class="pending">
+      <h3>Bonus Créer offert par ${g.players[p.active].name} : crée un monstre de ta main coûtant ${FOLLOW.creerMaxCost} ou moins</h3>
+      <p>${n} monstre(s) possible(s) : bouton « Créer » sur la carte.</p>
+      <button data-act="follow">Passer</button>
+    </section>`;
+  }
   const by = p.monsterId === undefined ? '' : ` par ${g.monster(p.monsterId)!.card.name}`;
   const n = g.buildOptions(p.monsterId).length;
   return `<section class="pending">
@@ -149,8 +157,8 @@ function pendingZone(g: Game): string {
 
 function buildButton(g: Game, card: Card): { cls: string; extra: string } {
   const p = g.pending;
-  if (p?.type !== 'creer' || !myTurn()) return { cls: '', extra: '' };
-  const opt = g.buildOptions(p.monsterId).find((o) => o.card.id === card.id);
+  if ((p?.type !== 'creer' && p?.type !== 'suivre') || !myTurn()) return { cls: '', extra: '' };
+  const opt = (p.type === 'suivre' ? g.followOptions() : g.buildOptions(p.monsterId)).find((o) => o.card.id === card.id);
   if (!opt) return { cls: 'dim', extra: '' };
   const pay = opt.payment.used.map((c) => backText(c.back)).join(' + ') || 'rien';
   const ign = opt.payment.ignored.length ? ` · ignore ${opt.payment.ignored.map((m) => MAT_ICON[m]).join('')}` : '';
@@ -347,6 +355,7 @@ function renderGame(g: Game) {
       <li><b>Créer</b> : un monstre de ta main ou de la rivière, payé avec tes ressources (elles vont au cimetière).</li>
       <li><b>Se reposer</b> : récupère tout, prends <b>1 idée de monstre dans la rivière</b> (pas de ressource). Puis tu redescends à <b>${BASE.handLimit} cartes</b> (ressources + idées).</li>
       <li><b>Capturer</b> (un tour) : envoie un monstre prêt sur un quartier dont tu remplis la condition. Il ne travaillera plus, mais compte toujours.</li>
+      <li><b>Bonus pour les autres</b> (à plusieurs) : quand tu joues une <b>carte action de base</b>, les autres en profitent — Ramasser : +1 ressource · Fouiller : +1 idée du cimetière · Créer : ils peuvent créer un monstre de leur main coûtant ${FOLLOW.creerMaxCost} ou moins · Se reposer : +1 idée de la pioche. Jouer un <b>monstre</b> ne leur donne rien.</li>
       <li>Fin quand : un joueur a <b>${SETUP.monstersToEnd} monstres</b>, <b>ou</b> tous les quartiers sont capturés, <b>ou</b> la réserve de 🏆 (${SETUP.trophiesPerPlayer} par joueur) est vide. Quand les pioches sont vides, le cimetière est remélangé. En multi, on finit le tour de table.</li>
       <li>Score = points des monstres + 🏆 + quartiers capturés.</li>
     </ul>
@@ -521,6 +530,9 @@ app.addEventListener('click', (ev) => {
         if (selected.has(id!)) selected.delete(id!);
         else selected.add(id!);
         break;
+      case 'follow':
+        dispatch({ t: 'follow', id: null });
+        break;
       case 'idea':
         dispatch({ t: 'idea', id: id! });
         break;
@@ -537,7 +549,7 @@ app.addEventListener('click', (ev) => {
         selected = new Set();
         break;
       case 'build':
-        dispatch({ t: 'build', id: id! });
+        dispatch(game?.pending?.type === 'suivre' ? { t: 'follow', id: id! } : { t: 'build', id: id! });
         selected = new Set();
         break;
       case 'capture':
