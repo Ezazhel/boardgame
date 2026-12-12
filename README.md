@@ -26,7 +26,7 @@ Mise en place : 48 cartes mélangées, rivière de 4 monstres, 3 ressources, 2 i
 | Se reposer | ✚ Dormeur | récupère toutes les actions, réveille les monstres, pioche 1 ressource ; la plus vieille carte de la rivière part au cimetière |
 
 Une carte action utilisée ne revient qu'avec **Se reposer**.
-Fin de tour : au-delà de 8 ressources ou de 5 idées en main, on défausse l'excédent au cimetière.
+Pas de limite de main (ressources et idées de monstres).
 Si la pioche est vide, le cimetière est remélangé.
 
 **Monstres** : coût de 2 à 4 matériaux, un score, un **actif** et un **passif**.

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<title>Monstres — extrait des règles (prototype)</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  :root { --ink: #2b2320; --muted: #7a6b5c; --rond: #5f8f4e; --triangle: #c27a2c; --carre: #3f6f9e; --croix: #7d4f8f; --gold: #c8962e; }
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.45; margin: 0; }
+  h1 { font-family: Georgia, serif; font-size: 26pt; margin: 0; letter-spacing: 0.01em; }
+  .sub { color: var(--muted); margin: 2px 0 14px; font-size: 10pt; }
+  h2 { font-family: Georgia, serif; font-size: 14pt; margin: 16px 0 6px; padding-bottom: 3px; border-bottom: 2px solid var(--gold); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 10px 0 4px; break-after: avoid; }
+  p { margin: 4px 0 6px; }
+  ul { margin: 4px 0 8px; padding-left: 18px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 10pt; break-inside: avoid; }
+  th, td { text-align: left; padding: 5px 7px; border-bottom: 1px solid #e4dccd; vertical-align: top; }
+  th { background: #f4ecdc; font-weight: 600; }
+  .fam { font-weight: 700; }
+  .rond { color: var(--rond); } .triangle { color: var(--triangle); } .carre { color: var(--carre); } .croix { color: var(--croix); }
+  .box { background: #f8f3e8; border-left: 4px solid var(--gold); padding: 7px 11px; margin: 8px 0; break-inside: avoid; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .muted { color: var(--muted); }
+  .card { border: 1px solid #d9cfbd; border-top: 6px solid var(--carre); border-radius: 8px; padding: 7px 9px; font-size: 9.5pt; background: #fffdf8; }
+  .card .t { display: flex; justify-content: space-between; font-family: Georgia, serif; font-weight: bold; font-size: 10.5pt; }
+  .pill { background: var(--carre); color: #fff; border-radius: 10px; padding: 0 7px; font-family: Helvetica, Arial, sans-serif; font-size: 9pt; }
+  .lbl { font-size: 8.5pt; color: var(--muted); }
+  footer { margin-top: 18px; font-size: 8.5pt; color: var(--muted); border-top: 1px solid #e4dccd; padding-top: 6px; }
+  .pb { break-before: page; }
+</style>
+</head>
+<body>
+
+<h1>Monstres</h1>
+<p class="sub">Extrait des règles · prototype solo · version de travail du 12 décembre 2026</p>
+
+<div class="box">
+  Assemble des monstres à partir de morceaux récupérés. Chaque monstre que tu crées renforce ton moteur, mais
+  <b>l’activer te prive de son passif</b> jusqu’à ton prochain repos. Quand tu possèdes <b>7 monstres</b>, la partie s’arrête :
+  le meilleur score l’emporte.
+</div>
+
+<h2>Matériel</h2>
+<ul>
+  <li><b>48 cartes à double face</b>, 12 par famille.
+    <ul>
+      <li><b>Recto : un monstre</b>, avec son coût, son score, son pouvoir passif et son pouvoir actif.</li>
+      <li><b>Verso : une ressource</b>, c’est-à-dire un matériau 🫀 Corps, 💀 Tête, 🦶 Pied ou ✋ Main. Une carte sur six porte un verso double « X / Y » : elle paie au choix l’un ou l’autre.</li>
+    </ul>
+  </li>
+  <li><b>4 cartes action par joueur</b> : Ramasser, Fouiller, Créer, Se reposer.</li>
+  <li>Des jetons trophée 🏆.</li>
+</ul>
+
+<table>
+  <tr><th>Famille</th><th>Action liée</th><th>Rôle</th></tr>
+  <tr><td class="fam rond">● Charognards</td><td>Ramasser des morceaux</td><td>Récupérer plus de ressources</td></tr>
+  <tr><td class="fam triangle">▲ Goules</td><td>Fouiller le cimetière</td><td>Trouver plus d’idées de monstres</td></tr>
+  <tr><td class="fam carre">■ Golems</td><td>Créer un monstre</td><td>Payer moins cher, piocher en créant</td></tr>
+  <tr><td class="fam croix">✚ Dormeurs</td><td>Se reposer</td><td>Ressources et trophées à chaque repos</td></tr>
+</table>
+
+<h2>Mise en place (solo)</h2>
+<ol>
+  <li>Mélange les 48 cartes : c’est la <b>pioche</b>, posée verso visible. Tu vois donc toujours la ressource du dessus.</li>
+  <li>Révèle 4 cartes côté monstre à côté de la pioche : c’est la <b>rivière</b>.</li>
+  <li>Prends <b>3 ressources</b> (verso) et <b>2 idées de monstres</b> (recto) dans ta main.</li>
+  <li>Pose 3 cartes face monstre visible pour démarrer le <b>cimetière</b>.</li>
+  <li>Pose tes 4 cartes action devant toi.</li>
+</ol>
+<p><b>La main</b> regroupe tes ressources et tes idées de monstres. <b>Elle n’a pas de limite.</b></p>
+
+<h2>Tour de jeu</h2>
+<p>À ton tour, joue <b>une seule</b> de tes cartes action encore disponibles. Une carte action jouée reste utilisée jusqu’à ce que tu joues <b>Se reposer</b>.</p>
+<p>Tu peux poser la carte action <b>sur un de tes monstres de la famille liée</b> : l’action reçoit alors en plus le <b>pouvoir actif</b> de ce monstre (voir « Activer ou garder le passif ? »).</p>
+
+<table>
+  <tr><th style="width:27%">Action</th><th>Effet de base</th></tr>
+  <tr><td><span class="fam rond">●</span> <b>Ramasser des morceaux</b></td><td>Pioche 3 cartes, gardes-en 2 comme ressources. Les autres vont au cimetière, face monstre visible.</td></tr>
+  <tr><td><span class="fam triangle">▲</span> <b>Fouiller le cimetière</b></td><td>Regarde les 3 cartes du dessus du cimetière et prends-en 1 en main comme idée de monstre.</td></tr>
+  <tr><td><span class="fam carre">■</span> <b>Créer un monstre</b></td><td>Crée un monstre de ta main ou de la rivière en payant son coût avec tes ressources. Les ressources dépensées vont au cimetière, face monstre visible. Si le monstre venait de la rivière, complète-la avec la pioche.</td></tr>
+  <tr><td><span class="fam croix">✚</span> <b>Se reposer</b></td><td>Récupère tes 4 cartes action, réveille tous tes monstres épuisés et pioche 1 ressource. <span class="muted">En solo, la carte la plus ancienne de la rivière part ensuite au cimetière, puis on complète la rivière.</span></td></tr>
+</table>
+
+<div class="box"><b>Le cycle des cartes.</b> Ce que tu ramasses ou dépenses part au cimetière <i>face monstre</i>. Ces cartes redeviennent des idées de monstres à fouiller. Quand la pioche est vide, mélange le cimetière pour en faire une nouvelle pioche.</div>
+
+<h2>Les monstres</h2>
+<div class="two">
+  <div>
+    <p>Chaque monstre a :</p>
+    <ul>
+      <li>un <b>coût</b> de 2 à 4 matériaux ;</li>
+      <li>un <b>score</b> : des points fixes ou un multiplicateur ;</li>
+      <li>un <b>pouvoir passif</b>, toujours actif tant que le monstre est prêt ;</li>
+      <li>un <b>pouvoir actif</b>, déclenché quand tu poses l’action de sa famille sur lui.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <div class="t"><span><span class="carre">■</span> Patchwork</span><span class="pill">1×🎒</span></div>
+    <div>🫀 💀 🦶 ✋</div>
+    <div class="lbl">Score : 1 pt par 2 ressources gardées en fin de partie</div>
+    <div><b class="carre">Passif</b> Fouiller : +1 regardée, +1 prise</div>
+    <div><b class="carre">Actif ■</b> Créer : ignore 1 matériau au choix</div>
+    <div class="lbl">verso : 💀</div>
+  </div>
+</div>
+
+<h3>Activer ou garder le passif ?</h3>
+<ul>
+  <li>Un monstre activé est <b>épuisé</b> : couche-le. Jusqu’à ton prochain repos, il ne peut plus être activé <b>et il perd son passif</b>.</li>
+  <li><b>Lien croisé</b> : le passif d’un monstre aide toujours une <i>autre</i> action que celle de sa famille. Par exemple, un Charognard ● peut faciliter tes créations ou tes fouilles. Activer un monstre renforce donc une action, mais en affaiblit une autre.</li>
+  <li><span class="fam croix">✚ Les Dormeurs</span> n’ont <b>pas de passif</b>. En échange, leur actif est plus fort et ils <b>ne s’épuisent jamais</b> : tu peux en activer un à chaque repos.</li>
+</ul>
+
+<h3>Payer un monstre</h3>
+<p>Chaque matériau du coût se paie avec une ressource qui le montre. Un verso double paie l’un de ses deux matériaux, au choix. Certains pouvoirs permettent de <b>remplacer</b> un matériau par un autre, ou d’en <b>ignorer</b> un.</p>
+
+<h2>Les 6 pouvoirs</h2>
+<table>
+  <tr><th style="width:30%">Pouvoir</th><th>Effet</th></tr>
+  <tr><td><span class="fam rond">●</span> Ramasser +X / +Y</td><td>Pioche X cartes de plus, gardes-en Y de plus.</td></tr>
+  <tr><td><span class="fam triangle">▲</span> Fouiller +X / +Y</td><td>Regarde X cartes de plus, prends-en Y de plus.</td></tr>
+  <tr><td><span class="fam carre">■</span> Substitution</td><td>Un matériau peut en payer un autre (par exemple 🦶 remplace ✋). Certains remplacent n’importe quel matériau.</td></tr>
+  <tr><td><span class="fam carre">■</span> Ignorer</td><td>Ignore un matériau du coût : un matériau précis, ou au choix.</td></tr>
+  <tr><td><span class="fam carre">■</span> Créer, puis pioche 1</td><td>Après la création, pioche 1 carte, selon le monstre :
+    <ul>
+      <li>une <b>ressource</b> du dessus de la pioche ;</li>
+      <li>un <b>monstre</b> du dessus de la pioche, en main comme idée ;</li>
+      <li>la carte du dessus du <b>cimetière</b>, en main comme idée.</li>
+    </ul>
+  </td></tr>
+  <tr><td><span class="fam croix">✚</span> Repos +ressources / +🏆</td><td>Au repos, pioche des ressources en plus et/ou gagne des trophées.</td></tr>
+</table>
+<p class="muted">Les pouvoirs passifs de tous tes monstres prêts s’additionnent. L’actif du monstre activé s’y ajoute.</p>
+
+<h2>Fin de partie et score</h2>
+<p>La partie s’arrête dès que tu possèdes <b>7 monstres</b>. <span class="muted">Pour tester, l’objectif peut aussi être de 5, 6 ou 12 monstres.</span> Additionne :</p>
+<table>
+  <tr><th style="width:30%">Source</th><th>Points</th></tr>
+  <tr><td>Points fixes</td><td>La valeur imprimée sur le monstre (1 à 5).</td></tr>
+  <tr><td>Multiplicateur ×matériau <span class="muted">(×💀, ×🫀…)</span></td><td>1 pt par matériau de ce type dans le coût de <i>tous</i> tes monstres, celui-ci compris.</td></tr>
+  <tr><td>Multiplicateur ×famille <span class="muted">(×●, ×▲…)</span></td><td>1 pt par monstre de cette famille que tu possèdes, celui-ci compris.</td></tr>
+  <tr><td>Multiplicateur ×🎒</td><td>1 pt par tranche de 2 ressources encore en main.</td></tr>
+  <tr><td>Séries complètes</td><td>+3 pts pour chaque série d’un monstre de chacune des 4 familles.</td></tr>
+  <tr><td>Trophées 🏆</td><td>1 pt par trophée gagné pendant la partie.</td></tr>
+</table>
+<div class="box"><b>Objectif solo :</b> fais le meilleur score possible en un minimum de tours. Repère : un joueur automatique simple atteint environ 43 points en 23 tours.</div>
+
+<footer>Monstres · prototype de travail · règles susceptibles de changer après les tests.</footer>
+</body>
+</html>

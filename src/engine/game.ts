@@ -11,10 +11,6 @@ export const BASE = {
   fouillerTake: 1,
   reposDraw: 1,
   riverSize: 4,
-  /** Au-delà, on défausse des ressources à la fin du tour. */
-  resourceLimit: 8,
-  /** Au-delà, on défausse des idées de monstres à la fin du tour. */
-  handLimit: 5,
 } as const;
 
 /** Façon Wild Space : chaque série complète des 4 familles rapporte ce bonus. */
@@ -48,8 +44,7 @@ export function completeSets(cards: Card[]): number {
 export type Pending =
   | { type: 'ramasser'; drawn: Card[]; keep: number }
   | { type: 'fouiller'; looked: Card[]; take: number }
-  | { type: 'creer'; monsterId?: number }
-  | { type: 'defausser'; zone: 'resources' | 'hand'; count: number };
+  | { type: 'creer'; monsterId?: number };
 
 export interface BuildOption {
   card: Card;
@@ -342,25 +337,6 @@ export class Game {
     this.endTurn();
   }
 
-  /** Fin de tour : défausse les ressources en trop au cimetière. */
-  discard(ids: number[]): void {
-    const p = this.pending;
-    if (p?.type !== 'defausser') throw new Error('Rien à défausser.');
-    const zone = p.zone === 'hand' ? this.hand : this.resources;
-    if (new Set(ids).size !== p.count || ids.some((id) => !zone.some((c) => c.id === id)))
-      throw new Error(`Défausse exactement ${p.count} carte(s).`);
-    for (const id of ids)
-      this.graveyard.push(
-        ...zone.splice(
-          zone.findIndex((c) => c.id === id),
-          1,
-        ),
-      );
-    this.say(`${ids.length} ${p.zone === 'hand' ? 'idée(s)' : 'ressource(s)'} défaussée(s).`);
-    this.pending = null;
-    this.endTurn();
-  }
-
   /** Annule l'action Créer tant qu'aucun monstre n'a été construit. */
   cancel(): void {
     if (this.pending?.type === 'creer') this.pending = null;
@@ -403,16 +379,6 @@ export class Game {
 
   private endTurn() {
     this.pending = null;
-    if (this.tableau.length < this.goal) {
-      if (this.resources.length > BASE.resourceLimit) {
-        this.pending = { type: 'defausser', zone: 'resources', count: this.resources.length - BASE.resourceLimit };
-        return;
-      }
-      if (this.hand.length > BASE.handLimit) {
-        this.pending = { type: 'defausser', zone: 'hand', count: this.hand.length - BASE.handLimit };
-        return;
-      }
-    }
     this.turn++;
     if (this.tableau.length >= this.goal) {
       this.over = true;

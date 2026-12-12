@@ -95,18 +95,6 @@ function pendingZone(): string {
       <button class="primary" data-act="take" ${selected.size <= p.take ? '' : 'disabled'}>Prendre (${selected.size}/${p.take})</button>
     </section>`;
   }
-  if (p.type === 'defausser') {
-    return `<section class="pending">
-      <h3>Limite de ${p.zone === 'hand' ? `${BASE.handLimit} idées en main` : `${BASE.resourceLimit} ressources`} : défausse ${p.count} carte(s) au cimetière</h3>
-      <div class="row ${p.zone === 'hand' ? '' : 'small-cards'}">${(p.zone === 'hand' ? game.hand : game.resources)
-        .map(
-          (c) =>
-            `<div class="pick ${selected.has(c.id) ? 'sel' : ''}" data-act="select" data-id="${c.id}">${p.zone === 'hand' ? front(c) : back(c)}</div>`,
-        )
-        .join('')}</div>
-      <button class="primary" data-act="discard" ${selected.size === p.count ? '' : 'disabled'}>Défausser (${selected.size}/${p.count})</button>
-    </section>`;
-  }
   const by = p.monsterId === undefined ? '' : ` avec ${game.monster(p.monsterId)!.card.name}`;
   const n = game.buildOptions(p.monsterId).length;
   return `<section class="pending">
@@ -229,7 +217,7 @@ function render() {
       <li>Pour l’<b>actif</b>, pose l’action sur un monstre de sa famille (● Ramasser, ▲ Fouiller, ■ Créer, ✚ Repos). Le <b>passif</b> d’un monstre sert toujours une <i>autre</i> action.</li>
       <li>Un monstre activé est <b>épuisé</b> jusqu’au repos suivant : il perd aussi son passif. Activer ou garder le passif, à toi de voir !</li>
       <li>Les ✚ Dormeurs n’ont pas de passif mais un actif plus fort, et ne s’épuisent jamais.</li>
-      <li>Fin de tour : au-delà de ${BASE.resourceLimit} ressources ou de ${BASE.handLimit} idées en main, défausse l’excédent au cimetière.</li>
+      <li>Pas de limite de main : ressources et idées de monstres s’accumulent librement.</li>
       <li>Si la pioche est vide, le cimetière est remélangé.</li>
       <li>La partie s’arrête dès que tu as <b>${game.goal} monstres</b>. Score = points des monstres (fixes ou multiplicateurs) + ${SET_BONUS} par série des 4 familles + 🏆.</li>
     </ul>
@@ -287,10 +275,6 @@ app.addEventListener('click', (ev) => {
         break;
       case 'build':
         game.build(id!);
-        selected = new Set();
-        break;
-      case 'discard':
-        game.discard([...selected]);
         selected = new Set();
         break;
       case 'cancel':
