@@ -1,11 +1,11 @@
 # Jeux — prototypes
 
-En ligne : https://ezazhel.github.io/monsters/ : la page « Jeux » renvoie vers chaque jeu.
+En ligne : https://ezazhel.github.io/boardgame/ : la page « Jeux » renvoie vers chaque jeu.
 
 | Jeu | Dossier | En ligne |
 |---|---|---|
-| Monstres | [games/monstres](games/monstres) | https://ezazhel.github.io/monsters/monstres/ |
-| Le Roi Taquin | [games/roi-taquin](games/roi-taquin) | https://ezazhel.github.io/monsters/roi-taquin/ |
+| Monstres | [games/monstres](games/monstres) | https://ezazhel.github.io/boardgame/monstres/ |
+| Le Roi Taquin | [games/roi-taquin](games/roi-taquin) | https://ezazhel.github.io/boardgame/roi-taquin/ |
 
 ## Organisation
 

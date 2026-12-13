@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Jeux</title>
     <script>
-      // Anciens liens de salle (…/monsters/?salle=XXXX) : ils menaient à Monstres, qui est maintenant dans son dossier.
+      // Anciens liens de salle (…/?salle=XXXX) : ils menaient à Monstres, qui est maintenant dans son dossier.
       if (new URLSearchParams(location.search).has('salle')) location.replace('./monstres/' + location.search);
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
