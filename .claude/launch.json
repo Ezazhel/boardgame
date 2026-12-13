@@ -41,6 +41,21 @@
         "--strictPort"
       ],
       "port": 5182
+    },
+    {
+      "name": "hotel",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "-w",
+        "hotel",
+        "--",
+        "--port",
+        "5183",
+        "--strictPort"
+      ],
+      "port": 5183
     }
   ]
 }
