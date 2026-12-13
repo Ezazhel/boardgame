@@ -1,0 +1,16 @@
+{
+  "name": "roi-taquin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "sim": "node src/sim.ts"
+  },
+  "dependencies": {
+    "trystero": "^0.27.0"
+  }
+}

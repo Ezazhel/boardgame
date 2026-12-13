@@ -5,6 +5,7 @@ En ligne : https://ezazhel.github.io/monsters/ : la page « Jeux » renvoie vers
 | Jeu | Dossier | En ligne |
 |---|---|---|
 | Monstres | [games/monstres](games/monstres) | https://ezazhel.github.io/monsters/monstres/ |
+| Le Roi Taquin | [games/roi-taquin](games/roi-taquin) | https://ezazhel.github.io/monsters/roi-taquin/ |
 
 ## Organisation
 
@@ -21,6 +22,8 @@ npm test                  # tests de tous les jeux
 npm run build             # dist/ : page Jeux + un dossier par jeu
 npm run serve             # build puis aperçu du site complet
 npm run sim -- 500        # simulateur de Monstres
+npm run dev -w roi-taquin # Le Roi Taquin en local
+npm run sim -w roi-taquin -- 500 3   # simulateur du Roi Taquin (parties, joueurs)
 ```
 
 ## Ajouter un jeu
