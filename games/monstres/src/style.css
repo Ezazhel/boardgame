@@ -145,11 +145,11 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
 .mc.tired { filter: grayscale(0.85) brightness(0.8); opacity: 0.6; }
 .mc-top { flex: 1; min-height: 0; display: flex; }
 .mc-rail {
-  flex: none; width: 2.9em; background: var(--ink); display: flex; flex-direction: column; align-items: center;
-  gap: 0.35em; padding: 0.6em 0;
+  flex: none; width: 3.6em; background: var(--ink); display: flex; flex-direction: column; align-items: center;
+  gap: 0.4em; padding: 0.6em 0;
 }
-.mc-rail .tok.mat { font-size: 1.25em; }
-.tok.kidcost { border-radius: 50%; border: 0.12em solid white; background: #c2456b; color: white; font-size: 1.25em; box-shadow: 0 0.05em 0.15em rgba(0, 0, 0, 0.35); }
+.mc-rail .tok.mat { font-size: 1.65em; }
+.tok.kidcost { border-radius: 50%; border: 0.12em solid white; background: #c2456b; color: white; font-size: 1.65em; box-shadow: 0 0.05em 0.15em rgba(0, 0, 0, 0.35); }
 .tok.kidcost .ico { width: 70%; height: 70%; }
 .mc-start { writing-mode: vertical-rl; transform: rotate(180deg); color: var(--paper); font-weight: 700; font-size: 1em; letter-spacing: 0.1em; text-transform: uppercase; margin-top: 0.4em; }
 .mc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0.6em 0.6em 0.4em; gap: 0.4em; }
