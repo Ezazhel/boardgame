@@ -1,22 +1,24 @@
 {
-  "name": "monstres",
+  "name": "jeux",
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "games/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "typecheck": "tsc",
-    "test": "vitest run",
-    "sim": "node src/sim.ts"
+    "dev": "npm run dev -w monstres --",
+    "build": "vite build site && npm run build --workspaces",
+    "preview": "vite preview --outDir dist",
+    "serve": "npm run build && vite preview --outDir dist",
+    "test": "npm test --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "sim": "npm run sim -w monstres --"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
-  },
-  "dependencies": {
-    "trystero": "^0.27.0"
   }
 }

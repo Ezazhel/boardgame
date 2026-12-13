@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Jeux</title>
+    <script>
+      // Anciens liens de salle (…/monsters/?salle=XXXX) : ils menaient à Monstres, qui est maintenant dans son dossier.
+      if (new URLSearchParams(location.search).has('salle')) location.replace('./monstres/' + location.search);
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --ink: #2b211c;
+        --paper: #f4ecdc;
+        --muted: #7a6a5c;
+        --line: #d8c9b0;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--paper);
+        color: var(--ink);
+        font: 16px/1.5 Inter, system-ui, sans-serif;
+      }
+      main { max-width: 880px; margin: 0 auto; padding: 56px 24px; }
+      h1 { font: 800 44px/1.1 'Bricolage Grotesque', sans-serif; margin: 0 0 8px; }
+      .lead { color: var(--muted); margin: 0 0 40px; }
+      .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; padding: 0; margin: 0; list-style: none; }
+      .game {
+        display: block;
+        height: 100%;
+        padding: 20px;
+        border: 2px solid var(--ink);
+        border-radius: 14px;
+        background: white;
+        color: inherit;
+        text-decoration: none;
+        box-shadow: 4px 4px 0 var(--ink);
+        transition: transform 0.1s, box-shadow 0.1s;
+      }
+      .game:hover, .game:focus-visible { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--ink); outline: none; }
+      .game h2 { font: 800 24px/1.2 'Bricolage Grotesque', sans-serif; margin: 0 0 6px; }
+      .game p { margin: 0; color: var(--muted); font-size: 14px; }
+      .game .tag { display: inline-block; margin-top: 12px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 99px; font-size: 12px; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Jeux</h1>
+      <p class="lead">Prototypes de jeux de société, jouables dans le navigateur.</p>
+      <!-- Ajouter un jeu : un dossier games/<jeu> (workspace), puis une carte ici qui pointe vers ./<jeu>/ -->
+      <ul class="games">
+        <li>
+          <a class="game" href="./monstres/">
+            <h2>Monstres</h2>
+            <p>Assemble des monstres cousus main et envoie-les effrayer les enfants pas sages.</p>
+            <span class="tag">Solo · contre l’automate · entre amis</span>
+          </a>
+        </li>
+      </ul>
+    </main>
+  </body>
+</html>

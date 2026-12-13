@@ -25,6 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # Page d'accueil « Jeux » dans dist/, puis chaque jeu de games/* dans dist/<jeu>/.
       - run: npm run build
       - uses: actions/configure-pages@v5
         with:
