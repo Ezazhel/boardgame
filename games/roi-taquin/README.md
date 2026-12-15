@@ -2,7 +2,7 @@
 
 2 à 4 joueurs · 15 minutes. Chaque joueur a une grille 3×3 : 8 cartes et son Roi. On prend une carte
 de la rivière pour remplacer une carte à côté de son Roi, puis on applique son effet (Botte : le Roi
-glisse d'une case ; Échange : deux cartes adjacentes permutent). Tant qu'il reste au moins 2 cartes
+glisse d'une case ; Échange : deux cartes du tableau permutent, n'importe où). Tant qu'il reste au moins 2 cartes
 cachées, un Roi qui bouge entraîne ceux des autres sur la même case.
 
 Règles complètes : [public/regles.pdf](public/regles.pdf) (aussi dans le jeu, bouton « Règles »).
@@ -11,7 +11,7 @@ Règles complètes : [public/regles.pdf](public/regles.pdf) (aussi dans le jeu, 
 
 - **Blé** : chaque ligne et chaque colonne rapporte 1, 4 ou 9 pt pour 1, 2 ou 3 Blés (un Blé seul vaut donc 2).
 - **Effets** obligatoires.
-- **Échange** : deux cartes orthogonalement adjacentes, jamais le Roi ; une carte cachée peut être déplacée et reste cachée.
+- **Échange** : deux cartes n'importe où sur le tableau, jamais le Roi ; une carte cachée peut être déplacée et reste cachée.
 - **Mise en place** : chacun retourne ses 2 cartes à son tour, dans l'ordre de jeu (nécessaire pour le jeu en ligne).
 - Le premier joueur (l'étoile) est tiré au hasard. Égalité : victoire partagée.
 

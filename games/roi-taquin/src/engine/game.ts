@@ -110,12 +110,12 @@ export class Game {
     return neighbors(this.kingPos());
   }
 
-  /** Paires de cartes adjacentes (sans le Roi) que l'Échange peut permuter. */
+  /** Paires de cartes du tableau (sans le Roi) que l'Échange peut permuter. */
   swapPairs(): [number, number][] {
     const k = this.kingPos();
     const pairs: [number, number][] = [];
     for (let a = 0; a < 9; a++)
-      for (const b of neighbors(a)) if (a < b && a !== k && b !== k) pairs.push([a, b]);
+      for (let b = a + 1; b < 9; b++) if (a !== k && b !== k) pairs.push([a, b]);
     return pairs;
   }
 
@@ -183,12 +183,12 @@ export class Game {
     this.endTurn();
   }
 
-  /** Échange : deux cartes adjacentes du tableau échangent leur place (une carte cachée le reste). */
+  /** Échange : deux cartes du tableau, n'importe où, échangent leur place (une carte cachée le reste). */
   swap(a: number, b: number) {
     if (this.pending.type !== 'swap') throw new Error('Pas d’Échange à jouer.');
     const k = this.kingPos();
     if (a === k || b === k) throw new Error('L’Échange ne touche pas le Roi.');
-    if (!isAdjacent(a, b)) throw new Error('Les deux cartes doivent être adjacentes.');
+    if (!this.swapPairs().some(([x, y]) => (x === a && y === b) || (x === b && y === a))) throw new Error('Choisis deux cartes différentes de ton tableau.');
     swapCells(this.me, a, b);
     this.touched.push({ p: this.current, pos: a }, { p: this.current, pos: b });
     this.log.push(`Échange : ${this.me.name} permute les cartes ${posName(a)} et ${posName(b)}.`);

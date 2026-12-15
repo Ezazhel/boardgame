@@ -2,7 +2,7 @@ import './style.css';
 import { botCommand } from './engine/bot.ts';
 import { card, type Family } from './engine/cards.ts';
 import { apply, type Command } from './engine/commands.ts';
-import { FAMILY_NAME, Game, KING, PUSH_FROM, isAdjacent, type Score } from './engine/game.ts';
+import { FAMILY_NAME, Game, KING, PUSH_FROM, type Score } from './engine/game.ts';
 import { Net, newRoomCode, type Seat } from './net.ts';
 
 const app = document.getElementById('app')!;
@@ -56,7 +56,7 @@ function cell(g: Game, p: number, pos: number, big: boolean, score: Score): stri
     else if (pend.type === 'swap' && id !== KING) {
       if (swapFirst === null) [act, ring] = ['swap', 'blue'];
       else if (swapFirst === pos) [act, ring] = ['swap', 'picked'];
-      else if (isAdjacent(swapFirst, pos)) [act, ring] = ['swap', 'gold'];
+      else [act, ring] = ['swap', 'gold'];
     }
   }
   const inner =
@@ -115,8 +115,8 @@ function banner(g: Game): { text: string; buttons: string } {
       return {
         text:
           swapFirst === null
-            ? '🔄 <b>Échange</b> : clique deux cartes adjacentes de ton plateau (pas le Roi).'
-            : '🔄 <b>Échange</b> : clique une carte adjacente à la première.',
+            ? '🔄 <b>Échange</b> : clique deux cartes de ton plateau, n’importe où (pas le Roi).'
+            : '🔄 <b>Échange</b> : clique la carte à échanger avec la première.',
         buttons: swapFirst === null ? '' : '<button class="ghost" data-act="unswap">Annuler</button>',
       };
   }
@@ -177,7 +177,7 @@ const RULES = `
     Si elle était visible, retourne une de tes cartes cachées.</li>
   <li>Puis l’effet de la carte posée s’applique (obligatoire) :
     <br>🥾 <b>Botte</b> (Boucliers, Tavernes) : ton Roi va sur une case adjacente.
-    <br>🔄 <b>Échange</b> (Blés, Couronnes) : deux cartes adjacentes de ton plateau échangent leur place (pas le Roi).</li>
+    <br>🔄 <b>Échange</b> (Blés, Couronnes) : deux cartes de ton plateau, n’importe où, échangent leur place (pas le Roi).</li>
   <li><b>Le Roi Taquin</b> : si ton Roi a bougé et qu’il te reste au moins 2 cartes cachées, les Rois des autres vont sur la même case.</li>
   <li>La partie s’arrête quand tout est révélé (6 tours chacun).</li>
 </ul>

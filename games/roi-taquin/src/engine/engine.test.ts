@@ -103,7 +103,7 @@ describe('tour de jeu', () => {
     expect(g.kingPos(1 - me)).toBe(4);
   });
 
-  it('Échange : deux cartes adjacentes, jamais le Roi, une carte cachée reste cachée', () => {
+  it('Échange : deux cartes n’importe où, jamais le Roi, une carte cachée reste cachée', () => {
     const g = new Game(6, ['A']);
     skipSetup(g);
     g.pending = { type: 'swap' };
@@ -118,7 +118,13 @@ describe('tour de jeu', () => {
     expect(pl.up[b]).toBe(false);
     g.pending = { type: 'swap' };
     expect(() => g.swap(1, 4)).toThrow();
-    expect(() => g.swap(0, 8)).toThrow();
+    expect(() => g.swap(0, 0)).toThrow();
+    expect(() => g.swap(0, 9)).toThrow();
+    expect(g.swapPairs()).toHaveLength(28);
+    const [first, last] = [g.players[g.current].grid[0], g.players[g.current].grid[8]];
+    const p = g.current;
+    g.swap(0, 8); // deux coins opposés
+    expect([g.players[p].grid[0], g.players[p].grid[8]]).toEqual([last, first]);
   });
 });
 
