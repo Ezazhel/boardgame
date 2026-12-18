@@ -57,6 +57,12 @@ function kidsLine(kids: Child[]): string {
 function banner(g: Game): { text: string; buttons: string } {
   const p = g.pending;
   if (g.over) return { text: 'Partie terminée.', buttons: '' };
+  const b = banner1(g, p);
+  // Fin déclenchée : chacun finit le tour de table (rien si c'est le dernier joueur qui la déclenche).
+  return g.endReason ? { ...b, text: `<b>Dernier tour</b> (${g.endReason}) · ${b.text}` } : b;
+}
+
+function banner1(g: Game, p: Game['pending']): { text: string; buttons: string } {
   if (!myTurn()) return { text: `${g.me.name} joue…`, buttons: '' };
   const cancel = '<button class="ghost" data-act="cancel">Annuler</button>';
   if (!p) return { text: 'À toi : active un monstre prêt, envoie une mission ou repose-toi.', buttons: '' };

@@ -36,7 +36,7 @@ Chaque monstre a une **Frayeur** (losange noir) : 1 (coût 1-2), 2 (coût 3), 3 
 Répartition par famille : 6 cartes à 1, 7 à 2, 4 à 3, 3 à 4 — les chères sont rares et fortes.
 Chaque enfant a une Frayeur à atteindre (1 à 4 : au-delà, plutôt que plus de Frayeur, l'enfant à 4 demande toujours une **famille dont il a peur**, l'équipe doit en compter un ; les autres en demandent parfois une),
 parfois un **bonus immédiat ⚡** quand on l'effraie (pioche, regarde/garde, réactive un monstre, crée un monstre : une 2e action
-dans le tour), et des points (sa Frayeur, +1 avec une peur, −1 avec un bonus). Il y a **4 sortes** d'enfants, 9 de chaque :
+dans le tour), et des points (sa Frayeur, +1 avec une peur, −1 avec un bonus ; un enfant à 4 vaut +2 de plus, +3 s'il demande une famille). Il y a **4 sortes** d'enfants, 9 de chaque :
 🍭 Gourmand, 🤥 Menteur, 😤 Capricieux, 🖍️ Vandale.
 
 Chacun commence avec **deux monstres de départ** (façon Century) : un ● Charognard (Pioche 2) et un ■ Golem (Créer).
@@ -51,7 +51,7 @@ Chaque monstre créé donne une action de plus. À ton tour, fais **une** action
 
 - Un monstre activé est **grisé** jusqu'au repos. Chaque monstre a un seul effet, simple, lié à l'action de sa famille : **un effet ne pioche jamais plus d'une carte** (on pioche plus en ayant plusieurs monstres). Charognard : pioche 1 carte qui donne un morceau, ou n'importe quelle carte ; Goule : un symbole de famille, +1 ou +2 Frayeur ; Golem : un morceau de moins, un morceau qui compte comme joker, ou n'importe quel morceau de moins ; Dormeur : 1 carte de plus au repos. Un effet fort (moins de contrainte) est porté par un monstre plus cher.
 - **Fin** (façon Zenith) quand un joueur a effrayé **3 enfants d'une même sorte** ou **un de chaque sorte**, que la pile d'enfants est vide,
-  ou que la réserve de 🏆 est vide. En multijoueur, on finit le tour de table.
+  ou que la réserve de 🏆 est vide. On finit alors le tour de table : chaque joueur après celui qui a déclenché la fin joue encore une fois (personne ne rejoue si c'est le dernier joueur).
 - **Collection de monstres** (créés ou bloqués sous les enfants) : dans une même famille, le 3e monstre et chacun des suivants
   rapportent **+1** ; chaque **série complète** (● ▲ ■ ✚) rapporte **+3**, et elles se cumulent.
 - **Score** = enfants effrayés + monstres (bloqués compris) + collection de monstres + 🏆.

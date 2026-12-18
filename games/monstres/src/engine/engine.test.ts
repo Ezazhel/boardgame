@@ -123,14 +123,15 @@ const kid = (id: number, fear: number, extra: Partial<Child> = {}): Child => ({
 });
 
 describe('enfants', () => {
-  it('36 enfants ; points = Frayeur, +1 avec une phobie, −1 avec un bonus ⚡', () => {
+  it('36 enfants ; points = Frayeur, +1 avec une phobie, −1 avec un bonus ⚡ ; +2 / +3 (avec famille) à 4', () => {
     const kids = buildChildren();
     expect(kids).toHaveLength(36);
     for (const k of kids) {
       expect(k.fear).toBeGreaterThanOrEqual(1);
       expect(k.fear).toBeLessThanOrEqual(4);
       if (k.fear === 4) expect(k.phobia, k.name).toBeDefined(); // les enfants à 4 demandent une famille
-      expect(k.points).toBe(Math.max(1, k.fear + (k.phobia ? 1 : 0) - (k.bonus ? 1 : 0)));
+      const big = k.fear >= 4 ? (k.phobia ? 3 : 2) : 0;
+      expect(k.points).toBe(Math.max(1, k.fear + (k.phobia ? 1 : 0) - (k.bonus ? 1 : 0)) + big);
     }
     expect(kids.filter((k) => k.bonus)).toHaveLength(12);
     expect(new Set(kids.map((k) => k.bonus?.kind).filter(Boolean)).size).toBe(4);
@@ -382,6 +383,14 @@ describe('partie', () => {
     rest(g);
     expect(g.over).toBe(false);
     rest(g);
+    rest(g);
+    expect(g.over).toBe(true);
+  });
+
+  it('multijoueur : la fin déclenchée par le dernier joueur termine tout de suite', () => {
+    const g = new Game(17, ['Ana', 'Bob']);
+    rest(g);
+    g.trophyPool = 0;
     rest(g);
     expect(g.over).toBe(true);
   });

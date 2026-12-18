@@ -246,7 +246,9 @@ export function buildChildren(): Child[] {
     // Chaque groupe de 4 enfants a une sorte de chaque : 9 par sorte, Frayeurs bien réparties.
     const kind = CHILD_KINDS[(id + Math.floor(id / 4)) % 4];
     const need = Math.min(fear - 1, CHILD_FEAR_CAP);
-    const points = Math.max(1, need + (phobia ? 1 : 0) - (bonus ? 1 : 0));
+    // Les enfants à 4 valent beaucoup plus, pour attirer les joueurs : +2, ou +3 s'ils demandent une famille.
+    const big = need >= CHILD_FEAR_CAP ? (phobia ? 3 : 2) : 0;
+    const points = Math.max(1, need + (phobia ? 1 : 0) - (bonus ? 1 : 0)) + big;
     return { id, name: CHILD_NAMES[id], kind, fear: need, phobia, bonus, points, team: [] };
   });
 }
