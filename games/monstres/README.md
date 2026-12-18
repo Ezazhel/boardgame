@@ -36,7 +36,7 @@ Chaque monstre a une **Frayeur** (losange noir) : 1 (coût 1-2), 2 (coût 3), 3 
 Répartition par famille : 6 cartes à 1, 7 à 2, 4 à 3, 3 à 4 — les chères sont rares et fortes.
 Chaque enfant a une Frayeur à atteindre (1 à 4 : au-delà, plutôt que plus de Frayeur, l'enfant à 4 demande toujours une **famille dont il a peur**, l'équipe doit en compter un ; les autres en demandent parfois une),
 parfois un **bonus immédiat ⚡** quand on l'effraie (pioche, regarde/garde, réactive un monstre, crée un monstre : une 2e action
-dans le tour), et des points (sa Frayeur, +1 avec une peur, −1 avec un bonus ; un enfant à 4 vaut +2 de plus, +3 s'il demande une famille). Il y a **4 sortes** d'enfants, 9 de chaque :
+dans le tour), et des points (sa Frayeur, +1 avec une peur, −1 avec un bonus ; un enfant à 4 vaut 7 points, 5 s'il donne un bonus immédiat). Il y a **4 sortes** d'enfants, 9 de chaque :
 🍭 Gourmand, 🤥 Menteur, 😤 Capricieux, 🖍️ Vandale.
 
 Chacun commence avec **deux monstres de départ** (façon Century) : un ● Charognard (Pioche 2) et un ■ Golem (Créer).
