@@ -50,7 +50,10 @@ function coreText(e: Effect): string {
       ]
         .filter(Boolean)
         .join(', ')}`;
+    case 'reactive':
+      return `Repos, et réactive un monstre grisé${e.family ? ` : un ${FAM_LABEL[e.family]}` : ' au choix'}`;
     case 'rest':
+      if (e.plus) return `Repos, puis 1 carte visible qui donne : ${MAT_LABEL[e.plus]}`;
       return `Repos${e.draw ? `, et ${cartes(e.draw)} de plus` : ''}${e.trophies ? `, et +${e.trophies} trophée(s)` : ''}`;
   }
 }

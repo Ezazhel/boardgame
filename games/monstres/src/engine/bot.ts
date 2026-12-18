@@ -60,7 +60,9 @@ function corePower(e: Card['effect']): number {
     case 'buildDraw':
       return 1.2;
     case 'rest':
-      return e.draw * 0.5 + e.trophies;
+      return e.draw * 0.5 + e.trophies + (e.plus ? 0.4 : 0);
+    case 'reactive':
+      return e.family ? 0.4 : 0.6;
     case 'passive':
       // Toujours actif, sans prendre d'action : vaut un peu plus qu'un bonus à activer.
       return (e.ignore ? 1.6 : 0) + (e.draw ?? 0) * 1.2 + (e.fear ?? 0) * 1.6 + (e.rest ?? 0) * 0.8;

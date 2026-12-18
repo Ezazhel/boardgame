@@ -333,13 +333,15 @@ export class Game {
   reposStats(monsterId?: number) {
     let draw = 0;
     let trophies = 0;
+    let need: Material | undefined;
     for (const e of this.effects(monsterId)) {
       if (e.kind === 'rest') {
         draw += e.draw;
         trophies += e.trophies;
+        need ??= e.plus;
       }
     }
-    return { draw, trophies };
+    return { draw, trophies, need };
   }
 
   /** Monstres qui peuvent partir en mission : prêts, hors monstres de départ, hors Goule activée. */
@@ -488,12 +490,13 @@ export class Game {
         return;
       case 'repos': {
         if (VARIANT.flow) return this.vacances(monsterId);
-        const { draw: base, trophies } = this.reposStats(monsterId);
+        // Un Dormeur « réactive » ne change rien ici : le repos remet déjà tous les monstres prêts.
+        const { draw: base, trophies, need } = this.reposStats(monsterId);
         const draw = base + this.helpers('croix', monsterId).length + this.passiveSum('rest');
         for (const m of this.tableau) m.exhausted = false;
         const won = this.takeTrophies(trophies);
         const log = `Repos${by} : tes monstres sont prêts` + (won ? `, +${won} 🏆` : '');
-        this.pending = { type: 'piocher', left: BASE.reposCards + draw, rest: log };
+        this.pending = { type: 'piocher', left: BASE.reposCards + draw, need, rest: log };
         this.endDrawIfDone();
         return;
       }

@@ -11,6 +11,10 @@ const Fe = (fear: number): Effect => ({ kind: 'envoyer', fear });
 const S = (from: Material, to: Material | '*'): Effect => ({ kind: 'substitute', from, to });
 const I = (material: Material | '*', count = 1): Effect => (count > 1 ? { kind: 'ignore', material, count } : { kind: 'ignore', material });
 const Z = (draw: number, trophies = 0): Effect => ({ kind: 'rest', draw, trophies });
+/** Repos : puis 1 carte visible qui donne ce morceau. */
+const Zp = (plus: Material): Effect => ({ kind: 'rest', draw: 0, trophies: 0, plus });
+/** Repos : réactive un monstre de cette famille (sans famille : n'importe lequel). */
+const W = (family?: Family): Effect => (family ? { kind: 'reactive', family } : { kind: 'reactive' });
 
 const LETTER: Record<string, CostSlot> = { C: 'corps', T: 'tete', P: 'pied', M: 'main', X: 'any' };
 const cost = (s: string): CostSlot[] => [...s].map((c) => LETTER[c]);
@@ -107,26 +111,30 @@ const CARRE: Def[] = [
   ['Golem Primordial', 'CTPX', I('*')],
 ];
 
-/** ✚ Croix — Dormeurs : Repos, pioche 1 carte de plus. */
+/**
+ * ✚ Croix — Dormeurs : Repos. Deux effets : piocher, ou réactiver un monstre.
+ * Les faibles (coût 1-2) sont précis : 1 carte qui donne un morceau, ou un monstre d'une famille ;
+ * les forts (coût 3-4) : n'importe quelle carte, ou n'importe quel monstre.
+ */
 const CROIX: Def[] = [
-  ['Somnambule', 'C', Z(1)],
-  ['Rêveur', 'T', Z(1)],
-  ['Insomniaque', 'P', Z(1)],
-  ['Veilleur', 'P', Z(1)],
-  ['Berceuse', 'M', Z(1)],
-  ['Marmotte', 'M', Z(1)],
-  ['Momie Lasse', 'CM', Z(1)],
-  ['Gisant', 'CT', Z(1)],
-  ['Linceul', 'PM', Z(1)],
-  ['Marchand de Sable', 'TP', Z(1)],
-  ['Dormeur du Caveau', 'CP', Z(1)],
-  ['Sablier', 'TM', Z(1)],
-  ['Ours Hibernant', 'PP', Z(1)],
+  ['Somnambule', 'C', Zp('tete')],
+  ['Rêveur', 'T', W('rond')],
+  ['Insomniaque', 'P', Zp('main')],
+  ['Veilleur', 'P', W('triangle')],
+  ['Berceuse', 'M', Zp('corps')],
+  ['Marmotte', 'M', W('carre')],
+  ['Momie Lasse', 'CM', Zp('pied')],
+  ['Gisant', 'CT', W('croix')],
+  ['Linceul', 'PM', Zp('tete')],
+  ['Marchand de Sable', 'TP', W('rond')],
+  ['Dormeur du Caveau', 'CP', Zp('corps')],
+  ['Sablier', 'TM', W('triangle')],
+  ['Ours Hibernant', 'PP', W('carre')],
   ['Vampire Repu', 'CMX', Z(1)],
-  ['Belle Endormie', 'CPX', Z(1)],
+  ['Belle Endormie', 'CPX', W()],
   ['Gardien du Tombeau', 'CTX', Z(1)],
-  ['Sœur Requiem', 'PMX', Z(1)],
-  ['Liche Endormie', 'CTPX', Z(1)],
+  ['Sœur Requiem', 'PMX', W()],
+  ['Liche Endormie', 'CTPX', W()],
   ['Dame Blanche', 'TMMX', Z(1)],
   ['Morphée Cousu', 'PMX', Z(1), 1],
 ];

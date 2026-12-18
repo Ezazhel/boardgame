@@ -48,8 +48,13 @@ type EffectCore =
   | { kind: 'ignore'; material: Material | '*'; count?: number }
   /** Créer, puis piocher 1 carte : de la pioche ou du cimetière. */
   | { kind: 'buildDraw'; from: DrawSource }
-  /** Repos : +draw cartes et des trophées. */
-  | { kind: 'rest'; draw: number; trophies: number }
+  /** Repos : +draw cartes (et des trophées, variantes) ; avec `plus`, puis 1 carte visible qui donne ce morceau. */
+  | { kind: 'rest'; draw: number; trophies: number; plus?: Material }
+  /**
+   * Repos (Dormeurs) : réactive un monstre grisé, de cette famille (sans `family` : n'importe lequel).
+   * Tant que le repos remet tous les monstres prêts, cet effet n'ajoute rien : il prendra son sens avec la nouvelle boucle de jeu.
+   */
+  | { kind: 'reactive'; family?: Family }
   /**
    * Passif ∞ (variante « ramp ») : le monstre ne s'active pas ; tant qu'il est dans ton tableau,
    * il réduit tes coûts (`ignore` : un morceau ignoré à chaque création), ajoute des cartes à tes Piocher (`draw`),
@@ -89,6 +94,7 @@ export function effectAction(e: Effect): ActionId {
     case 'buildDraw':
       return 'creer';
     case 'rest':
+    case 'reactive':
       return 'repos';
     case 'passive':
       return e.action;

@@ -55,7 +55,7 @@ describe('deck', () => {
     for (const c of buildDeck()) {
       const e = c.effect;
       if (e.kind === 'piocher') expect(e.cards + (e.plus ? 1 : 0), c.name).toBe(1);
-      if (e.kind === 'rest') expect(e.draw, c.name).toBe(1);
+      if (e.kind === 'rest') expect(e.draw + (e.plus ? 1 : 0), c.name).toBe(1);
       expect(e.trophies ?? 0, c.name).toBe(0);
     }
   });
@@ -72,6 +72,16 @@ describe('deck', () => {
     for (const c of buildDeck()) {
       const size = c.cost.length + (c.kids ?? 0);
       expect(c.cost.filter((m) => m === 'any').length, c.name).toBe(size >= 3 ? 1 : 0);
+    }
+  });
+
+  it('Dormeurs : pioche ou réactivation ; précis à 1-2, au choix à 3-4', () => {
+    for (const c of buildDeck().filter((c) => c.family === 'croix')) {
+      const e = c.effect;
+      const strong = c.cost.length + (c.kids ?? 0) >= 3;
+      if (e.kind === 'rest') expect(!e.plus, c.name).toBe(strong);
+      else if (e.kind === 'reactive') expect(!e.family, c.name).toBe(strong);
+      else throw new Error(c.name);
     }
   });
 
@@ -319,6 +329,18 @@ describe('partie', () => {
     d.cancel(); // on peut y renoncer : le tour se termine
     expect(d.pending).toBeNull();
     expect(d.turn).toBe(2);
+  });
+
+  it('repos avec un Dormeur précis : 1 carte, puis 1 carte visible qui donne le morceau', () => {
+    const g = new Game(46);
+    const somn = byName('Somnambule'); // Repos, puis 1 Tête
+    g.tableau.push({ card: somn, exhausted: false });
+    g.river[0] = { ...somn, id: 710, back: ['tete'] };
+    g.play('repos', somn.id);
+    g.draw('pioche');
+    expect(g.pending?.type === 'piocher' && g.pending.need).toBe('tete');
+    g.draw('riviere', 710);
+    expect(g.hand.some((c) => c.id === 710)).toBe(true);
   });
 
   it('repos : les monstres sont prêts, on prend 1 carte, puis limite de 10', () => {

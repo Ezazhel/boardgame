@@ -125,6 +125,8 @@ function coreTemplate(e: Effect): string {
       ]
         .filter(Boolean)
         .join(' ');
+    case 'reactive':
+      return `{ready}${e.family ? ` {${e.family}}` : ''}`;
     case 'rest':
       return ['{rest}', e.draw ? `+ ${cards(e.draw)}` : '', e.trophies ? `+${e.trophies}{trophy}` : ''].filter(Boolean).join(' ');
   }

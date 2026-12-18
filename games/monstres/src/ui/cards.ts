@@ -66,6 +66,11 @@ function effectPieces(e: Effect): Piece[] {
       break;
     case 'rest':
       p.push(...cards(e.draw));
+      if (e.plus) p.push(cardWith(e.plus));
+      break;
+    case 'reactive':
+      p.push(ic(CARD_SVG.ready));
+      if (e.family) p.push(ic(FAM_OUT_SVG[e.family]));
       break;
     case 'passive':
       if (e.ignore) p.push(tx('−'), ic(MAT_SVG[e.ignore]));
