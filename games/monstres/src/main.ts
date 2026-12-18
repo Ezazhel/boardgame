@@ -280,8 +280,8 @@ function renderGame(g: Game) {
   </section>
 
   <section class="row-draw">
-    <div><div class="label">Pioche</div>${deckSlot}</div>
     <div><div class="label">Cimetière</div>${graveSlot}</div>
+    <div><div class="label">Pioche</div>${deckSlot}</div>
     <div class="grow"><div class="label">Rivière</div><div class="line">${river}</div></div>
   </section>
 
