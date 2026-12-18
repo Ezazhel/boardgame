@@ -1,5 +1,6 @@
-import type { Card, Child } from '../engine/types.ts';
-import { FAM_GLYPH, FAM_LABEL, ICONS, MAT_ORDER, bonusTemplate, effectTemplate, famToken, formatEffect, kidToken, matToken } from './effects.ts';
+import type { Card, Child, CostSlot, Effect, Material } from '../engine/types.ts';
+import { CARD_SVG, FAM_INK_SVG, FAM_OUT_SVG, FAM_SVG, MAT_SVG } from './cardSvg.ts';
+import { FAM_LABEL, ICONS, MAT_LABEL, MAT_ORDER, bonusTemplate, famToken, formatEffect } from './effects.ts';
 import { FAMILY_ACTION_NAME, KIND_NAME, bonusText, effectText } from './text.ts';
 
 /**
@@ -27,32 +28,93 @@ export interface CardOpts {
   cls?: string;
 }
 
+/** Les icônes d'un effet de monstre, au format du catalogue des effets. */
+type Piece = { html: string; icon: boolean };
+const ic = (html: string): Piece => ({ html: `<span class="pc">${html}</span>`, icon: true });
+const tx = (t: string): Piece => ({ html: `<span class="pc-t">${t}</span>`, icon: false });
+/** Bonus de Frayeur : le même losange que sur la carte. */
+const fearGem = (v: string): Piece => ({ html: `<span class="pc-fear"><b>${v}</b></span>`, icon: true });
+/** Une carte, avec le morceau qu'elle doit donner en pastille. */
+const cardWith = (m: CostSlot): Piece => ({ html: `<span class="pc pc-badge">${CARD_SVG.card}<span>${MAT_SVG[m]}</span></span>`, icon: true });
+const mat = (m: Material | '*'): CostSlot => (m === '*' ? 'any' : m);
+
+function effectPieces(e: Effect): Piece[] {
+  const p: Piece[] = [];
+  const cards = (n: number) => Array.from({ length: n }, () => ic(CARD_SVG.card));
+  switch (e.kind) {
+    case 'piocher':
+      p.push(...cards(e.cards));
+      if (e.plus) p.push(cardWith(e.plus));
+      break;
+    case 'regard':
+      p.push(ic(CARD_SVG.eye), tx(`${e.look}›${e.keep}`));
+      break;
+    case 'envoyer':
+      if (e.fear) p.push(fearGem(`+${e.fear}`));
+      if (e.symbol) p.push(tx('+'), ic(FAM_OUT_SVG[e.symbol]));
+      break;
+    case 'creer':
+      break;
+    case 'ignore':
+      p.push(tx('−'), ...Array.from({ length: e.count ?? 1 }, () => ic(MAT_SVG[mat(e.material)])));
+      break;
+    case 'substitute':
+      p.push(ic(MAT_SVG[e.from]), tx('→'), ic(MAT_SVG[mat(e.to)]));
+      break;
+    case 'buildDraw':
+      p.push(tx('›'), ic(CARD_SVG.card));
+      break;
+    case 'rest':
+      p.push(...cards(e.draw));
+      break;
+    case 'passive':
+      if (e.ignore) p.push(tx('−'), ic(MAT_SVG[e.ignore]));
+      if (e.draw) p.push(tx('+'), ...cards(e.draw));
+      if (e.fear) p.push(fearGem(`+${e.fear}`));
+      if (e.rest) p.push(tx('+'), ...cards(e.rest));
+      break;
+  }
+  if (e.trophies) p.push(tx(`+${e.trophies}`), ic(CARD_SVG.trophy));
+  return p;
+}
+
+const INFINITY =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c-2-2.6-3.6-4-5.5-4a4 4 0 0 0 0 8c1.9 0 3.5-1.4 5.5-4Zm0 0c2 2.6 3.6 4 5.5 4a4 4 0 0 0 0-8c-1.9 0-3.5 1.4-5.5 4Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"></path></svg>';
+
+/**
+ * Carte monstre (gabarit « Coins ») : en haut à gauche le carré de famille, et sous lui le coût en colonne
+ * (enfants d'abord) ; le nom en étiquette à sa droite ; la Frayeur en losange noir en haut à droite ;
+ * en bas l'effet (bloc plein = actif, contour en tirets ∞ = passif) et, dans le coin, le morceau donné au sacrifice.
+ * Icônes d'effet : 96 px pour 1 ou 2 icônes, 80 px au-delà, sur une carte de 750 px de large.
+ */
 export function monsterCard(c: Card, o: CardOpts = {}): string {
   const cost = sortMats(c.cost);
-  const part = sortMats(c.back);
+  const pieces = effectPieces(c.effect);
+  const passive = c.effect.kind === 'passive';
+  const fs = pieces.filter((x) => x.icon).length <= 2 ? 2.2069 : 1.8391;
+  const famTitle = `${FAM_LABEL[c.family]} · ${FAMILY_ACTION_NAME[c.family]}`;
   return `<div class="mc fam-${c.family} ${o.tired ? 'tired' : ''} ${o.cls ?? ''}" style="--w:${o.w ?? 150}px" data-zoom="m">
-    <div class="mc-top">
-      <div class="mc-rail" title="Coût : sacrifie des cartes qui donnent ces morceaux">
-        ${cost.length ? cost.map((m) => matToken(m)).join('') + kidToken().repeat(c.kids ?? 0) : '<span class="mc-start">Départ</span>'}
+    <div class="mc-body">
+      <div class="mc-left">
+        <div class="mc-famsq" title="${famTitle}">${FAM_SVG[c.family]}</div>
+        ${
+          c.starter
+            ? '<div class="mc-cost mc-start">Départ</div>'
+            : `<div class="mc-cost" title="Coût : rends ces enfants et sacrifie des cartes qui donnent ces morceaux">${CARD_SVG.kid.repeat(c.kids ?? 0)}${cost.map((m) => MAT_SVG[m]).join('')}</div>`
+        }
       </div>
-      <div class="mc-main">
-        <div class="mc-head">
-          <div class="mc-title"><div class="mc-fam">${FAM_GLYPH[c.family]} ${FAM_LABEL[c.family]}</div><div class="mc-name">${c.name}</div></div>
-          ${c.starter ? '' : fearPill(c.fear, 'Frayeur apportée en mission')}
-        </div>
-        <div class="mc-art"><span>${FAM_GLYPH[c.family]}</span></div>
-      </div>
-    </div>
-    <div class="mc-band" title="${effectText(c.effect)}">
-      <span class="tap" title="Active ce monstre : il fait cet effet, puis il est grisé jusqu’au repos">${ICONS.tap}</span>
-      <div class="mc-effwrap">
-        <div class="mc-act">${FAMILY_ACTION_NAME[c.family]}</div>
-        <div class="mc-eff">${formatEffect(effectTemplate(c.effect))}</div>
+      <div class="mc-mid">
+        <div class="mc-art">${FAM_INK_SVG[c.family]}</div>
+        ${c.starter ? '' : `<div class="mc-fear" title="Frayeur apportée en mission"><b>${c.fear}</b></div>`}
+        <div class="mc-label"><div class="mc-name">${c.name}</div></div>
       </div>
     </div>
-    <div class="mc-foot">
-      ${part.length ? `<span class="sac" title="Sacrifie cette carte depuis ta main pour obtenir ce morceau">${ICONS.scissors}${part.map((m) => matToken(m)).join('')}</span>` : '<span></span>'}
-      ${c.starter ? '' : diamond(c.points)}
+    <div class="mc-bottom">
+      <div class="mc-effect ${passive ? 'passive' : 'active'}" title="${effectText(c.effect)}">
+        <span class="mc-tap" title="${passive ? 'Passif : toujours actif, ne s’active pas' : 'Actif : on l’active, puis il est grisé jusqu’au repos'}">${passive ? INFINITY : CARD_SVG.tap}</span>
+        <div class="mc-pcs" style="font-size:${fs}em">${pieces.map((x) => x.html).join('')}</div>
+      </div>
+      ${c.back.length ? `<span class="mc-sac" title="Sacrifie cette carte depuis ta main pour obtenir : ${c.back.map((m) => MAT_LABEL[m]).join(' ou ')}">${c.back.map((m) => MAT_SVG[m]).join('')}</span>` : ''}
     </div>
   </div>`;
 }

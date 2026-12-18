@@ -47,10 +47,16 @@ describe('deck', () => {
     }
   });
 
-  it('un monstre à 4 vaut 4 points', () => {
+  it('les monstres ne rapportent pas de points', () => {
+    for (const c of buildDeck()) expect(c.points, c.name).toBe(0);
+  });
+
+  it('un effet ne pioche jamais plus d’une carte ; pas de 🏆 sur les cartes', () => {
     for (const c of buildDeck()) {
-      const size = c.cost.length + (c.kids ?? 0);
-      expect(c.points, c.name).toBe((size === 4 ? 4 : size - 1) + 2 * (c.kids ?? 0));
+      const e = c.effect;
+      if (e.kind === 'piocher') expect(e.cards + (e.plus ? 1 : 0), c.name).toBe(1);
+      if (e.kind === 'rest') expect(e.draw, c.name).toBe(1);
+      expect(e.trophies ?? 0, c.name).toBe(0);
     }
   });
 
@@ -129,11 +135,10 @@ describe('enfants', () => {
     expect(new Set(kids.map((k) => k.bonus?.kind).filter(Boolean)).size).toBe(4);
   });
 
-  it('Frayeur des monstres : 1 (coût 1-2), 2 (coût 3), 3 (coût 4) ; points : 0, 1, 2, 4', () => {
+  it('Frayeur des monstres : 1 (coût 1-2), 2 (coût 3), 3 (coût 4)', () => {
     for (const c of deck) {
       const size = c.cost.length + (c.kids ?? 0);
       expect(c.fear, c.name).toBe(size <= 2 ? 1 : size - 1);
-      expect(c.points, c.name).toBe([0, 0, 1, 2, 4][size] + 2 * (c.kids ?? 0));
     }
   });
 
@@ -190,7 +195,7 @@ describe('partie', () => {
 
   it('Pioche N, puis 1 carte visible qui donne le morceau demandé', () => {
     const g = new Game(44);
-    const rat = byName('Rat-Glouton'); // Pioche 2, puis 1 Tête
+    const rat: Card = { ...byName('Rat-Glouton'), effect: { kind: 'piocher', cards: 2, plus: 'tete' } }; // Pioche 2, puis 1 Tête
     g.tableau.push({ card: rat, exhausted: false });
     const tete = { ...rat, id: 700, name: 'tête', back: ['tete' as Material] };
     g.river[0] = tete;
@@ -206,7 +211,7 @@ describe('partie', () => {
 
   it('Regarde N, garde K : les autres vont au cimetière', () => {
     const g = new Game(45);
-    const asticot = byName('Asticot'); // Regarde 3, garde 2
+    const asticot: Card = { ...byName('Asticot'), effect: { kind: 'regard', look: 3, keep: 2 } };
     g.tableau.push({ card: asticot, exhausted: false });
     g.play('piocher', asticot.id);
     const p = g.pending!;
@@ -236,18 +241,18 @@ describe('partie', () => {
     expect(child.team.map((c) => c.id)).toEqual([vautrin.id, asticot.id]);
     expect(g.tableau.map((m) => m.card.id)).toEqual([PIOCHE, CREER, goule.id]); // ils ne reviennent pas
     expect(g.childScoreOf(0)).toBe(4);
-    expect(g.monsterScoreOf(0)).toBe(4); // il compte toujours
+    expect(g.monsterScoreOf(0)).toBe(0); // les monstres ne rapportent plus de points
   });
 
   it('une Goule s’active (grisée), son bonus s’ajoute, puis seule l’équipe part', () => {
     const g = new Game(21);
-    const grande = byName('Grande Goule'); // Mission +5 😱
+    const grande = byName('Grande Goule'); // Mission +2 😱
     const vautrin = byName('Roi des Rats'); // 😱3
     g.tableau.push({ card: grande, exhausted: false }, { card: vautrin, exhausted: false });
-    g.kidRiver = [kid(1, 8)];
+    g.kidRiver = [kid(1, 5)];
     g.play('envoyer', grande.id);
     expect(g.monster(grande.id)!.exhausted).toBe(true);
-    expect(g.teamFear([vautrin.id], grande.id)).toBe(8);
+    expect(g.teamFear([vautrin.id], grande.id)).toBe(5);
     expect(g.whyNotSend(501, [])).toMatch(/au moins un monstre/);
     expect(g.whyNotSend(501, [grande.id, vautrin.id])).toMatch(/ne part pas/);
     g.send(501, [vautrin.id]);
@@ -425,13 +430,13 @@ describe('partie', () => {
     g.play('envoyer');
     g.send(501, [vautrin.id]);
     expect(g.endReason).toBe('tu as effrayé un enfant de chaque sorte');
-    // Score = enfants + monstres (Roi des Rats bloqué : 4) + collection + 🏆
-    expect(g.scoreOf(0)).toBe(4 * 2 + 4 + 0 + g.players[0].trophies);
+    // Score = enfants + monstres (0 point) + collection + 🏆
+    expect(g.scoreOf(0)).toBe(4 * 2 + 0 + 0 + g.players[0].trophies);
   });
 
   it('un Golem à 4 ignore plusieurs morceaux', () => {
     const g = new Game(31);
-    const primordial = byName('Golem Primordial'); // Créer : ignore 3 morceaux au choix
+    const primordial: Card = { ...byName('Golem Primordial'), effect: { kind: 'ignore', material: '*', count: 3 } };
     const big = byName('Roi des Rats'); // CCPM
     g.tableau.push({ card: primordial, exhausted: false });
     const part = { ...big, id: 930, back: ['main' as const] };
@@ -444,7 +449,7 @@ describe('partie', () => {
 
   it('des 🏆 sur d’autres pouvoirs que le repos : Golem, Goule, Charognard', () => {
     const g = new Game(32);
-    const colosse = byName('Colosse'); // Créer : ignore 1, +2 🏆
+    const colosse: Card = { ...byName('Colosse'), effect: { kind: 'ignore', material: '*', trophies: 2 } };
     const asticot = byName('Asticot'); // coût ❔
     const part = { ...asticot, id: 940, back: ['pied' as const] };
     g.tableau.push({ card: colosse, exhausted: false });
@@ -454,7 +459,7 @@ describe('partie', () => {
     expect(g.trophies).toBe(2);
 
     const h = new Game(33);
-    const croque = byName('Croque-Mort'); // Mission +2 😱, +1 🏆
+    const croque: Card = { ...byName('Croque-Mort'), effect: { kind: 'envoyer', fear: 2, trophies: 1 } };
     const roi = byName('Roi des Rats'); // 😱3
     h.tableau.push({ card: croque, exhausted: false }, { card: roi, exhausted: false });
     h.kidRiver = [kid(1, 5)];
@@ -464,7 +469,7 @@ describe('partie', () => {
     expect(h.trophies).toBe(1);
 
     const k = new Game(34);
-    const vautour = byName('Vautour Gris'); // Pioche 2, +1 🏆
+    const vautour: Card = { ...byName('Vautour Gris'), effect: { kind: 'piocher', cards: 2, trophies: 1 } };
     k.tableau.push({ card: vautour, exhausted: false });
     k.play('piocher', vautour.id);
     expect(k.trophies).toBe(1);
@@ -474,8 +479,7 @@ describe('partie', () => {
     for (const f of ['rond', 'triangle', 'carre', 'croix'])
       expect(deck.filter((c) => c.family === f && c.kids).map((c) => c.cost.length), f).toEqual([3]);
     const g = new Game(35);
-    const mp = byName('Mille-Poches'); // CTP + 1 enfant, 6 pts
-    expect(mp.points).toBe(6);
+    const mp = byName('Mille-Poches'); // CTP + 1 enfant
     const parts = (['corps', 'tete', 'pied'] as const).map((m, i) => ({ ...mp, id: 950 + i, kids: undefined, back: [m] }));
     g.hand.splice(0, g.hand.length, mp, ...parts);
     expect(g.buildOptions(CREER).some((o) => o.card.id === mp.id)).toBe(false); // pas d'enfant à rendre
@@ -508,7 +512,7 @@ describe('partie', () => {
 
   it('la réserve de trophées vide termine la partie', () => {
     const g = new Game(13);
-    const momie = byName('Momie Lasse'); // Repos : +1 🏆
+    const momie: Card = { ...byName('Momie Lasse'), effect: { kind: 'rest', draw: 1, trophies: 1 } };
     g.tableau.push({ card: momie, exhausted: false });
     g.trophyPool = 1;
     rest(g, momie.id);
@@ -668,8 +672,8 @@ describe('variante « sans épuisement » + Vacances (simulateur)', () => {
     withFlow('A', () => {
       const g = new Game(81);
       const d = deck();
-      g.tableau.push({ card: d.find((c) => c.name === 'Linceul')!, exhausted: false }); // Z(1,1) → 2
-      g.tableau.push({ card: d.find((c) => c.name === 'Gisant')!, exhausted: false }); // Z(2) → 1
+      g.tableau.push({ card: { ...d.find((c) => c.name === 'Linceul')!, effect: { kind: 'rest', draw: 1, trophies: 1 } }, exhausted: false }); // → 2
+      g.tableau.push({ card: { ...d.find((c) => c.name === 'Gisant')!, effect: { kind: 'rest', draw: 2, trophies: 0 } }, exhausted: false }); // → 1
       const hand = g.hand.length;
       g.play('repos');
       g.draw('pioche');
@@ -682,7 +686,7 @@ describe('variante « sans épuisement » + Vacances (simulateur)', () => {
     'Vacances B : un Dormeur part (ses points comptent) pour 3 🏆 + ses 🏆',
     withFlow('B', () => {
       const g = new Game(82);
-      const linceul = deck().find((c) => c.name === 'Linceul')!;
+      const linceul: Card = { ...deck().find((c) => c.name === 'Linceul')!, effect: { kind: 'rest', draw: 1, trophies: 1 } };
       g.tableau.push({ card: linceul, exhausted: false });
       g.play('repos', linceul.id);
       expect(g.players[0].trophies).toBe(4);

@@ -1,20 +1,15 @@
-import type { Card, Child, ChildBonus, CostSlot, DrawSource, Effect, Family, Material } from './types.ts';
+import type { Card, Child, ChildBonus, CostSlot, Effect, Family, Material } from './types.ts';
 import { CHILD_KINDS, FAMILIES, MATERIALS, VARIANT } from './types.ts';
 
 // Raccourcis pour écrire la liste des cartes.
-/** Pioche N (puis 1 carte visible qui donne ce morceau). */
+/** Pioche N ; Pi(0, m) = pioche 1 carte visible qui donne ce morceau. */
 const Pi = (cards: number, plus?: Material): Effect => (plus ? { kind: 'piocher', cards, plus } : { kind: 'piocher', cards });
-/** Regarde N, garde K. */
-const Re = (look: number, keep: number): Effect => ({ kind: 'regard', look, keep });
 /** Goule : un symbole de famille pour la phobie de l'enfant (et parfois un peu de Frayeur). */
 const Y = (symbol: Family, fear = 0): Effect => ({ kind: 'envoyer', fear, symbol });
 /** Goule : de la Frayeur. */
 const Fe = (fear: number): Effect => ({ kind: 'envoyer', fear });
 const S = (from: Material, to: Material | '*'): Effect => ({ kind: 'substitute', from, to });
 const I = (material: Material | '*', count = 1): Effect => (count > 1 ? { kind: 'ignore', material, count } : { kind: 'ignore', material });
-/** Le même pouvoir, qui rapporte aussi des 🏆 quand il sert. */
-const T = (e: Effect, trophies: number): Effect => ({ ...e, trophies });
-const D = (from: DrawSource): Effect => ({ kind: 'buildDraw', from });
 const Z = (draw: number, trophies = 0): Effect => ({ kind: 'rest', draw, trophies });
 
 const LETTER: Record<string, CostSlot> = { C: 'corps', T: 'tete', P: 'pied', M: 'main', X: 'any' };
@@ -34,31 +29,37 @@ type Def = [string, string, Effect, number?];
  * les cartes chères sont rares, et plus fortes (pouvoir et points).
  */
 
-/** ● Rond — Charognards : Pioche. */
+/*
+ * Effets simplifiés (catalogue des effets) : un effet ne pioche jamais plus d'une carte ; on pioche plus en ayant
+ * plusieurs monstres. Un effet « fort » (moins de contrainte : n'importe quelle carte, n'importe quel morceau,
+ * Frayeur +2) est porté par un monstre plus cher ; les plus chers demandent un enfant.
+ */
+
+/** ● Rond — Charognards : Pioche 1 carte qui donne un morceau ; les plus chers piochent n'importe quelle carte. */
 const ROND: Def[] = [
-  ['Rat-Glouton', 'C', Pi(2, 'tete')],
-  ['Pie Voleuse', 'T', Pi(2, 'main')],
-  ['Asticot', 'X', Re(3, 2)],
-  ['Cafard', 'P', Pi(2, 'corps')],
-  ['Musaraigne', 'M', Pi(2, 'tete')],
-  ['Mulot Recousu', 'C', Pi(2, 'pied')],
-  ['Corbeau Recousu', 'TM', Re(4, 3)],
-  ['Chiffonnier', 'MM', Pi(3)],
-  ['Charognard Errant', 'XX', Re(4, 3)],
-  ['Goupil Recousu', 'CP', Pi(3)],
-  ['Corneille', 'TX', Pi(3)],
-  ['Fouine Cousue', 'CT', Pi(3)],
-  ['Blaireau Fouisseur', 'PP', Re(4, 3)],
-  ['Ramasse-Os', 'CCM', Pi(3, 'corps')],
-  ['Hyène de Crypte', 'TPX', Re(5, 4)],
-  ['Vautour Gris', 'TMX', T(Pi(2), 1)],
-  ['Vautrin', 'CTP', Pi(3, 'tete')],
-  ['Mille-Poches', 'CTP', T(Pi(4, 'main'), 1), 1],
-  ['Grand Récupérateur', 'TTPM', Re(7, 5)],
-  ['Roi des Rats', 'CCPM', T(Pi(3, 'tete'), 1)],
+  ['Rat-Glouton', 'C', Pi(0, 'tete')],
+  ['Pie Voleuse', 'T', Pi(0, 'main')],
+  ['Asticot', 'X', Pi(0, 'pied')],
+  ['Cafard', 'P', Pi(0, 'corps')],
+  ['Musaraigne', 'M', Pi(0, 'tete')],
+  ['Mulot Recousu', 'C', Pi(0, 'pied')],
+  ['Corbeau Recousu', 'TM', Pi(0, 'corps')],
+  ['Chiffonnier', 'MM', Pi(0, 'main')],
+  ['Charognard Errant', 'XX', Pi(1)],
+  ['Goupil Recousu', 'CP', Pi(0, 'tete')],
+  ['Corneille', 'TX', Pi(1)],
+  ['Fouine Cousue', 'CT', Pi(0, 'pied')],
+  ['Blaireau Fouisseur', 'PP', Pi(1)],
+  ['Ramasse-Os', 'CCM', Pi(1)],
+  ['Hyène de Crypte', 'TPX', Pi(1)],
+  ['Vautour Gris', 'TMX', Pi(1)],
+  ['Vautrin', 'CTP', Pi(1)],
+  ['Mille-Poches', 'CTP', Pi(1), 1],
+  ['Grand Récupérateur', 'TTPM', Pi(1)],
+  ['Roi des Rats', 'CCPM', Pi(1)],
 ];
 
-/** ▲ Triangle — Goules : Mission. On les active, leur bonus s'ajoute, puis l'équipe part sans elles. */
+/** ▲ Triangle — Goules : Mission. Un symbole de famille ou +1 Frayeur ; +2 Frayeur sur les plus chères. */
 const TRIANGLE: Def[] = [
   ['Goule Pâle', 'C', Y('carre')],
   ['Fossoyeur', 'P', Y('croix')],
@@ -66,47 +67,47 @@ const TRIANGLE: Def[] = [
   ['Larve Blême', 'T', Y('triangle')],
   ['Chauve-Souris', 'M', Fe(1)],
   ['Feu Follet', 'X', Fe(1)],
-  ['Taupe Nécrophage', 'PP', Fe(2)],
-  ['Creuse-Tombe', 'CM', Y('carre', 1)],
-  ['Rôdeur des Tombes', 'XX', Fe(2)],
-  ['Pilleur de Linceuls', 'TP', Y('triangle', 1)],
-  ['Rat de Bibliothèque', 'MX', Y('croix', 1)],
-  ['Pleureuse', 'MM', Y('rond', 1)],
-  ['Exhumeur', 'CT', Fe(2)],
-  ["Liseur d'Épitaphes", 'TTM', Y('rond', 2)],
-  ['Veuve Grise', 'TPX', Y('carre', 2)],
-  ['Croque-Mort', 'CCT', T(Fe(2), 1)],
-  ['Spectre Curieux', 'TPP', Y('croix', 2)],
-  ['Grande Goule', 'CCTM', Fe(5)],
-  ['Reine des Goules', 'TTPM', T(Y('triangle', 3), 1)],
-  ['Nécrophage Ancien', 'CTP', T(Y('rond', 5), 1), 1],
+  ['Taupe Nécrophage', 'PP', Fe(1)],
+  ['Creuse-Tombe', 'CM', Y('carre')],
+  ['Rôdeur des Tombes', 'XX', Fe(1)],
+  ['Pilleur de Linceuls', 'TP', Y('triangle')],
+  ['Rat de Bibliothèque', 'MX', Y('croix')],
+  ['Pleureuse', 'MM', Y('rond')],
+  ['Exhumeur', 'CT', Fe(1)],
+  ["Liseur d'Épitaphes", 'TTM', Fe(2)],
+  ['Veuve Grise', 'TPX', Fe(2)],
+  ['Croque-Mort', 'CCT', Fe(2)],
+  ['Spectre Curieux', 'TPP', Fe(2)],
+  ['Grande Goule', 'CCTM', Fe(2)],
+  ['Reine des Goules', 'TTPM', Fe(2)],
+  ['Nécrophage Ancien', 'CTP', Fe(2), 1],
 ];
 
-/** ■ Carré — Golems : Créer. */
+/** ■ Carré — Golems : Créer avec un morceau de moins, ou un morceau qui compte comme joker ; « n'importe lequel de moins » sur les plus chers. */
 const CARRE: Def[] = [
   ["Golem d'Argile", 'C', I('corps')],
   ['Rapiéceur', 'M', I('main')],
   ['Boulon', 'T', I('tete')],
   ['Pelote', 'P', I('pied')],
-  ['Pantin', 'X', D('pioche')],
-  ['Poupée Cousue', 'P', D('cimetiere')],
+  ['Pantin', 'X', S('corps', '*')],
+  ['Poupée Cousue', 'P', S('pied', '*')],
   ['Couturier', 'MT', S('main', '*')],
-  ['Greffeur', 'TC', D('pioche')],
-  ['Bricoleur', 'XX', D('cimetiere')],
+  ['Greffeur', 'TC', S('tete', '*')],
+  ['Bricoleur', 'XX', I('corps')],
   ['Golem de Chiffons', 'PM', S('pied', '*')],
   ['Automate', 'CX', S('corps', '*')],
   ['Ravaudeur', 'TP', S('tete', '*')],
-  ['Mécanos', 'MX', D('pioche')],
+  ['Mécanos', 'MX', I('main')],
   ['Assembleur', 'CTM', I('*')],
   ['Chimère Boulonnée', 'CPP', I('*')],
   ['Golem de Fer', 'CCM', I('*')],
-  ['Horloger Mort', 'TPX', T(I('*'), 1)],
-  ['Béhémoth', 'CTP', T(I('*', 2), 2), 1],
-  ['Colosse', 'CTTM', T(I('*'), 2)],
-  ['Golem Primordial', 'CTPP', I('*', 3)],
+  ['Horloger Mort', 'TPX', I('*')],
+  ['Béhémoth', 'CTP', I('*'), 1],
+  ['Colosse', 'CTTM', I('*')],
+  ['Golem Primordial', 'CTPP', I('*')],
 ];
 
-/** ✚ Croix — Dormeurs : Repos. Leur repos donne des cartes ; les trophées viennent des plus chers. */
+/** ✚ Croix — Dormeurs : Repos, pioche 1 carte de plus. */
 const CROIX: Def[] = [
   ['Somnambule', 'C', Z(1)],
   ['Rêveur', 'T', Z(1)],
@@ -114,20 +115,20 @@ const CROIX: Def[] = [
   ['Veilleur', 'P', Z(1)],
   ['Berceuse', 'M', Z(1)],
   ['Marmotte', 'X', Z(1)],
-  ['Momie Lasse', 'CM', Z(1, 1)],
-  ['Gisant', 'CT', Z(2)],
-  ['Linceul', 'PM', Z(1, 1)],
-  ['Marchand de Sable', 'TP', Z(2)],
-  ['Dormeur du Caveau', 'CX', Z(2)],
-  ['Sablier', 'TM', Z(2)],
-  ['Ours Hibernant', 'PP', Z(2)],
-  ['Vampire Repu', 'CTM', Z(2, 1)],
-  ['Belle Endormie', 'CPP', Z(3)],
-  ['Gardien du Tombeau', 'CCT', Z(2, 1)],
-  ['Sœur Requiem', 'PMM', Z(3)],
-  ['Liche Endormie', 'CTPM', Z(2, 2)],
-  ['Dame Blanche', 'TTMM', Z(1, 3)],
-  ['Morphée Cousu', 'CPM', Z(4, 2), 1],
+  ['Momie Lasse', 'CM', Z(1)],
+  ['Gisant', 'CT', Z(1)],
+  ['Linceul', 'PM', Z(1)],
+  ['Marchand de Sable', 'TP', Z(1)],
+  ['Dormeur du Caveau', 'CX', Z(1)],
+  ['Sablier', 'TM', Z(1)],
+  ['Ours Hibernant', 'PP', Z(1)],
+  ['Vampire Repu', 'CTM', Z(1)],
+  ['Belle Endormie', 'CPP', Z(1)],
+  ['Gardien du Tombeau', 'CCT', Z(1)],
+  ['Sœur Requiem', 'PMM', Z(1)],
+  ['Liche Endormie', 'CTPM', Z(1)],
+  ['Dame Blanche', 'TTMM', Z(1)],
+  ['Morphée Cousu', 'CPM', Z(1), 1],
 ];
 
 const BY_FAMILY: [Family, Def[]][] = [
@@ -195,9 +196,9 @@ export function buildDeck(): Card[] {
     for (const [name, c, effect, kids] of defs) {
       const id = cards.length;
       const slots = cost(c);
-      // Un enfant rendu compte comme un emplacement du coût (taille 4), et ajoute 2 points.
+      // Un enfant rendu compte comme un emplacement du coût (taille 4). Les monstres ne rapportent plus de points.
       const size = Array<CostSlot>(slots.length + (kids ?? 0)).fill('any');
-      const card: Card = { id, name, family, cost: slots, fear: fearOf(size), points: pointsOf(size) + 2 * (kids ?? 0), effect, back: backFor(id) };
+      const card: Card = { id, name, family, cost: slots, fear: fearOf(size), points: 0, effect, back: backFor(id) };
       if (kids) card.kids = kids;
       if (VARIANT.ramp) rampTweak(card);
       cards.push(card);

@@ -1,6 +1,7 @@
 # Monstres — prototype
 
 Jouer en ligne : https://ezazhel.github.io/boardgame/monstres/ (solo, 1 contre 1 contre l’automate, ou salle pair-à-pair entre amis).
+Print-and-play : https://ezazhel.github.io/boardgame/monstres/print.html (à imprimer depuis le navigateur, A4, sans marges).
 
 Jeu de cartes engine-building : on assemble des monstres à partir de morceaux, puis on les envoie effrayer des enfants.
 Chaque carte est un monstre, et donne un morceau quand on la sacrifie (Corps, Tête, Main ou Pied : un seul par carte).
@@ -26,12 +27,12 @@ quand on la sacrifie. Pas de réserve de ressources : pour créer un monstre, on
 
 **Coût en enfants** (façon œufs de Wingspan) : un monstre par famille, parmi les plus chers, demande aussi de **rendre un enfant**
 effrayé (jeton rose dans le coût). On rend celui qui rapporte le moins : il quitte la partie (ses points et sa sorte aussi),
-et son équipe part **en retraite** : ses monstres comptent toujours. En échange, ces monstres valent 6 points.
+et son équipe part **en retraite** : ses monstres comptent toujours.
 
 Mise en place : 80 cartes (20 par famille) en une pioche, rivière de 4 monstres, 5 cartes en main, cimetière vide.
 36 enfants en une pile, **rivière de 4 enfants**. Réserve de 12 🏆 par joueur.
 
-Chaque monstre a une **Frayeur 😱** : 1 (coût 1-2), 2 (coût 3), 3 (coût 4), et rapporte des points en fin de partie (0, 1, 2 pour un coût de 1, 2, 3 ; 4 pour un coût de 4).
+Chaque monstre a une **Frayeur** (losange noir) : 1 (coût 1-2), 2 (coût 3), 3 (coût 4). Les monstres ne rapportent plus de points.
 Répartition par famille : 6 cartes à 1, 7 à 2, 4 à 3, 3 à 4 — les chères sont rares et fortes.
 Chaque enfant a une Frayeur à atteindre (1 à 6), parfois une **famille dont il a peur** (l'équipe doit en compter un),
 parfois un **bonus immédiat ⚡** quand on l'effraie (pioche, regarde/garde, réactive un monstre, crée un monstre : une 2e action
@@ -48,14 +49,15 @@ Chaque monstre créé donne une action de plus. À ton tour, fais **une** action
 | Envoyer en mission | sans monstre, ou en activant une ▲ Goule | des monstres prêts effraient un enfant ; ils **restent sous lui** (perdus, comme les cubes de Century, mais leurs points comptent). Une Goule s'active d'abord : son bonus (Frayeur, famille) s'ajoute, puis l'équipe part sans elle. Les monstres de départ ne partent pas |
 | Se reposer | sans monstre, ou en activant un ✚ Dormeur | tes monstres redeviennent prêts, prends 1 carte (plus avec un Dormeur, parfois des 🏆), puis redescends à **10 cartes** |
 
-- Un monstre activé est **grisé** jusqu'au repos. Pas de passif : chaque monstre a un seul pouvoir, la version renforcée de l'action de sa famille.
+- Un monstre activé est **grisé** jusqu'au repos. Chaque monstre a un seul effet, simple, lié à l'action de sa famille : **un effet ne pioche jamais plus d'une carte** (on pioche plus en ayant plusieurs monstres). Charognard : pioche 1 carte qui donne un morceau, ou n'importe quelle carte ; Goule : un symbole de famille, +1 ou +2 Frayeur ; Golem : un morceau de moins, un morceau qui compte comme joker, ou n'importe quel morceau de moins ; Dormeur : 1 carte de plus au repos. Un effet fort (moins de contrainte) est porté par un monstre plus cher.
 - **Fin** (façon Zenith) quand un joueur a effrayé **3 enfants d'une même sorte** ou **un de chaque sorte**, que la pile d'enfants est vide,
   ou que la réserve de 🏆 est vide. En multijoueur, on finit le tour de table.
 - **Collection de monstres** (créés ou bloqués sous les enfants) : dans une même famille, le 3e monstre et chacun des suivants
   rapportent **+1** ; chaque **série complète** (● ▲ ■ ✚) rapporte **+3**, et elles se cumulent.
 - **Score** = enfants effrayés + monstres (bloqués compris) + collection de monstres + 🏆.
 - **Coûts** de 1 à 4 morceaux, en colonne à gauche de la carte, toujours dans l'ordre C · T · M · P · ? (? = n'importe quel morceau).
-- **Cartes** : les effets s'écrivent en gabarits à jetons (`{card}{card} + {T}`) que `src/ui/effects.ts` transforme en icônes.
+- **Cartes** (gabarit « Coins ») : carré de famille et coût en colonne à gauche (enfants d'abord), nom en étiquette, Frayeur en losange, effet en bas (bloc plein = actif, tirets ∞ = passif), morceau du sacrifice dans le coin. Morceaux en forme + couleur : Corps hexagone rouge, Tête rond os, Main carré jaune, Pied triangle brun. Icônes dans `src/ui/cardSvg.ts`.
+- **Print-and-play** : `npm run pnp` produit `print/monstres-pnp.pdf` (planches 3 × 3, 63 × 88 mm, traits de coupe) et une image par carte dans `print/cartes/`.
 
 ## Code
 

@@ -1,5 +1,5 @@
 import type { ChildBonus, CostSlot, Effect, Family, Material } from '../engine/types.ts';
-import { PART_PATHS } from './gameIcons.ts';
+import { MAT_SVG } from './cardSvg.ts';
 
 /**
  * Les effets s'écrivent en gabarits courts, avec des jetons entre accolades :
@@ -74,11 +74,8 @@ export const ICONS: Record<string, string> = {
   ),
 };
 
-/** Jeton de morceau : un disque de sa couleur avec son icône (game-icons.net) ; « ? » pour n'importe lequel. */
-export const matToken = (m: CostSlot, cls = '') =>
-  `<span class="tok mat mat-${m} ${cls}" title="${MAT_LABEL[m]}">${
-    m === 'any' ? '?' : `<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="${PART_PATHS[m]}"></path></svg>`
-  }</span>`;
+/** Jeton de morceau : sa forme et sa couleur (Corps hexagone, Tête rond, Main carré, Pied triangle, ? en tirets). */
+export const matToken = (m: CostSlot, cls = '') => `<span class="tok shape mat-${m} ${cls}" title="${MAT_LABEL[m]}">${MAT_SVG[m]}</span>`;
 
 /** Jeton de famille (couleur de la famille, liseré blanc, forme selon la famille). */
 export const famToken = (f: Family) => `<span class="tok fam fam-${f}" title="${FAM_LABEL[f]}">${FAM_GLYPH[f]}</span>`;
