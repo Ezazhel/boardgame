@@ -68,6 +68,13 @@ describe('deck', () => {
         expect(deck.filter((c) => c.family === f && c.back[0] === m)).toHaveLength(5);
   });
 
+  it('joker : exactement un sur les cartes à 3 ou 4 (enfant compris), aucun sur les autres', () => {
+    for (const c of buildDeck()) {
+      const size = c.cost.length + (c.kids ?? 0);
+      expect(c.cost.filter((m) => m === 'any').length, c.name).toBe(size >= 3 ? 1 : 0);
+    }
+  });
+
   it('un seul pouvoir : la version renforcée de l’action de sa famille', () => {
     for (const c of buildDeck()) expect(effectAction(c.effect), c.name).toBe(FAMILY_ACTION[c.family]);
   });
@@ -156,7 +163,7 @@ describe('enfants', () => {
 });
 
 describe('partie', () => {
-  it('mise en place : 5 cartes, et deux monstres de départ (● Pioche 2, ■ Créer)', () => {
+  it('mise en place : 5 cartes, et deux monstres de départ (● Pioche 1, ■ Créer)', () => {
     const g = new Game(42);
     expect(g.river).toHaveLength(4);
     expect(g.kidRiver).toHaveLength(4);
@@ -176,23 +183,25 @@ describe('partie', () => {
     expect(g.whyNot('envoyer')).toMatch(/Aucun monstre/); // les monstres de départ ne partent pas
   });
 
-  it('Pioche 2 : au choix dans la pioche, la rivière ou sur le dessus du cimetière ; le monstre est grisé', () => {
+  it('Pioche 1 : au choix dans la pioche, la rivière ou sur le dessus du cimetière ; le monstre est grisé', () => {
     const g = new Game(43);
     g.graveyard.push(g.deck.pop()!);
     const top = g.graveyard[0];
-    const fromRiver = g.river[2];
     g.play('piocher', PIOCHE);
-    g.draw('riviere', fromRiver.id);
-    expect(g.river).toHaveLength(4); // la rivière se remplit
     g.draw('cimetiere');
     expect(g.pending).toBeNull();
-    expect(g.hand.map((c) => c.id)).toEqual(expect.arrayContaining([fromRiver.id, top.id]));
-    expect(g.hand).toHaveLength(7);
+    expect(g.hand.map((c) => c.id)).toContain(top.id);
+    expect(g.hand).toHaveLength(6);
     expect(g.totalCards).toBe(80);
     expect(g.monster(PIOCHE)!.exhausted).toBe(true);
     expect(g.canPlay('piocher', PIOCHE)).toBe(false);
     rest(g);
     expect(g.canPlay('piocher', PIOCHE)).toBe(true);
+    const fromRiver = g.river[2];
+    g.play('piocher', PIOCHE);
+    g.draw('riviere', fromRiver.id);
+    expect(g.river).toHaveLength(4); // la rivière se remplit
+    expect(g.hand.map((c) => c.id)).toContain(fromRiver.id);
   });
 
   it('Pioche N, puis 1 carte visible qui donne le morceau demandé', () => {
@@ -329,8 +338,7 @@ describe('partie', () => {
   });
 
   it('❔ se paie avec n’importe quel matériau', () => {
-    const asticot = byName('Asticot');
-    expect(asticot.cost).toEqual(['any']);
+    const asticot: Card = { ...byName('Asticot'), cost: ['any'] };
     expect(findPayment(asticot.cost, [res(900, 'pied')], rulesFrom([]))?.used).toHaveLength(1);
     expect(findPayment(['tete', 'any'], [res(902, 'tete'), res(903, 'main')], rulesFrom([]))?.used).toHaveLength(2);
   });
@@ -460,7 +468,7 @@ describe('partie', () => {
   it('des 🏆 sur d’autres pouvoirs que le repos : Golem, Goule, Charognard', () => {
     const g = new Game(32);
     const colosse: Card = { ...byName('Colosse'), effect: { kind: 'ignore', material: '*', trophies: 2 } };
-    const asticot = byName('Asticot'); // coût ❔
+    const asticot = byName('Asticot'); // coût 1
     const part = { ...asticot, id: 940, back: ['pied' as const] };
     g.tableau.push({ card: colosse, exhausted: false });
     g.hand.splice(0, g.hand.length, asticot, part);
@@ -512,7 +520,7 @@ describe('partie', () => {
 
   it('on ne crée que depuis sa main, jamais depuis la rivière', () => {
     const g = new Game(37);
-    const asticot = byName('Asticot'); // coût ❔
+    const asticot = byName('Asticot'); // coût 1
     g.river[0] = asticot;
     g.hand.splice(0, g.hand.length, { ...asticot, id: 960, back: ['pied'] });
     g.play('creer', CREER);

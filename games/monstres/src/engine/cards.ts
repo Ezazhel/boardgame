@@ -26,7 +26,7 @@ type Def = [string, string, Effect, number?];
 
 /**
  * Courbe de coût, par famille de 20 : 6 à 1, 7 à 2, 4 à 3, 3 à 4. Le coût 2 est le cœur du jeu ;
- * les cartes chères sont rares, et plus fortes (pouvoir et points).
+ * les cartes chères sont rares et plus fortes. Joker (X) : exactement un sur les cartes à 3 ou 4 (enfant compris), aucun sur les autres.
  */
 
 /*
@@ -39,48 +39,48 @@ type Def = [string, string, Effect, number?];
 const ROND: Def[] = [
   ['Rat-Glouton', 'C', Pi(0, 'tete')],
   ['Pie Voleuse', 'T', Pi(0, 'main')],
-  ['Asticot', 'X', Pi(0, 'pied')],
+  ['Asticot', 'T', Pi(0, 'pied')],
   ['Cafard', 'P', Pi(0, 'corps')],
   ['Musaraigne', 'M', Pi(0, 'tete')],
   ['Mulot Recousu', 'C', Pi(0, 'pied')],
   ['Corbeau Recousu', 'TM', Pi(0, 'corps')],
   ['Chiffonnier', 'MM', Pi(0, 'main')],
-  ['Charognard Errant', 'XX', Pi(1)],
+  ['Charognard Errant', 'PM', Pi(1)],
   ['Goupil Recousu', 'CP', Pi(0, 'tete')],
-  ['Corneille', 'TX', Pi(1)],
+  ['Corneille', 'TC', Pi(1)],
   ['Fouine Cousue', 'CT', Pi(0, 'pied')],
   ['Blaireau Fouisseur', 'PP', Pi(1)],
-  ['Ramasse-Os', 'CCM', Pi(1)],
+  ['Ramasse-Os', 'CMX', Pi(1)],
   ['Hyène de Crypte', 'TPX', Pi(1)],
   ['Vautour Gris', 'TMX', Pi(1)],
-  ['Vautrin', 'CTP', Pi(1)],
-  ['Mille-Poches', 'CTP', Pi(1), 1],
-  ['Grand Récupérateur', 'TTPM', Pi(1)],
-  ['Roi des Rats', 'CCPM', Pi(1)],
+  ['Vautrin', 'CTX', Pi(1)],
+  ['Mille-Poches', 'TPX', Pi(1), 1],
+  ['Grand Récupérateur', 'TPMX', Pi(1)],
+  ['Roi des Rats', 'CCPX', Pi(1)],
 ];
 
 /** ▲ Triangle — Goules : Mission. Un symbole de famille ou +1 Frayeur ; +2 Frayeur sur les plus chères. */
 const TRIANGLE: Def[] = [
   ['Goule Pâle', 'C', Y('carre')],
   ['Fossoyeur', 'P', Y('croix')],
-  ['Ver de Caveau', 'X', Y('rond')],
+  ['Ver de Caveau', 'M', Y('rond')],
   ['Larve Blême', 'T', Y('triangle')],
   ['Chauve-Souris', 'M', Fe(1)],
-  ['Feu Follet', 'X', Fe(1)],
+  ['Feu Follet', 'C', Fe(1)],
   ['Taupe Nécrophage', 'PP', Fe(1)],
   ['Creuse-Tombe', 'CM', Y('carre')],
-  ['Rôdeur des Tombes', 'XX', Fe(1)],
+  ['Rôdeur des Tombes', 'TM', Fe(1)],
   ['Pilleur de Linceuls', 'TP', Y('triangle')],
-  ['Rat de Bibliothèque', 'MX', Y('croix')],
+  ['Rat de Bibliothèque', 'MP', Y('croix')],
   ['Pleureuse', 'MM', Y('rond')],
   ['Exhumeur', 'CT', Fe(1)],
-  ["Liseur d'Épitaphes", 'TTM', Fe(2)],
+  ["Liseur d'Épitaphes", 'TMX', Fe(2)],
   ['Veuve Grise', 'TPX', Fe(2)],
-  ['Croque-Mort', 'CCT', Fe(2)],
-  ['Spectre Curieux', 'TPP', Fe(2)],
-  ['Grande Goule', 'CCTM', Fe(2)],
-  ['Reine des Goules', 'TTPM', Fe(2)],
-  ['Nécrophage Ancien', 'CTP', Fe(2), 1],
+  ['Croque-Mort', 'CTX', Fe(2)],
+  ['Spectre Curieux', 'PPX', Fe(2)],
+  ['Grande Goule', 'CTMX', Fe(2)],
+  ['Reine des Goules', 'TPMX', Fe(2)],
+  ['Nécrophage Ancien', 'CPX', Fe(2), 1],
 ];
 
 /** ■ Carré — Golems : Créer avec un morceau de moins, ou un morceau qui compte comme joker ; « n'importe lequel de moins » sur les plus chers. */
@@ -89,46 +89,46 @@ const CARRE: Def[] = [
   ['Rapiéceur', 'M', I('main')],
   ['Boulon', 'T', I('tete')],
   ['Pelote', 'P', I('pied')],
-  ['Pantin', 'X', S('corps', '*')],
+  ['Pantin', 'T', S('corps', '*')],
   ['Poupée Cousue', 'P', S('pied', '*')],
   ['Couturier', 'MT', S('main', '*')],
   ['Greffeur', 'TC', S('tete', '*')],
-  ['Bricoleur', 'XX', I('corps')],
+  ['Bricoleur', 'CP', I('corps')],
   ['Golem de Chiffons', 'PM', S('pied', '*')],
-  ['Automate', 'CX', S('corps', '*')],
+  ['Automate', 'CM', S('corps', '*')],
   ['Ravaudeur', 'TP', S('tete', '*')],
-  ['Mécanos', 'MX', I('main')],
-  ['Assembleur', 'CTM', I('*')],
-  ['Chimère Boulonnée', 'CPP', I('*')],
-  ['Golem de Fer', 'CCM', I('*')],
+  ['Mécanos', 'MP', I('main')],
+  ['Assembleur', 'CTX', I('*')],
+  ['Chimère Boulonnée', 'CPX', I('*')],
+  ['Golem de Fer', 'CMX', I('*')],
   ['Horloger Mort', 'TPX', I('*')],
-  ['Béhémoth', 'CTP', I('*'), 1],
-  ['Colosse', 'CTTM', I('*')],
-  ['Golem Primordial', 'CTPP', I('*')],
+  ['Béhémoth', 'CTX', I('*'), 1],
+  ['Colosse', 'CTMX', I('*')],
+  ['Golem Primordial', 'CTPX', I('*')],
 ];
 
 /** ✚ Croix — Dormeurs : Repos, pioche 1 carte de plus. */
 const CROIX: Def[] = [
   ['Somnambule', 'C', Z(1)],
   ['Rêveur', 'T', Z(1)],
-  ['Insomniaque', 'X', Z(1)],
+  ['Insomniaque', 'P', Z(1)],
   ['Veilleur', 'P', Z(1)],
   ['Berceuse', 'M', Z(1)],
-  ['Marmotte', 'X', Z(1)],
+  ['Marmotte', 'M', Z(1)],
   ['Momie Lasse', 'CM', Z(1)],
   ['Gisant', 'CT', Z(1)],
   ['Linceul', 'PM', Z(1)],
   ['Marchand de Sable', 'TP', Z(1)],
-  ['Dormeur du Caveau', 'CX', Z(1)],
+  ['Dormeur du Caveau', 'CP', Z(1)],
   ['Sablier', 'TM', Z(1)],
   ['Ours Hibernant', 'PP', Z(1)],
-  ['Vampire Repu', 'CTM', Z(1)],
-  ['Belle Endormie', 'CPP', Z(1)],
-  ['Gardien du Tombeau', 'CCT', Z(1)],
-  ['Sœur Requiem', 'PMM', Z(1)],
-  ['Liche Endormie', 'CTPM', Z(1)],
-  ['Dame Blanche', 'TTMM', Z(1)],
-  ['Morphée Cousu', 'CPM', Z(1), 1],
+  ['Vampire Repu', 'CMX', Z(1)],
+  ['Belle Endormie', 'CPX', Z(1)],
+  ['Gardien du Tombeau', 'CTX', Z(1)],
+  ['Sœur Requiem', 'PMX', Z(1)],
+  ['Liche Endormie', 'CTPX', Z(1)],
+  ['Dame Blanche', 'TMMX', Z(1)],
+  ['Morphée Cousu', 'PMX', Z(1), 1],
 ];
 
 const BY_FAMILY: [Family, Def[]][] = [
@@ -148,11 +148,11 @@ export const pointsOf = (cost: CostSlot[]): number => (cost.length >= 4 ? 4 : co
 /** Frayeur d'un monstre : 1 pour un coût de 1-2, 2 pour 3, 3 pour 4. */
 export const fearOf = (cost: CostSlot[]): number => (cost.length <= 2 ? 1 : cost.length - 1);
 
-/** Les deux monstres de départ d'un joueur : ● Pioche 2 et ■ Créer. Hors pioche, jamais sacrifiés ni envoyés. */
+/** Les deux monstres de départ d'un joueur : ● Pioche 1 et ■ Créer. Hors pioche, jamais sacrifiés ni envoyés. */
 export function starters(player: number): Card[] {
   const base = { cost: [], fear: 0, points: 0, back: [], starter: true };
   return [
-    { ...base, id: 1000 + player * 2, name: 'Charognard de départ', family: 'rond', effect: { kind: 'piocher', cards: 2 } },
+    { ...base, id: 1000 + player * 2, name: 'Charognard de départ', family: 'rond', effect: { kind: 'piocher', cards: 1 } },
     { ...base, id: 1001 + player * 2, name: 'Golem de départ', family: 'carre', effect: { kind: 'creer' } },
   ];
 }
@@ -225,9 +225,9 @@ const CHILD_FEARS = [2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4,
 
 /** Bonus immédiats (⚡), un enfant sur trois. */
 const BONUSES: ChildBonus[] = [
-  { kind: 'pioche', cards: 2 },
+  { kind: 'pioche', cards: 1 },
   { kind: 'reactive' },
-  { kind: 'regard', look: 3, keep: 2 },
+  { kind: 'regard', look: 3, keep: 1 },
   { kind: 'creer' },
 ];
 

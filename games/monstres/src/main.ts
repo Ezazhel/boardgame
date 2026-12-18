@@ -124,7 +124,7 @@ function playersZone(g: Game): string {
       const ready = p.tableau.filter((m) => !m.exhausted).length;
       return `<div class="player ${i === g.current && !g.over ? 'turn' : ''} ${i === seat ? 'me' : ''}">
         <b>${i === g.current && !g.over ? '▶ ' : ''}${p.name}${i === seat ? ' (toi)' : ''}</b>
-        <span>Score ${g.scoreOf(i)}</span><span>🏆 ${p.trophies}</span><span>🧒 ${kidsLine(p.children)}</span>
+        <span>Score ${g.scoreOf(i)}</span><span>🧒 ${kidsLine(p.children)}</span>
         <span>${p.tableau.length} monstres (${ready} prêts)</span><span>${p.hand.length} en main</span>
         <span class="muted">${p.tableau.map((m) => FAM_GLYPH[m.card.family]).join(' ')}</span>
       </div>`;
@@ -139,8 +139,7 @@ function endDialog(g: Game): string {
     return `<table class="breakdown">${p.children
       .map((k) => `<tr><td>${KIND_ICON[k.kind]} ${k.name}</td><td>Frayeur ${k.fear}${k.phobia ? ` · peur des ${FAM_LABEL[k.phobia]}s` : ''}</td><td><b>${k.points}</b></td></tr>`)
       .join('')}<tr><td>Collection</td><td>${familyCounts(g.monstersOf(i)).map((n, f) => `${FAM_GLYPH[FAMILIES[f]]}${n}`).join(' ')} · ${setsOf(g.monstersOf(i))} série(s)</td><td><b>${g.collectionOf(i)}</b></td></tr>
-      <tr><td>Monstres</td><td>${g.monstersOf(i).length} créé(s)</td><td><b>${g.monsterScoreOf(i)}</b></td></tr>
-      <tr><td>🏆 Trophées</td><td></td><td><b>${p.trophies}</b></td></tr></table>`;
+</table>`;
   };
   return `<div class="overlay"><div class="dialog">
     <h2>Fin de partie</h2>
@@ -159,14 +158,14 @@ const rules = () => `<ul>
   <li>Tu commences avec deux monstres : un <b>● Charognard</b> (Pioche 2) et un <b>■ Golem</b> (Créer). Chaque monstre créé te donne une action de plus.</li>
   <li>À ton tour, fais <b>une</b> action : <b>active un monstre prêt</b> (il fait l’action de sa famille, puis sa carte est grisée jusqu’au repos), <b>envoie une mission</b> ou <b>repose-toi</b>.</li>
   <li><b>Main unique</b> (${BASE.handLimit} au plus après le repos) : chaque carte est un monstre à créer, ou le morceau ✂ qu’elle donne si tu la sacrifies. Le coût est la colonne de gauche, toujours dans l’ordre C · T · M · P · ?</li>
-  <li><b>Pioche N</b> : N cartes, chacune du dessus de la pioche, de la rivière ou du dessus du cimetière. <b>Regarde N, garde K</b> : depuis la pioche, le reste au cimetière. Un jeton de morceau dans un effet = une carte visible qui donne ce morceau.</li>
+  <li><b>Pioche</b> : 1 carte, du dessus de la pioche, de la rivière ou du dessus du cimetière ; un effet ne pioche jamais plus d’une carte. Une carte avec un morceau en pastille = une carte visible qui donne ce morceau.</li>
   <li><b>Créer</b> : un monstre de ta main (jamais de la rivière : il faut d’abord le piocher), payé en sacrifiant d’autres cartes de ta main. <b>2 cartes quelconques</b> valent 1 morceau qui te manque. Un jeton enfant dans le coût : tu rends aussi l’enfant effrayé qui rapporte le moins (il quitte la partie, son équipe part en retraite et compte toujours).</li>
-  <li><b>Envoyer</b> : choisis des monstres prêts ; leur Frayeur doit atteindre celle de l’enfant, avec un monstre de la famille dont il a peur. L’équipe <b>reste sous l’enfant</b> (perdue, mais ses points comptent). Une <b>▲ Goule</b> s’active d’abord : son bonus s’ajoute, puis l’équipe part sans elle. Les monstres de départ ne partent pas.</li>
+  <li><b>Envoyer</b> : choisis des monstres prêts ; leur Frayeur doit atteindre celle de l’enfant, avec un monstre de la famille dont il a peur. L’équipe <b>reste sous l’enfant</b> (perdue, mais elle compte pour la collection). Une <b>▲ Goule</b> s’active d’abord : son bonus s’ajoute, puis l’équipe part sans elle. Les monstres de départ ne partent pas.</li>
   <li><b>⚡ Bonus immédiat</b> de certains enfants, quand tu les effraies : une 2e action dans le tour.</li>
   <li><b>Se reposer</b> : tes monstres redeviennent prêts, prends ${BASE.reposCards} carte, puis redescends à ${BASE.handLimit}. Un <b>✚ Dormeur</b> donne plus.</li>
   <li><b>Collection</b> de monstres (créés ou sous les enfants) : dans une famille, le ${COLLECTION.sameFrom}e et les suivants +${COLLECTION.same} ; chaque série ● ▲ ■ ✚ +${COLLECTION.set}.</li>
-  <li>Fin : <b>${SETUP.sameKindToEnd} enfants d’une sorte</b> ou <b>un de chaque sorte</b> (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}), plus d’enfants, ou réserve de 🏆 vide. En multi, on finit le tour de table.</li>
-  <li>Score = enfants + points des monstres + collection + 🏆.</li>
+  <li>Fin : <b>${SETUP.sameKindToEnd} enfants d’une sorte</b> ou <b>un de chaque sorte</b> (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}), ou plus d’enfants. On finit alors le tour de table.</li>
+  <li>Score = enfants + collection de monstres.</li>
 </ul>
 <p class="muted">Icônes des morceaux : game-icons.net (CC BY 3.0) — Delapouite, Lorc.</p>`;
 
@@ -265,7 +264,6 @@ function renderGame(g: Game) {
       <span>Tour <b>${g.round}</b></span>
       <span>Score <b>${g.scoreOf(seat)}</b></span>
       <span title="Enfants effrayés par sorte">🧒 ${kidsLine(mine.children)}</span>
-      <span title="Tes trophées / réserve">🏆 ${mine.trophies} · réserve ${g.trophyPool}</span>
       <details class="drop"><summary>Règles</summary><div class="panel">${rules()}</div></details>
       <details class="drop"><summary>Journal</summary><div class="panel log">${g.log.slice(0, 30).map((l) => `<div>${l}</div>`).join('')}</div></details>
       <button class="ghost" data-act="home">Accueil</button>
