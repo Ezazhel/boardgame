@@ -218,7 +218,9 @@ const CHILD_NAMES = [
   'Gabriel, Montréal', 'Jade, Nice', 'Liam, Chicago', 'Inès, Alger', 'Paul, Dijon', 'Louise, Strasbourg',
 ];
 
-/** Frayeur exigée par les 36 enfants : de 2 (facile) à 7 (terrible). */
+/** Frayeur exigée en jeu, au plus : au-delà, l'enfant demande une famille précise plutôt que plus de Frayeur. */
+export const CHILD_FEAR_CAP = 4;
+/** Frayeur de base des 36 enfants, de 2 (facile) à 7 (terrible) ; en jeu, un cran de moins, plafonné à CHILD_FEAR_CAP. */
 const CHILD_FEARS = [2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 7, 7, 7];
 
 /** Bonus immédiats (⚡), un enfant sur trois. */
@@ -234,13 +236,17 @@ const BONUSES: ChildBonus[] = [
  * −1 s'il donne un bonus immédiat (une 2e action dans le tour).
  */
 export function buildChildren(): Child[] {
+  let hardSeen = 0;
   return CHILD_FEARS.map((fear, id) => {
-    const phobia = id % 2 === 1 ? FAMILIES[Math.floor(id / 2) % 4] : undefined;
+    // Une équipe ne revient pas : la Frayeur demandée est un cran sous la valeur imprimée, plafonnée à 4.
+    // Les enfants à 4 et plus demandent toujours une famille précise : c'est elle qui les rend durs.
+    const hard = fear - 1 >= CHILD_FEAR_CAP;
+    const phobia = hard ? FAMILIES[hardSeen++ % 4] : id % 2 === 1 ? FAMILIES[Math.floor(id / 2) % 4] : undefined;
     const bonus = id % 3 === 2 ? BONUSES[Math.floor(id / 3) % 4] : undefined;
     // Chaque groupe de 4 enfants a une sorte de chaque : 9 par sorte, Frayeurs bien réparties.
     const kind = CHILD_KINDS[(id + Math.floor(id / 4)) % 4];
-    // Une équipe ne revient pas : la Frayeur demandée est un cran sous la valeur imprimée.
-    const points = Math.max(1, fear - 1 + (phobia ? 1 : 0) - (bonus ? 1 : 0));
-    return { id, name: CHILD_NAMES[id], kind, fear: fear - 1, phobia, bonus, points, team: [] };
+    const need = Math.min(fear - 1, CHILD_FEAR_CAP);
+    const points = Math.max(1, need + (phobia ? 1 : 0) - (bonus ? 1 : 0));
+    return { id, name: CHILD_NAMES[id], kind, fear: need, phobia, bonus, points, team: [] };
   });
 }

@@ -128,7 +128,8 @@ describe('enfants', () => {
     expect(kids).toHaveLength(36);
     for (const k of kids) {
       expect(k.fear).toBeGreaterThanOrEqual(1);
-      expect(k.fear).toBeLessThanOrEqual(6);
+      expect(k.fear).toBeLessThanOrEqual(4);
+      if (k.fear === 4) expect(k.phobia, k.name).toBeDefined(); // les enfants à 4 demandent une famille
       expect(k.points).toBe(Math.max(1, k.fear + (k.phobia ? 1 : 0) - (k.bonus ? 1 : 0)));
     }
     expect(kids.filter((k) => k.bonus)).toHaveLength(12);
@@ -148,7 +149,7 @@ describe('enfants', () => {
       const of = kids.filter((c) => c.kind === k);
       expect(of).toHaveLength(9);
       expect(of.some((c) => c.phobia)).toBe(true);
-      expect(of.reduce((s, c) => s + c.fear, 0) / 9).toBeGreaterThan(2.5);
+      expect(of.reduce((s, c) => s + c.fear, 0) / 9).toBeGreaterThan(2.3);
     }
   });
 });

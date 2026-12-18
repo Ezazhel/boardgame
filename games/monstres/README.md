@@ -34,7 +34,7 @@ Mise en place : 80 cartes (20 par famille) en une pioche, rivière de 4 monstres
 
 Chaque monstre a une **Frayeur** (losange noir) : 1 (coût 1-2), 2 (coût 3), 3 (coût 4). Les monstres ne rapportent plus de points.
 Répartition par famille : 6 cartes à 1, 7 à 2, 4 à 3, 3 à 4 — les chères sont rares et fortes.
-Chaque enfant a une Frayeur à atteindre (1 à 6), parfois une **famille dont il a peur** (l'équipe doit en compter un),
+Chaque enfant a une Frayeur à atteindre (1 à 4 : au-delà, plutôt que plus de Frayeur, l'enfant à 4 demande toujours une **famille dont il a peur**, l'équipe doit en compter un ; les autres en demandent parfois une),
 parfois un **bonus immédiat ⚡** quand on l'effraie (pioche, regarde/garde, réactive un monstre, crée un monstre : une 2e action
 dans le tour), et des points (sa Frayeur, +1 avec une peur, −1 avec un bonus). Il y a **4 sortes** d'enfants, 9 de chaque :
 🍭 Gourmand, 🤥 Menteur, 😤 Capricieux, 🖍️ Vandale.
