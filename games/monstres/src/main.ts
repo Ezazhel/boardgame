@@ -1,12 +1,12 @@
 import { botTurn, PERSONA_NAME, PERSONAS, type Persona } from './engine/bot.ts';
 import './style.css';
 import { apply, type Command } from './engine/commands.ts';
-import { BASE, COLLECTION, Game, SETUP, familyCounts, setsOf } from './engine/game.ts';
-import { CHILD_KINDS, FAMILIES, type Card, type Child } from './engine/types.ts';
+import { BASE, COLLECTION, Game, SETUP, familyCounts, setsOf, type Side } from './engine/game.ts';
+import { CHILD_KINDS, FAMILIES, FAMILY_ACTION, type Card, type Child } from './engine/types.ts';
 import { Net, newRoomCode, type Seat } from './net.ts';
 import { childCard, deckBack, monsterCard } from './ui/cards.ts';
-import { FAM_GLYPH, FAM_LABEL } from './ui/effects.ts';
-import { FAMILY_ACTION_NAME, KIND_ICON, KIND_NAME, effectText } from './ui/text.ts';
+import { FAM_GLYPH, FAM_LABEL, MAT_LABEL } from './ui/effects.ts';
+import { ACTION_NAME, KIND_ICON, KIND_NAME } from './ui/text.ts';
 
 const app = document.getElementById('app')!;
 const newSeed = () => Math.floor(Math.random() * 1_000_000);
@@ -19,7 +19,7 @@ let seat = 0;
 let net: Net | null = null;
 let lobby: Seat[] = [];
 let status = '';
-/** Cartes sacrifiées (Créer), monstres de l'équipe (Envoyer), cartes à défausser (Repos) ou à garder (Regarde). */
+/** Carte à poser, monstres à activer, cartes sacrifiées (Créer), équipe (Effrayer), cartes à défausser ou à garder. */
 let selected = new Set<number>();
 /** Monstre choisi pendant Créer, en attente de ses sacrifices. */
 let building: number | null = null;
@@ -38,7 +38,7 @@ const AUTOMATE_DELAY = 900;
 const myTurn = () => !!game && !game.over && game.current === seat;
 
 /** Tailles des cartes (px). */
-const W = { kid: 236, river: 140, mine: 150, hand: 150, zoomMonster: 340, zoomKid: 460 };
+const W = { kid: 200, river: 140, mine: 150, hand: 150, zoomMonster: 340, zoomKid: 420 };
 
 // ------------------------------------------------------------------ zones (partie)
 
@@ -64,54 +64,80 @@ function banner(g: Game): { text: string; buttons: string } {
 
 function banner1(g: Game, p: Game['pending']): { text: string; buttons: string } {
   if (!myTurn()) return { text: `${g.me.name} joue…`, buttons: '' };
-  const cancel = '<button class="ghost" data-act="cancel">Annuler</button>';
-  if (!p) return { text: 'À toi : active un monstre prêt, envoie une mission ou repose-toi.', buttons: '' };
+  const skip = (label = 'Passer') => `<button class="ghost" data-act="skip">${label}</button>`;
+  const step = g.currentStep;
+  const where = g.boost
+    ? `<b>${g.boost.card.name}</b> — `
+    : step
+      ? `<b>Rangée ${g.step + 1}/${g.steps.length} · ${ACTION_NAME[step.action]}</b> — `
+      : '';
+  if (!p) return { text: '', buttons: '' };
   switch (p.type) {
-    case 'piocher':
-      if (p.left === 0 && p.need)
-        return { text: `Encore 1 carte visible qui donne ce morceau : clique une carte en surbrillance.`, buttons: '' };
+    case 'jouer': {
+      if (!g.hand.length) return { text: 'Main vide : repos simple.', buttons: `<button class="primary" data-act="pass">Repos simple</button>` };
+      const chosen = [...selected].find((id) => g.hand.some((c) => c.id === id));
+      const card = chosen === undefined ? undefined : g.hand.find((c) => c.id === chosen);
       return {
-        text: `${p.rest ? 'Repos — ' : ''}Pioche : encore ${p.left} carte(s). Clique la pioche, le cimetière ou une carte de la rivière.`,
-        buttons: '',
+        text: card
+          ? `Poser <b>${card.name}</b> (${ACTION_NAME[FAMILY_ACTION[card.family]]}) au début ou à la fin de la rivière ?`
+          : 'À toi : clique une carte de ta main à poser dans la rivière. Ou <b>repos simple</b> : tous tes monstres redeviennent prêts, et tu pioches 1 carte.',
+        buttons: card
+          ? `<button class="primary" data-act="place" data-side="gauche">◀ Au début</button><button class="primary" data-act="place" data-side="droite">À la fin ▶</button>`
+          : `<button data-act="pass">Repos simple (tout réactiver, pioche 1)</button>`,
       };
+    }
+    case 'monstres': {
+      const fams = [...new Set(g.steps.map((s) => s.family))].map((f) => `${FAM_GLYPH[f]} ${FAM_LABEL[f]}`).join(', ');
+      return {
+        text: `Tes monstres : clique un monstre prêt en surbrillance pour l’activer (${fams} — chacun une fois par tour ; il sera épuisé), ou termine.`,
+        buttons: `<button class="primary" data-act="skip">Terminer</button>`,
+      };
+    }
+    case 'piocher': {
+      const parts = [];
+      if (p.left) parts.push(`encore ${p.left} carte(s) : clique la pioche ou le cimetière`);
+      if (p.needs.length) parts.push(`${p.needs.length} carte(s) visible(s) qui donne(nt) ${p.needs.map((m) => MAT_LABEL[m]).join(', ')} : clique une carte en surbrillance`);
+      return { text: `${where}Pioche : ${parts.join(' ; ')}.`, buttons: skip('Arrêter') };
+    }
     case 'regard':
       return {
-        text: `Regarde : garde ${p.keep} carte(s) parmi celles-ci (${selected.size}/${p.keep}). Les autres vont au cimetière.`,
+        text: `⚡ Regarde : garde ${p.keep} carte(s) parmi celles-ci (${selected.size}/${p.keep}). Les autres vont au cimetière.`,
         buttons: `<button class="primary" data-act="keep" ${selected.size === p.keep ? '' : 'disabled'}>Garder</button>`,
       };
-    case 'reactive':
-      return { text: '⚡ Bonus : clique un monstre grisé pour le réactiver.', buttons: '' };
+    case 'reactive': {
+      const slots = p.slots.map((f) => (f ? `un ${FAM_GLYPH[f]} ${FAM_LABEL[f]}` : 'n’importe lequel')).join(', ');
+      return { text: `${where}Réactive : clique un monstre épuisé en surbrillance (${slots}).`, buttons: skip() };
+    }
     case 'defausse':
       return {
         text: `Limite de main (${BASE.handLimit}) : clique ${p.count} carte(s) de ta main à défausser (${selected.size}/${p.count}).`,
         buttons: `<button class="primary" data-act="discard" ${selected.size === p.count ? '' : 'disabled'}>Défausser</button>`,
       };
     case 'envoyer': {
-      const fear = g.teamFear([...selected], p.monsterId);
-      const goule = p.monsterId === undefined ? undefined : g.monster(p.monsterId)!.card;
-      const bonus = goule ? ` (dont ${goule.name} : ${effectText(goule.effect).replace('Mission : ', '')})` : '';
+      const fear = g.teamFear([...selected]);
       return {
-        text: `Mission : clique tes monstres prêts (Frayeur <b>${fear}</b>${bonus}), puis un enfant en surbrillance. L’équipe restera sous lui.`,
-        buttons: cancel,
+        text: `${where}clique tes monstres prêts (Frayeur <b>${fear}</b>), puis un enfant en surbrillance. Ils seront épuisés.`,
+        buttons: skip(),
       };
     }
+    case 'prendre':
+      return { text: 'Fin de la rivière : reprends 1 carte de la rivière dans ta main (pas celle que tu viens de poser).', buttons: '' };
     case 'creer': {
       const target = building === null ? undefined : g.hand.find((c) => c.id === building);
-      const skip = p.bonus ? '<button class="ghost" data-act="cancel">Passer</button>' : cancel;
       if (!target) {
-        const n = g.buildOptions(p.monsterId).length;
+        const n = g.buildOptions().length;
         return {
-          text: `${p.bonus ? '⚡ Bonus : ' : ''}Créer : ${n ? 'clique un monstre en surbrillance dans ta main.' : 'aucun monstre constructible avec ta main.'}`,
-          buttons: skip,
+          text: `${where}${p.bonus ? '⚡ Bonus : ' : ''}Créer : ${n ? 'clique un monstre en surbrillance dans ta main.' : 'aucun monstre constructible avec ta main.'}`,
+          buttons: skip(),
         };
       }
-      const pay = g.payWith(target, [...selected], p.monsterId);
+      const pay = g.payWith(target, [...selected]);
       const swap = pay?.swapped.length ? ` (${pay.swapped.length} morceau(x) payé(s) par 2 cartes)` : '';
       return {
         text: `Créer ${target.name} : clique les cartes de ta main à sacrifier — ${pay ? `le compte est bon${swap}` : 'ça ne paie pas exactement le coût'}.${
-          target.kids ? ` Tu rends aussi <b>${g.kidsToSpend(target).map((k) => `${k.name.split(', ')[0]} (${k.points} pt)`).join(', ')}</b> : son équipe part en retraite.` : ''
+          target.kids ? ` Tu rends aussi <b>${g.kidsToSpend(target).map((k) => `${k.name.split(', ')[0]} (${k.points} pt)`).join(', ')}</b>.` : ''
         }`,
-        buttons: `<button class="primary" data-act="confirm" ${pay ? '' : 'disabled'}>Créer ${target.name}</button>${skip}`,
+        buttons: `<button class="primary" data-act="confirm" ${pay ? '' : 'disabled'}>Créer ${target.name}</button><button class="ghost" data-act="unbuild">Autre monstre</button>${skip()}`,
       };
     }
   }
@@ -155,15 +181,16 @@ function endDialog(g: Game): string {
 
 const rules = () => `<ul>
   <li>Tu diriges une agence de monstres cousus main. But : <b>effrayer les enfants pas sages</b>.</li>
-  <li>Tu commences avec deux monstres : un <b>● Charognard</b> (Pioche 2) et un <b>■ Golem</b> (Créer). Chaque monstre créé te donne une action de plus.</li>
-  <li>À ton tour, fais <b>une</b> action : <b>active un monstre prêt</b> (il fait l’action de sa famille, puis sa carte est grisée jusqu’au repos), <b>envoie une mission</b> ou <b>repose-toi</b>.</li>
-  <li><b>Main unique</b> (${BASE.handLimit} au plus après le repos) : chaque carte est un monstre à créer, ou le morceau ✂ qu’elle donne si tu la sacrifies. Le coût est la colonne de gauche, toujours dans l’ordre C · T · M · P · ?</li>
-  <li><b>Pioche</b> : 1 carte, du dessus de la pioche, de la rivière ou du dessus du cimetière ; un effet ne pioche jamais plus d’une carte. Une carte avec un morceau en pastille = une carte visible qui donne ce morceau.</li>
-  <li><b>Créer</b> : un monstre de ta main (jamais de la rivière : il faut d’abord le piocher), payé en sacrifiant d’autres cartes de ta main. <b>2 cartes quelconques</b> valent 1 morceau qui te manque. Un jeton enfant dans le coût : tu rends aussi l’enfant effrayé qui rapporte le moins (il quitte la partie, son équipe part en retraite et compte toujours).</li>
-  <li><b>Envoyer</b> : choisis des monstres prêts ; leur Frayeur doit atteindre celle de l’enfant, avec un monstre de la famille dont il a peur. L’équipe <b>reste sous l’enfant</b> (perdue, mais elle compte pour la collection). Une <b>▲ Goule</b> s’active d’abord : son bonus s’ajoute, puis l’équipe part sans elle. Les monstres de départ ne partent pas.</li>
-  <li><b>⚡ Bonus immédiat</b> de certains enfants, quand tu les effraies : une 2e action dans le tour.</li>
-  <li><b>Se reposer</b> : tes monstres redeviennent prêts, prends ${BASE.reposCards} carte, puis redescends à ${BASE.handLimit}. Un <b>✚ Dormeur</b> donne plus.</li>
-  <li><b>Collection</b> de monstres (créés ou sous les enfants) : dans une famille, le ${COLLECTION.sameFrom}e et les suivants +${COLLECTION.same} ; chaque série ● ▲ ■ ✚ +${COLLECTION.set}.</li>
+  <li>Mise en place : <b>${SETUP.hand} cartes</b> en main, aucun monstre. La <b>rivière</b> (${BASE.river} cartes) est une file d’actions commune : chaque carte donne l’action de sa famille — <b>● Pioche</b>, <b>■ Créer</b>, <b>▲ Effrayer</b>, <b>✚ Repos</b>.</li>
+  <li>À ton tour, <b>pose une carte</b> de ta main au <b>début</b> ou à la <b>fin</b> de la rivière. Ou <b>repos simple</b> : tous tes monstres redeviennent prêts, et tu pioches 1 carte.</li>
+  <li>1. <b>La rangée</b> : fais l’action de base de chaque carte, <b>de gauche à droite</b>. 2. <b>Tes monstres</b> : active, un par un, tes monstres prêts dont la famille a une action dans la rangée ; chacun fait l’action de sa famille avec son effet, puis il est <b>épuisé</b> (une fois par tour). Un monstre épuisé ne s’active plus et n’effraie plus. Un <b>passif ∞</b> ne s’active pas : son effet s’ajoute à chaque fois.</li>
+  <li><b>Pioche</b> : ${BASE.drawCards} carte (dessus de la pioche ou du cimetière). ● Charognard : +1 carte, ou 1 carte visible de la rivière (ou du cimetière) qui donne le morceau en pastille.</li>
+  <li><b>Créer</b> : un monstre de ta main, payé en sacrifiant d’autres cartes de ta main. <b>2 cartes quelconques</b> valent 1 morceau qui te manque. Un jeton enfant dans le coût : tu rends aussi l’enfant effrayé qui rapporte le moins.</li>
+  <li><b>Effrayer</b> : choisis des monstres prêts ; leur Frayeur doit atteindre celle de l’enfant, avec un monstre de la famille dont il a peur. Ils sont épuisés. Une <b>▲ Goule</b> activée lance une autre attaque avec son bonus, mais ne part pas (elle est épuisée).</li>
+  <li><b>Repos</b> : réactive 1 monstre ; un <b>✚ Dormeur</b> en réactive un autre, ou fait piocher.</li>
+  <li><b>⚡ Bonus immédiat</b> de certains enfants, quand tu les effraies : tout de suite, avant la suite.</li>
+  <li>Fin de la rivière : elle a 4 cartes ; <b>reprends-en 1</b> dans ta main (pas celle que tu viens de poser). S’il en manque, on décale vers la gauche et on complète par la droite. Puis redescends à ${BASE.handLimit} cartes en main.</li>
+  <li><b>Collection</b> de monstres créés : dans une famille, le ${COLLECTION.sameFrom}e et les suivants +${COLLECTION.same} ; chaque série ● ▲ ■ ✚ +${COLLECTION.set}.</li>
   <li>Fin : <b>${SETUP.sameKindToEnd} enfants d’une sorte</b> ou <b>un de chaque sorte</b> (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}), ou plus d’enfants. On finit alors le tour de table.</li>
   <li>Score = enfants + collection de monstres.</li>
 </ul>
@@ -172,11 +199,11 @@ const rules = () => `<ul>
 function renderGame(g: Game) {
   const p = myTurn() ? g.pending : null;
   const mine = g.players[seat];
-  const drawing = p?.type === 'piocher';
-  const special = drawing && p.left === 0 && p.need ? p.need : null;
+  const drawing = p?.type === 'piocher' ? p : null;
   const creating = p?.type === 'creer' ? p : null;
-  const options = creating ? new Set(g.buildOptions(creating.monsterId).map((o) => o.card.id)) : new Set<number>();
+  const options = creating ? new Set(g.buildOptions().map((o) => o.card.id)) : new Set<number>();
   const grave = g.graveyard[g.graveyard.length - 1];
+  const step = g.currentStep;
 
   // ---- enfants
   const kids = g.kidRiver
@@ -186,18 +213,24 @@ function renderGame(g: Game) {
     })
     .join('');
 
-  // ---- pioche, cimetière, rivière
-  const canTake = (c: Card) => drawing && (!special || c.back.includes(special));
+  // ---- pioche, cimetière, rivière (la file d'actions)
+  const precise = (c: Card) => !!drawing && c.id !== g.played && drawing.needs.some((m) => c.back.includes(m));
   const deckSlot = g.deck.length
-    ? slot(deckBack(g.deck.length, W.river), drawing && !special ? { act: 'draw', data: 'data-from="pioche"', ring: 'gold' } : {})
+    ? slot(deckBack(g.deck.length, W.river), drawing?.left ? { act: 'draw', data: 'data-from="pioche"', ring: 'gold' } : {})
     : '<div class="empty-slot">vide</div>';
   const graveSlot = grave
-    ? slot(monsterCard(grave, { w: W.river }), canTake(grave) ? { act: 'draw', data: 'data-from="cimetiere"', ring: 'gold' } : {})
+    ? slot(monsterCard(grave, { w: W.river }), drawing && (drawing.left || precise(grave)) ? { act: 'draw', data: 'data-from="cimetiere"', ring: 'gold' } : {})
     : '<div class="empty-slot">vide</div>';
+  const doneIds = new Set(g.steps.slice(0, g.step).map((s) => s.cardId));
+  const rowDone = g.steps.length > 0 && g.step >= g.steps.length;
   const river = g.river
     .map((c) => {
-      if (canTake(c)) return slot(monsterCard(c, { w: W.river }), { act: 'draw', id: c.id, data: 'data-from="riviere"', ring: 'gold' });
-      return slot(monsterCard(c, { w: W.river }));
+      const card = monsterCard(c, { w: W.river, tired: (rowDone || doneIds.has(c.id)) && p?.type !== 'prendre' });
+      const now = step?.cardId === c.id && g.step < g.steps.length;
+      const tag = c.id === g.played ? '<div class="under">posée ce tour</div>' : now ? `<div class="under">▶ ${ACTION_NAME[step!.action]}</div>` : '';
+      if (precise(c)) return slot(card, { act: 'draw', id: c.id, data: 'data-from="riviere"', ring: 'gold', below: tag });
+      if (p?.type === 'prendre' && c.id !== g.played) return slot(card, { act: 'take', id: c.id, ring: 'gold', below: tag });
+      return slot(card, { ring: now ? 'blue' : '', below: tag });
     })
     .join('');
 
@@ -210,22 +243,21 @@ function renderGame(g: Game) {
       : '';
 
   // ---- mes monstres
+  const activable = new Set(g.activable().map((m) => m.card.id));
+  const senders = p?.type === 'envoyer' ? new Set(g.senders().map((m) => m.card.id)) : new Set<number>();
   const monsters = mine.tableau
     .map((m) => {
       const card = monsterCard(m.card, { w: W.mine, tired: m.exhausted });
-      if (!myTurn()) return slot(card);
-      if (p?.type === 'envoyer') {
-        if (m.card.id === p.monsterId) return slot(card, { below: '<div class="under">bonus de mission</div>' });
-        if (m.exhausted || m.card.starter) return slot(card);
-        const on = selected.has(m.card.id);
+      const state = `<div class="under">${m.card.effect.passive ? '∞ passif · ' : ''}${m.exhausted ? 'épuisé' : 'prêt'}</div>`;
+      if (!myTurn()) return slot(card, { below: state });
+      const on = selected.has(m.card.id);
+      if (p?.type === 'monstres' && activable.has(m.card.id))
+        return slot(card, { act: 'activate', id: m.card.id, ring: 'gold', below: '<div class="under">activer</div>' });
+      if (g.boost?.card.id === m.card.id) return slot(card, { ring: 'blue', below: '<div class="under">activé</div>' });
+      if (p?.type === 'envoyer' && senders.has(m.card.id))
         return slot(card, { act: 'select', id: m.card.id, ring: on ? 'blue' : 'gold', below: `<div class="under">${on ? '✔ dans l’équipe' : 'ajouter à l’équipe'}</div>` });
-      }
-      if (p?.type === 'reactive') return slot(card, m.exhausted ? { act: 'reactivate', id: m.card.id, ring: 'gold' } : {});
-      const action = g.actionOf(m);
-      const ok = !p && g.canPlay(action, m.card.id);
-      const btn = `<button class="act fam-${m.card.family}" data-act="action" data-action="${action}" data-monster="${m.card.id}" ${ok ? '' : 'disabled'}
-        title="${g.whyNot(action, m.card.id) ?? effectText(m.card.effect)}">${m.exhausted ? 'Utilisé' : `Activer : ${FAMILY_ACTION_NAME[m.card.family]}`}</button>`;
-      return slot(card, { below: btn });
+      if (p?.type === 'reactive' && g.canReactivate(m.card.id)) return slot(card, { act: 'reactivate', id: m.card.id, ring: 'gold', below: state });
+      return slot(card, { below: state });
     })
     .join('');
 
@@ -234,6 +266,7 @@ function renderGame(g: Game) {
     .map((c) => {
       const card = monsterCard(c, { w: W.hand });
       if (!myTurn()) return slot(card);
+      if (p?.type === 'jouer') return slot(card, { act: 'pick', id: c.id, ring: selected.has(c.id) ? 'blue' : '' });
       if (p?.type === 'defausse') return slot(card, { act: 'select', id: c.id, ring: selected.has(c.id) ? 'red' : '' });
       if (creating) {
         if (building === null) return slot(card, options.has(c.id) ? { act: 'build', id: c.id, ring: 'gold' } : {});
@@ -246,14 +279,10 @@ function renderGame(g: Game) {
     .join('');
 
   const captured = mine.children
-    .map(
-      (k) => `<div class="cap kind-${k.kind}"><span class="bar"></span><span><b>${k.name.split(', ')[0]}</b> · ${k.points} pt<br>
-      <span class="muted">dessous : ${k.team.map((c) => c.name).join(', ') || '—'}</span></span></div>`,
-    )
+    .map((k) => `<div class="cap kind-${k.kind}"><span class="bar"></span><span><b>${k.name.split(', ')[0]}</b> · ${k.points} pt</span></div>`)
     .join('');
 
   const b = banner(g);
-  const free = myTurn() && !p;
   const turnInfo = g.players.length > 1 ? `<span class="${myTurn() ? 'yourturn' : ''}">${myTurn() ? 'À toi de jouer !' : `Tour de ${g.me.name}`}</span>` : '';
 
   app.innerHTML = `
@@ -282,23 +311,21 @@ function renderGame(g: Game) {
   <section class="row-draw">
     <div><div class="label">Cimetière</div>${graveSlot}</div>
     <div><div class="label">Pioche</div>${deckSlot}</div>
-    <div class="grow"><div class="label">Rivière</div><div class="line">${river}</div></div>
+    <div class="grow"><div class="label">Rivière <small>· la file d’actions, lue de gauche à droite</small></div><div class="line">${river}</div></div>
   </section>
 
   <section class="bar">
-    <button data-act="action" data-action="envoyer" ${free && g.canPlay('envoyer') ? '' : 'disabled'} title="${free ? (g.whyNot('envoyer') ?? '') : ''}">Envoyer en mission</button>
-    <button data-act="action" data-action="repos" ${free && g.canPlay('repos') ? '' : 'disabled'}>Se reposer</button>
     <div class="banner">${b.text}</div>
     ${b.buttons}
   </section>
   ${looked}
 
   <section class="dock">
-    <div class="label">Mes monstres — mes actions <small>· une carte grisée a déjà servi</small></div>
-    <div class="scroll">${monsters}</div>
-    <div class="label">Main <small>· ${mine.hand.length} / ${BASE.handLimit} · chaque carte est un monstre à créer, ou le morceau qu’elle donne si on la sacrifie</small></div>
+    <div class="label">Mes monstres <small>· activés quand la rivière donne l’action de leur famille ; grisé = épuisé</small></div>
+    <div class="scroll">${monsters || '<p class="muted">Aucun monstre : crée-en avec l’action Créer.</p>'}</div>
+    <div class="label">Main <small>· ${mine.hand.length} / ${BASE.handLimit} · chaque carte : une action à poser dans la rivière, un monstre à créer, ou le morceau qu’elle donne si on la sacrifie</small></div>
     <div class="handrow">
-      <div class="scroll">${hand || '<p class="muted">Vide — pioche !</p>'}</div>
+      <div class="scroll">${hand || '<p class="muted">Vide.</p>'}</div>
       <div class="captured"><div class="label">Mes enfants effrayés</div>${captured || '<p class="muted">Aucun pour l’instant.</p>'}</div>
     </div>
   </section>
@@ -529,13 +556,28 @@ app.addEventListener('click', (ev) => {
       case 'automate-log':
         automateLogOpen = !automateLogOpen;
         break;
-      case 'action': {
-        const monster = el.dataset.monster === undefined ? undefined : Number(el.dataset.monster);
-        const action = el.dataset.action as 'piocher' | 'envoyer' | 'creer' | 'repos';
-        dispatch({ t: 'play', action, monster });
+      case 'pick':
+        selected = selected.has(id!) ? new Set() : new Set([id!]);
+        break;
+      case 'place':
+        dispatch({ t: 'play', id: [...selected][0], side: el.dataset.side as Side });
         selected = new Set();
         break;
-      }
+      case 'pass':
+        dispatch({ t: 'pass' });
+        selected = new Set();
+        break;
+      case 'activate':
+        dispatch({ t: 'activate', id: id! });
+        selected = new Set();
+        break;
+      case 'take':
+        dispatch({ t: 'take', id: id! });
+        break;
+      case 'unbuild':
+        building = null;
+        selected = new Set();
+        break;
       case 'select':
         if (selected.has(id!)) selected.delete(id!);
         else selected.add(id!);
@@ -561,8 +603,7 @@ app.addEventListener('click', (ev) => {
       case 'build': {
         building = id!;
         // Proposition par défaut : le paiement le plus simple ; le joueur peut la changer.
-        const p = game!.pending;
-        const opt = p?.type === 'creer' ? game!.buildOptions(p.monsterId).find((o) => o.card.id === id) : undefined;
+        const opt = game!.buildOptions().find((o) => o.card.id === id);
         selected = new Set(opt?.payment.used.map((c) => c.id) ?? []);
         break;
       }
@@ -571,10 +612,10 @@ app.addEventListener('click', (ev) => {
         building = null;
         selected = new Set();
         break;
-      case 'cancel':
+      case 'skip':
         building = null;
         selected = new Set();
-        dispatch({ t: 'cancel' });
+        dispatch({ t: 'skip' });
         break;
     }
   } catch (e) {

@@ -93,42 +93,27 @@ export function formatEffect(tpl: string): string {
 const cards = (n: number) => '{card}'.repeat(n);
 const tok = (m: Material | '*') => `{${m === '*' ? 'X' : MAT_LETTER[m]}}`;
 
-/** Le gabarit du pouvoir d'un monstre (avec ses 🏆, hors repos où ils sont déjà dans le gabarit). */
+/** Le gabarit du pouvoir d'un monstre (∞ devant un passif). */
 export function effectTemplate(e: Effect): string {
-  const base = coreTemplate(e);
-  return e.kind !== 'rest' && e.trophies ? `${base} +${e.trophies}{trophy}` : base;
+  return (e.passive ? '∞ ' : '') + coreTemplate(e);
 }
 
 function coreTemplate(e: Effect): string {
   switch (e.kind) {
     case 'piocher':
       return cards(e.cards) + (e.plus ? ` + ${tok(e.plus)}` : '');
-    case 'regard':
-      return `{eye} ${e.look} › ${cards(e.keep)}`;
     case 'envoyer':
-      return [e.fear ? `+${e.fear}{fear}` : '', e.symbol ? `+{${e.symbol}}` : ''].filter(Boolean).join(' ');
-    case 'creer':
-      return '{create}';
+      return [e.fear ? `+${e.fear}{fear}` : '', e.symbol ? `+{${e.symbol}}` : '', e.each ? `+1{fear}/{${e.each}}` : ''].filter(Boolean).join(' ');
     case 'ignore':
       return `{create} −${tok(e.material).repeat(e.count ?? 1)}`;
     case 'substitute':
       return `{create} ${tok(e.from)}→${tok(e.to)}`;
     case 'buildDraw':
-      return `{create} + ${e.from === 'pioche' ? '{card}' : '{grave}'}`;
-    case 'passive':
-      return [
-        '∞',
-        e.ignore ? `{create} −${tok(e.ignore)}` : '',
-        e.draw ? `+${'{card}'.repeat(e.draw)}` : '',
-        e.fear ? `+${e.fear}{fear}` : '',
-        e.rest ? `{rest} +${'{card}'.repeat(e.rest)}` : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
+      return '{create} + {card}';
     case 'reactive':
       return `{ready}${e.family ? ` {${e.family}}` : ''}`;
     case 'rest':
-      return ['{rest}', e.draw ? `+ ${cards(e.draw)}` : '', e.trophies ? `+${e.trophies}{trophy}` : ''].filter(Boolean).join(' ');
+      return ['{rest}', e.draw ? `+ ${cards(e.draw)}` : '', e.plus ? `+ ${tok(e.plus)}` : ''].filter(Boolean).join(' ');
   }
 }
 
@@ -147,4 +132,4 @@ export function bonusTemplate(b: ChildBonus): string {
 }
 
 /** Le jeton « rends un enfant effrayé », dans la colonne de coût. */
-export const kidToken = (cls = '') => `<span class="tok kidcost ${cls}" title="Rends un enfant que tu as effrayé : il quitte la partie (son équipe part en retraite et compte toujours)">${ICONS.kid}</span>`;
+export const kidToken = (cls = '') => `<span class="tok kidcost ${cls}" title="Rends un enfant que tu as effrayé : il quitte la partie">${ICONS.kid}</span>`;

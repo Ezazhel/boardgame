@@ -1,17 +1,8 @@
 // Simule des parties entre bots : `npm run sim -- 1000`
 // - solo : chaque persona joue N parties seul ;
-// - tables : rush petites / rush trophées / glouton, places tournantes.
+// - tables : personas face à face, places tournantes.
 import { botTurn, PERSONA_NAME, PERSONAS, type Persona } from './engine/bot.ts';
 import { Game } from './engine/game.ts';
-import { VARIANT } from './engine/types.ts';
-
-// RAMP=1 npm run sim : la variante « ramp » (voir VARIANT).
-if (process.env.RAMP) VARIANT.ramp = true;
-// FLOW=A ou FLOW=B npm run sim : sans épuisement, avec Vacances (voir VARIANT.flow).
-if (process.env.FLOW) {
-  VARIANT.ramp = true;
-  VARIANT.flow = process.env.FLOW as 'A' | 'B';
-}
 
 const n = Number(process.argv[2] ?? 1000);
 
@@ -23,9 +14,7 @@ interface Stats {
   cost: number[];
   kids: number[];
   kidPts: number[];
-  monPts: number[];
   coll: number[];
-  trophies: number[];
 }
 const newStats = (): Stats => ({
   games: 0,
@@ -35,9 +24,7 @@ const newStats = (): Stats => ({
   cost: [],
   kids: [],
   kidPts: [],
-  monPts: [],
   coll: [],
-  trophies: [],
 });
 const avg = (a: number[]) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0).toFixed(1);
 
@@ -61,21 +48,19 @@ function record(s: Stats, g: Game, i: number, won: boolean) {
   if (made.length) s.cost.push(made.reduce((a, c) => a + c.cost.length, 0) / made.length);
   s.kids.push(p.children.length);
   s.kidPts.push(g.childScoreOf(i));
-  s.monPts.push(g.monsterScoreOf(i));
   s.coll.push(g.collectionOf(i));
-  s.trophies.push(p.trophies);
 }
 
 function table(title: string, rows: [string, Stats][], withWins: boolean) {
   console.log(`\n${title}`);
   console.log(
-    `  ${'persona'.padEnd(22)}${withWins ? 'victoires  ' : ''}score  monstres (coût moy, pts)  enfants (pts)  collec  🏆`,
+    `  ${'persona'.padEnd(22)}${withWins ? 'victoires  ' : ''}score  monstres (coût moy)  enfants (pts)  collec`,
   );
   for (const [name, s] of rows) {
     console.log(
       `  ${name.padEnd(22)}${withWins ? `${((s.wins / s.games) * 100).toFixed(0).padStart(4)} %     ` : ''}` +
-        `${avg(s.score).padStart(5)}  ${avg(s.monsters).padStart(4)} (${avg(s.cost)}, ${avg(s.monPts)})       ` +
-        `${avg(s.kids).padStart(5)} (${avg(s.kidPts)})   ${avg(s.coll).padStart(4)}   ${avg(s.trophies).padStart(4)}`,
+        `${avg(s.score).padStart(5)}  ${avg(s.monsters).padStart(4)} (${avg(s.cost)})       ` +
+        `${avg(s.kids).padStart(5)} (${avg(s.kidPts)})   ${avg(s.coll).padStart(4)}`,
     );
   }
 }
@@ -131,9 +116,9 @@ function versus(personas: Persona[]) {
   ends(`${personas.length} joueurs`, games);
 }
 
-versus(['petites', 'trophees', 'glouton']);
-versus(['petites', 'trophees']);
+versus(['petites', 'effroi', 'glouton']);
+versus(['petites', 'effroi']);
 versus(['petites', 'glouton']);
-versus(['trophees', 'glouton']);
-versus(['moteur', 'trophees']);
+versus(['effroi', 'glouton']);
+versus(['moteur', 'effroi']);
 versus(['moteur', 'petites']);

@@ -1,9 +1,7 @@
-import { buildChildren, buildDeck, starters } from './cards.ts';
-import { findPayment, rulesFrom, type Payment } from './payment.ts';
+import { buildChildren, buildDeck } from './cards.ts';
+import { findPayment, rulesFrom, type PayRules, type Payment } from './payment.ts';
 import { makeRng, shuffle } from './rng.ts';
 import {
-  VARIANT,
-  ACTION_FAMILY,
   CHILD_KINDS,
   FAMILIES,
   FAMILY_ACTION,
@@ -18,30 +16,28 @@ import {
   type Monster,
 } from './types.ts';
 
-/** Valeurs de base des actions, avant les pouvoirs des monstres. */
+/** Valeurs de base. */
 export const BASE = {
-  /** Repos : on prend aussi cette quantité de cartes. */
-  reposCards: 1,
-  /** Au repos, on redescend à ce nombre de cartes en main. */
+  /** Action Pioche : cartes prises de base. */
+  drawCards: 1,
+  /** En fin de tour, on redescend à ce nombre de cartes en main. */
   handLimit: 10,
-  /** Rivière de monstres. */
-  river: 4,
+  /** La rivière de monstres, file d'actions commune : 3 cartes, 4 pendant un tour (la carte posée), puis on en reprend une. */
+  river: 3,
   /** Rivière d'enfants à effrayer. */
   children: 4,
 } as const;
 
 /** Mise en place. */
 export const SETUP = {
-  /** Cartes en main par joueur. Chaque carte est un monstre… et le morceau qu'on obtient en la sacrifiant. */
-  hand: 5,
-  /** Un joueur a effrayé ce nombre d'enfants de la même sorte (ou un de chaque sorte) : la partie s'arrête. */
+  /** Cartes en main par joueur (pas de monstre devant soi au départ). */
+  hand: 6,
+  /** Un joueur a effrayé ce nombre d'enfants de la même sorte (ou un de chaque sorte) : la fin est déclenchée. */
   sameKindToEnd: 3,
-  /** Réserve de trophées 🏆 par joueur : vide, la partie s'arrête. */
-  trophiesPerPlayer: 12,
 } as const;
 
 /**
- * Collection des monstres (créés ou bloqués sous les enfants), façon Wild Space :
+ * Collection des monstres créés, façon Wild Space :
  * - série identique : dans une même famille, le 3e monstre et chacun des suivants rapportent `same` ;
  * - série complète : chaque série d'un monstre de chaque famille (● ▲ ■ ✚) rapporte `set` (cumulable).
  */
@@ -71,23 +67,41 @@ export function phobiaMet(child: Child, team: Card[], symbols: Family[] = []): b
 
 /** D'où l'on pioche : le dessus de la pioche (caché), une carte de la rivière, le dessus du cimetière. */
 export type DrawFrom = 'pioche' | 'riviere' | 'cimetiere';
+/** Où l'on pose sa carte dans la rivière. */
+export type Side = 'gauche' | 'droite';
+
+/** Une étape de la file : l'action d'une carte de la rivière (figée quand on a posé sa carte). */
+export interface Step {
+  cardId: number;
+  family: Family;
+  action: ActionId;
+}
+
+/** Les places précises d'abord, pour que « n'importe lequel » serve au reste. */
+const sortSlots = (slots: (Family | null)[]) => [...slots].sort((a, b) => (a === null ? 1 : 0) - (b === null ? 1 : 0));
 
 export type Pending =
+  /** Début du tour : pose une carte de ta main au début ou à la fin de la rivière, ou repos simple (tout réactiver, pioche 1). */
+  | { type: 'jouer' }
+  /** Après la rangée : active tes monstres prêts, un par un, dont la famille a une action dans la rangée ; ou termine. */
+  | { type: 'monstres' }
   /**
-   * Piocher (ou la pioche du repos, ou un bonus d'enfant) : encore `left` carte(s) à prendre ;
-   * puis, avec `need`, 1 carte visible (rivière ou dessus du cimetière) qui donne ce morceau.
+   * Pioche : encore `left` carte(s) à prendre (dessus de la pioche ou du cimetière) ;
+   * et pour chaque morceau de `needs`, 1 carte visible (rivière, dessus du cimetière) qui le donne.
    */
-  | { type: 'piocher'; left: number; need?: Material; rest?: string }
-  /** Regarde N, garde K : les cartes regardées attendent qu'on en garde `keep`. */
+  | { type: 'piocher'; left: number; needs: Material[] }
+  /** Créer : un monstre de la main, payé en sacrifiant d'autres cartes de la main (on peut y renoncer). */
+  | { type: 'creer'; bonus?: boolean }
+  /** Effrayer : choisis l'équipe et l'enfant (on peut y renoncer). */
+  | { type: 'envoyer' }
+  /** Réactiver des monstres épuisés : une place par monstre (`null` : n'importe lequel). */
+  | { type: 'reactive'; slots: (Family | null)[] }
+  /** Bonus d'un enfant : regarde N cartes, garde K. */
   | { type: 'regard'; cards: Card[]; keep: number }
-  /** Envoyer : choisir l'équipe et l'enfant. Une Goule activée ajoute son bonus et ne part pas. */
-  | { type: 'envoyer'; monsterId?: number }
-  /** Créer : avec un Golem activé, ou grâce au bonus d'un enfant (`bonus` : on peut y renoncer). */
-  | { type: 'creer'; monsterId?: number; bonus?: boolean }
-  /** Bonus d'un enfant : un monstre grisé redevient utilisable. */
-  | { type: 'reactive' }
-  /** Repos : défausser jusqu'à la limite de main. */
-  | { type: 'defausse'; count: number; log: string };
+  /** Après la rivière : reprends 1 carte de la rivière (obligatoire, pas celle que tu viens de poser). */
+  | { type: 'prendre' }
+  /** Fin de tour : défausser jusqu'à la limite de main. */
+  | { type: 'defausse'; count: number };
 
 export interface BuildOption {
   card: Card;
@@ -96,18 +110,12 @@ export interface BuildOption {
 
 export interface Player {
   name: string;
-  /**
-   * Main unique : chaque carte est un monstre à créer, ou un morceau à sacrifier
-   * (son matériau) pour payer la création d'un autre.
-   */
+  /** Main unique : chaque carte est un monstre à créer, une action à poser dans la rivière, ou un morceau à sacrifier. */
   hand: Card[];
-  /** Monstres créés : tes ouvriers. */
+  /** Monstres créés. */
   tableau: Monster[];
   /** Enfants effrayés : tes points. */
   children: Child[];
-  /** Monstres en retraite : l'équipe d'un enfant rendu pour payer un monstre. Ils comptent au score. */
-  retired: Card[];
-  trophies: number;
 }
 
 export class Game {
@@ -118,7 +126,7 @@ export class Game {
   current = 0;
   /** La pioche ; le dessus est le dernier élément. */
   deck: Card[];
-  /** Rivière de monstres ; la plus vieille carte est à gauche. */
+  /** Rivière de monstres : la file d'actions commune, lue de gauche à droite. */
   river: Card[] = [];
   /** Le dessus du cimetière (le dernier élément) est visible et se pioche. */
   graveyard: Card[] = [];
@@ -126,30 +134,36 @@ export class Game {
   kids: Child[];
   /** Rivière des enfants à effrayer. */
   kidRiver: Child[] = [];
-  trophyPool: number;
   deckExhausted = 0;
   /** Nombre de tours joués au total. */
   turn = 1;
   round = 1;
-  pending: Pending | null = null;
+  pending: Pending | null = { type: 'jouer' };
   over = false;
   endReason = '';
   log: string[] = [];
+
+  /** La carte posée ce tour (on ne peut pas la reprendre). */
+  played: number | null = null;
+  /** Les actions de la rivière, figées quand la carte est posée. */
+  steps: Step[] = [];
+  /** L'étape en cours. */
+  step = 0;
+  /** L'action en cours (rangée, ou monstre activé) : ses passifs s'appliquent. */
+  action: ActionId | null = null;
+  /** Le monstre activé en cours (une Goule activée donne son bonus mais ne part pas). */
+  boost: Monster | null = null;
+  /** Les monstres déjà activés ce tour : chacun ne s'active qu'une fois par tour (même réactivé). */
+  usedThisTurn: number[] = [];
+  /** Ce qu'il reste à faire dans l'étape en cours (après la réactivation, la pioche du repos…). */
+  private todo: Pending[] = [];
 
   constructor(seed: number, names: string[] = ['Solo']) {
     this.seed = seed;
     this.rng = makeRng(seed);
     this.deck = shuffle(buildDeck(), this.rng);
     this.kids = shuffle(buildChildren(), this.rng);
-    this.trophyPool = SETUP.trophiesPerPlayer * names.length;
-    this.players = names.map((name, i) => ({
-      name,
-      hand: [],
-      tableau: starters(i).map((card) => ({ card, exhausted: false })),
-      children: [],
-      retired: [],
-      trophies: 0,
-    }));
+    this.players = names.map((name) => ({ name, hand: [], tableau: [], children: [] }));
     this.refillRiver();
     this.refillKids();
     for (const p of this.players) p.hand.push(...this.drawMany(SETUP.hand));
@@ -167,14 +181,12 @@ export class Game {
   get tableau(): Monster[] {
     return this.me.tableau;
   }
-  set tableau(t: Monster[]) {
-    this.me.tableau = t;
-  }
-  get trophies(): number {
-    return this.me.trophies;
-  }
   get cards(): Card[] {
     return this.tableau.map((m) => m.card);
+  }
+  /** L'action en cours dans la rivière (ou null hors de la file). */
+  get currentStep(): Step | null {
+    return this.steps[this.step] ?? null;
   }
 
   // ---------------------------------------------------------------- score
@@ -182,21 +194,14 @@ export class Game {
   childScoreOf(i: number): number {
     return this.players[i].children.reduce((s, c) => s + c.points, 0);
   }
-  /** Tous les monstres créés par un joueur : en jeu, et bloqués sous les enfants (sans ceux de départ). */
   monstersOf(i: number): Card[] {
-    const p = this.players[i];
-    return [...p.tableau.map((m) => m.card).filter((c) => !c.starter), ...p.children.flatMap((c) => c.team), ...p.retired];
+    return this.players[i].tableau.map((m) => m.card);
   }
-  /** Points des monstres (selon leur coût), y compris ceux bloqués sous les enfants. */
-  monsterScoreOf(i: number): number {
-    return this.monstersOf(i).reduce((s, c) => s + c.points, 0);
-  }
-  /** Bonus de collection des monstres (familles). */
   collectionOf(i: number): number {
     return collectionScore(this.monstersOf(i));
   }
   scoreOf(i: number): number {
-    return this.childScoreOf(i) + this.collectionOf(i) + this.monsterScoreOf(i) + this.players[i].trophies;
+    return this.childScoreOf(i) + this.collectionOf(i);
   }
   /** Ce joueur déclenche la fin (façon Zenith) : N enfants d'une même sorte, ou un de chaque sorte. Sinon null. */
   collectionEnd(i: number): string | null {
@@ -206,19 +211,13 @@ export class Game {
       if (kids.filter((c) => c.kind === k).length >= SETUP.sameKindToEnd) return `${SETUP.sameKindToEnd} enfants ${KIND_PLURAL[k]}`;
     return null;
   }
-  get score(): number {
-    return this.scoreOf(this.current);
-  }
 
   get totalCards(): number {
     return (
       this.deck.length +
       this.river.length +
       this.graveyard.length +
-      this.players.reduce(
-        (n, p) => n + p.hand.length + p.tableau.filter((m) => !m.card.starter).length + p.children.reduce((k, c) => k + c.team.length, 0) + p.retired.length,
-        0,
-      ) +
+      this.players.reduce((n, p) => n + p.hand.length + p.tableau.length, 0) +
       (this.pending?.type === 'regard' ? this.pending.cards.length : 0)
     );
   }
@@ -228,169 +227,50 @@ export class Game {
   monster(id: number): Monster | undefined {
     return this.tableau.find((m) => m.card.id === id);
   }
-
-  /** Un monstre peut-il travailler (action ou mission) ? */
-  isReady(m: Monster): boolean {
-    return !m.exhausted;
-  }
-
   get ready(): Monster[] {
-    return this.tableau.filter((m) => this.isReady(m));
+    return this.tableau.filter((m) => !m.exhausted);
   }
 
-  /** Le pouvoir du monstre activé (aucun pour une action sans monstre). */
-  effects(monsterId?: number): Effect[] {
-    const m = monsterId === undefined ? undefined : this.monster(monsterId);
-    return m ? [m.card.effect] : [];
-  }
-
-  // ---------------------------------------------------------------- variante « ramp »
-
-  /** Vacances B d'un Golem : morceaux ignorés pour la création qui suit. */
-  vacIgnore = 0;
-
-  /** Vacances A : les 🏆 que rapporteraient des vacances maintenant (avant la limite de la réserve). */
-  vacanceTrophies(): number {
-    let n = 0;
-    for (const m of this.tableau) if (m.card.effect.kind === 'rest' && !m.card.starter) n += 1 + m.card.effect.trophies;
-    return n;
-  }
-
-  /** Vacances : A (tous les Dormeurs donnent des 🏆) ou B (un monstre part, effet fort selon sa famille). */
-  private vacances(monsterId?: number) {
-    if (VARIANT.flow === 'A' || monsterId === undefined) {
-      const won = VARIANT.flow === 'A' ? this.takeTrophies(this.vacanceTrophies()) : 0;
-      this.pending = { type: 'piocher', left: 1, rest: `Vacances : 1 carte${won ? `, +${won} 🏆` : ''}` };
-      return this.endDrawIfDone();
-    }
-    const m = this.monster(monsterId)!;
-    this.tableau = this.tableau.filter((x) => x !== m);
-    this.me.retired.push(m.card);
-    const by = `Vacances (${m.card.name} part)`;
-    const e = m.card.effect;
-    switch (m.card.family) {
-      case 'rond':
-        this.pending = { type: 'piocher', left: 4, rest: `${by} : 4 cartes` };
-        return this.endDrawIfDone();
-      case 'carre':
-        this.vacIgnore = 2;
-        this.say(`${by} : crée un monstre en ignorant 2 morceaux.`);
-        this.pending = { type: 'creer', bonus: true };
-        return;
-      case 'triangle': {
-        const won = this.takeTrophies(m.card.fear);
-        this.say(`${by} : +${won} 🏆.`);
-        return this.endTurn();
-      }
-      case 'croix': {
-        const won = this.takeTrophies(3 + (e.kind === 'rest' ? e.trophies : 0));
-        this.say(`${by} : +${won} 🏆.`);
-        return this.endTurn();
-      }
-    }
-  }
-
-  /** Somme d'un champ des passifs ∞ de ton tableau (hors monstres exclus, ex. ceux qui partent en mission). */
-  passiveSum(key: 'draw' | 'fear' | 'rest', exclude: Set<number> = new Set()): number {
-    if (!VARIANT.ramp) return 0;
-    let n = 0;
-    for (const m of this.tableau) if (m.card.effect.kind === 'passive' && !exclude.has(m.card.id)) n += m.card.effect[key] ?? 0;
-    return n;
-  }
-
-  /** Les autres monstres prêts de cette famille, qui ajoutent leur petit bonus à l'action activée (hors passifs). */
-  helpers(family: Family, monsterId?: number, exclude: Set<number> = new Set()): Monster[] {
-    if (!VARIANT.ramp || monsterId === undefined) return [];
+  /** Les monstres qu'on peut activer après la rangée : prêts, actifs (pas ∞), d'une famille dont l'action est dans la rangée. */
+  activable(): Monster[] {
+    if (this.pending?.type !== 'monstres') return [];
+    const actions = new Set(this.steps.map((s) => s.action));
     return this.tableau.filter(
-      (m) => !m.exhausted && m.card.family === family && m.card.id !== monsterId && m.card.effect.kind !== 'passive' && !exclude.has(m.card.id),
+      (m) => !m.exhausted && !m.card.effect.passive && !this.usedThisTurn.includes(m.card.id) && actions.has(FAMILY_ACTION[m.card.family]),
     );
   }
 
-  /** Les règles de paiement : le Golem activé, plus (variante) les passifs et les autres Golems prêts. */
-  payRules(monsterId?: number) {
-    const rules = rulesFrom(this.effects(monsterId));
-    for (let i = 0; i < this.vacIgnore; i++) rules.ignores.push('*');
-    if (!VARIANT.ramp) return rules;
-    for (const m of this.tableau) if (m.card.effect.kind === 'passive' && m.card.effect.ignore) rules.ignores.push(m.card.effect.ignore);
-    // Chaque autre Golem prêt : le morceau qu'il donne (son dos) devient un joker pour cette création.
-    for (const g of this.helpers('carre', monsterId)) for (const from of g.card.back) rules.substitutes.push({ from, to: '*' });
-    return rules;
+  /** Les passifs ∞ du joueur qui renforcent cette action. */
+  passives(action: ActionId): Effect[] {
+    return this.tableau.filter((m) => m.card.effect.passive && FAMILY_ACTION[m.card.family] === action).map((m) => m.card.effect);
   }
 
-  /** Symboles donnés à la mission par la Goule activée. */
-  envoyerSymbols(monsterId?: number): Family[] {
-    return this.effects(monsterId).flatMap((e) => (e.kind === 'envoyer' && e.symbol ? [e.symbol] : []));
+  /** Les effets qui s'appliquent à l'action en cours : le monstre activé + les passifs. */
+  stepEffects(): Effect[] {
+    if (!this.action) return [];
+    return [...(this.boost ? [this.boost.card.effect] : []), ...this.passives(this.action)];
   }
 
-  /** Frayeur ajoutée à la mission par la Goule activée. */
-  envoyerBonus(monsterId?: number): number {
-    let n = 0;
-    for (const e of this.effects(monsterId)) if (e.kind === 'envoyer') n += e.fear;
-    return n;
+  /** Règles de paiement : Golems activés et passifs. */
+  payRules(): PayRules {
+    return rulesFrom(this.stepEffects());
   }
 
-  /** Bonus du repos : cartes et 🏆 donnés par le Dormeur joué. */
-  reposStats(monsterId?: number) {
-    let draw = 0;
-    let trophies = 0;
-    let need: Material | undefined;
-    for (const e of this.effects(monsterId)) {
-      if (e.kind === 'rest') {
-        draw += e.draw;
-        trophies += e.trophies;
-        need ??= e.plus;
-      }
-    }
-    return { draw, trophies, need };
+  /** Les cartes visibles qu'on peut prendre : la rivière (sauf la carte posée ce tour) et le dessus du cimetière. */
+  visible(): Card[] {
+    const top = this.graveyard[this.graveyard.length - 1];
+    return [...this.river.filter((c) => c.id !== this.played), ...(top ? [top] : [])];
+  }
+  visibleWith(need: Material): Card[] {
+    return this.visible().filter((c) => c.back.includes(need));
   }
 
-  /** Monstres qui peuvent partir en mission : prêts, hors monstres de départ, hors Goule activée. */
-  senders(monsterId?: number): Monster[] {
-    return this.ready.filter((m) => !m.card.starter && m.card.id !== monsterId);
-  }
-
-  /**
-   * Pourquoi on ne peut pas jouer cette action (ou null). Piocher et Créer demandent d'activer un monstre
-   * de la bonne famille ; Envoyer et Se reposer se font sans monstre (ou avec une Goule, un Dormeur).
-   */
-  whyNot(action: ActionId, monsterId?: number): string | null {
-    if (this.over) return 'La partie est finie.';
-    if (this.pending) return 'Termine d’abord le choix en cours.';
-    if (monsterId !== undefined) {
-      const m = this.monster(monsterId);
-      if (!m) return 'Monstre inconnu.';
-      const vacance = action === 'repos' && VARIANT.flow === 'B';
-      if (m.card.family !== ACTION_FAMILY[action] && !vacance) return 'Ce monstre ne fait pas cette action.';
-      if (vacance && (m.card.starter || m.card.effect.kind === 'passive')) return 'Ce monstre ne part pas en vacances.';
-      if (m.exhausted) return 'Ce monstre a déjà servi : il attend le repos.';
-      if (m.card.effect.kind === 'passive') return 'Ce monstre est passif (∞) : il ne s’active pas.';
-    } else if (action === 'piocher' || action === 'creer') return 'Active un monstre pour cette action.';
-    if (action === 'piocher' && this.deck.length + this.graveyard.length + this.river.length === 0)
-      return 'Plus aucune carte à piocher.';
-    if (action === 'envoyer') {
-      if (!this.kidRiver.length) return 'Plus aucun enfant à effrayer.';
-      if (!this.senders(monsterId).length) return 'Aucun monstre prêt à envoyer.';
-    }
-    return null;
-  }
-
-  canPlay(action: ActionId, monsterId?: number): boolean {
-    return this.whyNot(action, monsterId) === null;
-  }
-
-  /** L'action que fait un monstre. */
-  actionOf(m: Monster): ActionId {
-    return FAMILY_ACTION[m.card.family];
-  }
-
-  /** Les monstres constructibles : seulement depuis la main (la rivière, elle, se pioche). */
-  buildOptions(monsterId?: number): BuildOption[] {
-    const rules = this.payRules(monsterId);
+  /** Les monstres constructibles : depuis la main, payés avec les autres cartes de la main. */
+  buildOptions(): BuildOption[] {
+    const rules = this.payRules();
     const out: BuildOption[] = [];
     for (const card of this.hand) {
       if ((card.kids ?? 0) > this.me.children.length) continue;
-      // On paie avec les AUTRES cartes de la main ; par défaut on propose
-      // de sacrifier les petits monstres et de garder les doubles morceaux.
       const payment = findPayment(
         card.cost,
         this.hand.filter((c) => c.id !== card.id),
@@ -402,7 +282,7 @@ export class Game {
     return out;
   }
 
-  /** Les enfants qu'on rendrait pour ce monstre : ceux qui rapportent le moins (le plus ancien d'abord). */
+  /** Les enfants qu'on rendrait pour ce monstre : ceux qui rapportent le moins. */
   kidsToSpend(card: Card): Child[] {
     const n = card.kids ?? 0;
     if (!n) return [];
@@ -410,108 +290,342 @@ export class Game {
   }
 
   /** Ces cartes de la main paient-elles exactement ce monstre (sans carte en trop) ? */
-  payWith(card: Card, ids: number[], monsterId?: number): Payment | null {
+  payWith(card: Card, ids: number[]): Payment | null {
     const chosen = this.hand.filter((c) => ids.includes(c.id) && c.id !== card.id);
     if (chosen.length !== new Set(ids).size) return null;
-    const pay = findPayment(card.cost, chosen, this.payRules(monsterId));
+    const pay = findPayment(card.cost, chosen, this.payRules());
     return pay && pay.used.length === chosen.length ? pay : null;
   }
 
-  /** L'équipe : les monstres choisis (la Goule activée n'en fait pas partie). */
-  team(ids: number[], monsterId?: number): Monster[] {
-    const all = new Set(ids);
-    if (monsterId !== undefined) all.delete(monsterId);
-    return this.tableau.filter((m) => all.has(m.card.id));
+  /** Monstres qui peuvent effrayer : prêts, hors Goules activées pour leur bonus. */
+  senders(): Monster[] {
+    return this.ready.filter((m) => m !== this.boost);
   }
 
-  /** Frayeur d'une équipe : Frayeur de ses monstres + bonus de la Goule activée. */
-  teamFear(ids: number[], monsterId?: number): number {
-    const team = this.team(ids, monsterId);
-    const out = new Set(team.map((m) => m.card.id));
-    return (
-      team.reduce((s, m) => s + m.card.fear, 0) +
-      this.envoyerBonus(monsterId) +
-      this.passiveSum('fear', out) +
-      this.helpers('triangle', monsterId, out).length
-    );
+  /** Symboles de famille donnés par les Goules. */
+  envoyerSymbols(): Family[] {
+    return this.stepEffects().flatMap((e) => (e.kind === 'envoyer' && e.symbol ? [e.symbol] : []));
+  }
+
+  /** Frayeur d'une équipe : ses monstres, + les bonus des Goules activées et des passifs. */
+  teamFear(ids: number[]): number {
+    const team = this.tableau.filter((m) => ids.includes(m.card.id));
+    let fear = team.reduce((s, m) => s + m.card.fear, 0);
+    for (const e of this.stepEffects()) {
+      if (e.kind !== 'envoyer') continue;
+      fear += e.fear;
+      if (e.each) fear += team.filter((m) => m.card.family === e.each).length;
+    }
+    return fear;
   }
 
   /** Pourquoi cette équipe ne peut pas effrayer cet enfant (ou null). */
   whyNotSend(childId: number, ids: number[]): string | null {
-    const p = this.pending;
-    if (p?.type !== 'envoyer') return 'Choisis d’abord l’action Envoyer.';
+    if (this.pending?.type !== 'envoyer') return 'Ce n’est pas le moment d’effrayer.';
     const child = this.kidRiver.find((k) => k.id === childId);
     if (!child) return 'Cet enfant n’est pas dans la rivière.';
     if (new Set(ids).size !== ids.length) return 'Monstre en double.';
     for (const id of ids) {
       const m = this.monster(id);
       if (!m) return 'Monstre inconnu.';
-      if (id === p.monsterId) return `${m.card.name} donne son bonus, mais ne part pas.`;
-      if (m.card.starter) return 'Les monstres de départ ne partent pas en mission.';
-      if (!this.isReady(m)) return `${m.card.name} a déjà servi.`;
+      if (m === this.boost) return `${m.card.name} donne son bonus, mais ne part pas.`;
+      if (m.exhausted) return `${m.card.name} est épuisé.`;
     }
-    const team = this.team(ids, p.monsterId);
-    if (!team.length) return 'Il faut au moins un monstre.';
-    const fear = this.teamFear(ids, p.monsterId);
+    if (!ids.length) return 'Il faut au moins un monstre.';
+    const fear = this.teamFear(ids);
     if (fear < child.fear) return `Frayeur ${fear} / ${child.fear} : pas assez effrayant.`;
-    if (!phobiaMet(child, team.map((m) => m.card), this.envoyerSymbols(p.monsterId))) return 'Il manque la famille dont il a peur.';
+    const team = this.tableau.filter((m) => ids.includes(m.card.id)).map((m) => m.card);
+    if (!phobiaMet(child, team, this.envoyerSymbols())) return 'Il manque la famille dont il a peur.';
     return null;
   }
 
-  // ---------------------------------------------------------------- actions
+  /** Ce monstre épuisé peut-il prendre une place de réactivation ? */
+  canReactivate(id: number): boolean {
+    const p = this.pending;
+    const m = this.monster(id);
+    return p?.type === 'reactive' && !!m?.exhausted && p.slots.some((f) => f === null || f === m.card.family);
+  }
 
-  /** Joue une action : en activant un monstre prêt (grisé ensuite), ou sans monstre pour Envoyer et Se reposer. */
-  play(action: ActionId, monsterId?: number): void {
-    const why = this.whyNot(action, monsterId);
-    if (why) throw new Error(why);
-    const by = monsterId === undefined ? '' : ` (${this.monster(monsterId)!.card.name})`;
+  // ---------------------------------------------------------------- tour
 
+  /** Pose une carte de la main au début (gauche) ou à la fin (droite) de la rivière, puis lance la file d'actions. */
+  play(cardId: number, side: Side = 'droite'): void {
+    if (this.pending?.type !== 'jouer') throw new Error('Ce n’est pas le moment de poser une carte.');
+    const at = this.hand.findIndex((c) => c.id === cardId);
+    if (at < 0) throw new Error('Cette carte n’est pas dans ta main.');
+    const [card] = this.hand.splice(at, 1);
+    if (side === 'gauche') this.river.unshift(card);
+    else this.river.push(card);
+    this.played = card.id;
+    this.say(`Pose ${card.name} ${side === 'gauche' ? 'au début' : 'à la fin'} de la rivière.`);
+    this.startQueue();
+  }
+
+  /** Repos simple (au lieu de poser une carte) : tous ses monstres redeviennent prêts, et on pioche 1 carte. */
+  pass(): void {
+    if (this.pending?.type !== 'jouer') throw new Error('Ce n’est pas le moment de se reposer.');
+    for (const m of this.tableau) m.exhausted = false;
+    const c = this.drawOne();
+    if (c) this.hand.push(c);
+    this.say('Repos simple : tous ses monstres sont prêts, et pioche 1 carte.');
+    this.finish();
+  }
+
+  private startQueue() {
+    this.steps = this.river.map((c) => ({ cardId: c.id, family: c.family, action: FAMILY_ACTION[c.family] }));
+    this.step = 0;
+    this.startStep();
+  }
+
+  /** 1. La rangée : chaque action de base, de gauche à droite (avec les passifs). 2. Puis ses monstres. */
+  private startStep() {
+    this.todo = [];
+    this.boost = null;
+    if (this.step < this.steps.length) {
+      const s = this.steps[this.step];
+      this.action = s.action;
+      this.todo = this.baseAction(s.action);
+      return this.next();
+    }
+    this.action = null;
+    this.toMonsters();
+  }
+
+  /** L'action de base d'une carte de la rangée, avec les passifs du joueur. */
+  private baseAction(action: ActionId): Pending[] {
+    const effects = this.passives(action);
     switch (action) {
       case 'piocher': {
-        const e = this.monster(monsterId!)!.card.effect;
-        const extra = this.helpers('rond', monsterId).length + this.passiveSum('draw');
-        this.use(monsterId);
-        if (e.kind === 'regard') return this.startRegard(e.look + extra, e.keep + extra, by, this.powerTrophies(monsterId));
-        const n = (e.kind === 'piocher' ? e.cards : 2) + extra;
-        const need = e.kind === 'piocher' ? e.plus : undefined;
-        const won = this.powerTrophies(monsterId);
-        this.say(`Pioche${by} : ${n} carte(s)${need ? ', puis 1 carte visible qui donne ce morceau' : ''}${won ? `, +${won} 🏆` : ''}.`);
-        this.pending = { type: 'piocher', left: n, need };
-        this.endDrawIfDone();
-        return;
+        let left = BASE.drawCards;
+        const needs: Material[] = [];
+        for (const e of effects)
+          if (e.kind === 'piocher') {
+            left += e.cards;
+            if (e.plus) needs.push(e.plus);
+          }
+        this.say(`Rangée · Pioche : ${left} carte(s)${needs.length ? ` + ${needs.length} carte(s) visible(s) au morceau précis` : ''}.`);
+        return [{ type: 'piocher', left, needs }];
       }
-      case 'envoyer':
-        // Une Goule activée est grisée : son bonus s'ajoute à l'équipe, elle ne part pas.
-        this.use(monsterId);
-        this.pending = { type: 'envoyer', monsterId };
-        return;
       case 'creer':
-        this.pending = { type: 'creer', monsterId };
-        return;
+        this.say('Rangée · Créer.');
+        return [{ type: 'creer' }];
+      case 'envoyer':
+        this.say('Rangée · Effrayer.');
+        return [{ type: 'envoyer' }];
       case 'repos': {
-        if (VARIANT.flow) return this.vacances(monsterId);
-        // Un Dormeur « réactive » ne change rien ici : le repos remet déjà tous les monstres prêts.
-        const { draw: base, trophies, need } = this.reposStats(monsterId);
-        const draw = base + this.helpers('croix', monsterId).length + this.passiveSum('rest');
-        for (const m of this.tableau) m.exhausted = false;
-        const won = this.takeTrophies(trophies);
-        const log = `Repos${by} : tes monstres sont prêts` + (won ? `, +${won} 🏆` : '');
-        this.pending = { type: 'piocher', left: BASE.reposCards + draw, need, rest: log };
-        this.endDrawIfDone();
-        return;
+        const slots: (Family | null)[] = [null];
+        for (const e of effects) if (e.kind === 'reactive') slots.push(e.family ?? null);
+        this.say(`Rangée · Repos : ${slots.length} monstre(s) à réactiver.`);
+        return [{ type: 'reactive', slots: sortSlots(slots) }];
       }
     }
   }
 
-  /** Regarde N, garde K : les cartes du dessus de la pioche attendent le choix du joueur. */
-  private startRegard(look: number, keep: number, by = '', won = 0) {
-    const cards = this.drawMany(look);
-    if (!cards.length) return this.endTurn();
-    this.say(`Regarde${by} ${cards.length} carte(s), en garde ${Math.min(keep, cards.length)}${won ? `, +${won} 🏆` : ''}.`);
-    this.pending = { type: 'regard', cards, keep: Math.min(keep, cards.length) };
+  /** Après la rangée : la phase de ses monstres (s'il y en a à activer), sinon la reprise d'une carte. */
+  private toMonsters() {
+    this.boost = null;
+    this.action = null;
+    this.pending = { type: 'monstres' };
+    if (!this.activable().length) this.toTake();
   }
 
-  /** Regarde N, garde K : garde ces cartes ; les autres vont au cimetière. */
+  /** Fin du tour : on reprend obligatoirement 1 carte de la rivière (pas celle qu'on vient de poser) ; elle revient à 3. */
+  private toTake() {
+    const takable = this.river.filter((c) => c.id !== this.played);
+    if (takable.length) this.pending = { type: 'prendre' };
+    else this.finish();
+  }
+
+  /** Active ce monstre (il est épuisé) : il fait l'action de sa famille avec son effet. */
+  activate(id: number): void {
+    if (this.pending?.type !== 'monstres') throw new Error('Ce n’est pas le moment d’activer un monstre.');
+    const m = this.activable().find((x) => x.card.id === id);
+    if (!m) throw new Error('Ce monstre ne peut pas s’activer : épuisé, passif, déjà activé ce tour, ou son action n’est pas dans la rangée.');
+    m.exhausted = true;
+    this.boost = m;
+    this.usedThisTurn.push(m.card.id);
+    const e = m.card.effect;
+    this.action = FAMILY_ACTION[m.card.family];
+    this.say(`Active ${m.card.name}.`);
+    switch (e.kind) {
+      case 'piocher':
+        this.todo = [{ type: 'piocher', left: e.cards, needs: e.plus ? [e.plus] : [] }];
+        break;
+      case 'envoyer':
+        this.todo = [{ type: 'envoyer' }];
+        break;
+      case 'substitute':
+      case 'ignore':
+      case 'buildDraw':
+        this.todo = [{ type: 'creer' }];
+        break;
+      case 'reactive':
+        this.todo = [{ type: 'reactive', slots: [e.family ?? null] }];
+        break;
+      case 'rest':
+        this.todo = [{ type: 'piocher', left: e.draw, needs: e.plus ? [e.plus] : [] }];
+        break;
+    }
+    this.next();
+  }
+
+  /** Passe à la suite (ou à l'étape suivante), en sautant ce qui est impossible. */
+  private next() {
+    while (this.todo.length) {
+      const p = this.todo.shift()!;
+      if (this.possible(p)) {
+        this.pending = p;
+        return;
+      }
+      this.skipped(p);
+    }
+    if (this.step < this.steps.length) {
+      this.step++;
+      this.startStep();
+    } else this.toMonsters();
+  }
+
+  private possible(p: Pending): boolean {
+    switch (p.type) {
+      case 'piocher':
+        return this.canStillDraw(p);
+      case 'creer':
+        return this.buildOptions().length > 0;
+      case 'envoyer':
+        return this.kidRiver.length > 0 && this.senders().length > 0;
+      case 'reactive':
+        return this.tableau.some((m) => m.exhausted && p.slots.some((f) => f === null || f === m.card.family));
+      default:
+        return true;
+    }
+  }
+
+  private skipped(p: Pending) {
+    if (p.type === 'creer') this.say('Rien à créer.');
+    if (p.type === 'envoyer') this.say(this.kidRiver.length ? 'Aucun monstre prêt pour effrayer.' : 'Plus aucun enfant à effrayer.');
+  }
+
+  private canStillDraw(p: { left: number; needs: Material[] }): boolean {
+    if (p.left > 0 && this.deck.length + this.graveyard.length > 0) return true;
+    return p.needs.some((m) => this.visibleWith(m).length > 0);
+  }
+
+  /** Renonce à la suite de l'action en cours (créer, effrayer, réactiver, piocher), ou termine la phase de ses monstres. */
+  skip(): void {
+    const p = this.pending;
+    if (!p || p.type === 'jouer' || p.type === 'defausse' || p.type === 'regard') throw new Error('Rien à passer ici.');
+    if (p.type === 'monstres') return this.toTake();
+    if (p.type === 'prendre') throw new Error('Reprends une carte de la rivière (pas celle que tu viens de poser).');
+    this.next();
+  }
+
+  /** Piocher : le dessus de la pioche ou du cimetière, ou une carte visible qui donne un morceau demandé. */
+  draw(from: DrawFrom, cardId?: number): void {
+    const p = this.pending;
+    if (p?.type !== 'piocher') throw new Error('Rien à piocher.');
+    const top = this.graveyard[this.graveyard.length - 1];
+    let card: Card | undefined;
+    if (from === 'pioche') {
+      if (p.left <= 0) throw new Error('Il reste seulement des cartes visibles au morceau précis.');
+      card = this.drawOne();
+      if (card) p.left--;
+    } else {
+      const target = from === 'cimetiere' ? top : this.river.find((c) => c.id === cardId);
+      if (!target) throw new Error('Il n’y a rien à prendre ici.');
+      if (target.id === this.played) throw new Error('Tu ne peux pas reprendre la carte que tu viens de poser.');
+      const need = p.needs.findIndex((m) => target.back.includes(m));
+      if (from === 'riviere' && need < 0) throw new Error('Cette carte ne donne pas le morceau demandé.');
+      if (from === 'cimetiere' && need < 0 && p.left <= 0) throw new Error('Cette carte ne donne pas le morceau demandé.');
+      // Le cimetière sert d'abord pour une pioche simple ; sinon pour un morceau précis.
+      if (from === 'cimetiere' && p.left > 0) p.left--;
+      else p.needs.splice(need, 1);
+      card = from === 'cimetiere' ? this.graveyard.pop() : this.river.splice(this.river.indexOf(target), 1)[0];
+    }
+    if (!card) throw new Error('Il n’y a rien à prendre ici.');
+    this.hand.push(card);
+    this.say(from === 'pioche' ? 'Pioche une carte.' : `Prend ${card.name} ${from === 'riviere' ? 'dans la rivière' : 'sur le cimetière'}.`);
+    if (!this.canStillDraw(p)) this.next();
+  }
+
+  /** Créer : construit un monstre de la main, payé en sacrifiant des cartes de la main (`pay` : celles choisies). */
+  build(cardId: number, pay?: number[]): void {
+    const p = this.pending;
+    if (p?.type !== 'creer') throw new Error('Ce n’est pas le moment de créer.');
+    const opt = this.buildOptions().find((o) => o.card.id === cardId);
+    if (!opt) throw new Error('Pas assez de morceaux en main pour ce monstre.');
+    if (pay) {
+      const custom = this.payWith(opt.card, pay);
+      if (!custom) throw new Error('Ces cartes ne paient pas exactement ce monstre.');
+      opt.payment = custom;
+    }
+    const draws = p.bonus ? 0 : this.stepEffects().filter((e) => e.kind === 'buildDraw').length;
+    this.hand.splice(this.hand.indexOf(opt.card), 1);
+    for (const used of opt.payment.used) {
+      this.hand.splice(this.hand.indexOf(used), 1);
+      this.graveyard.push(used);
+    }
+    const spent = this.kidsToSpend(opt.card);
+    for (const k of spent) this.me.children.splice(this.me.children.indexOf(k), 1);
+    this.tableau.push({ card: opt.card, exhausted: false });
+    this.say(
+      `Créé : ${opt.card.name}, en sacrifiant ${opt.payment.used.map((c) => c.name).join(', ') || 'rien'}` +
+        (opt.payment.swapped.length ? ` (${opt.payment.swapped.length} morceau(x) obtenu(s) en transformant 2 cartes)` : '') +
+        (opt.payment.ignored.length ? `, ${opt.payment.ignored.length} matériau(x) ignoré(s)` : '') +
+        (spent.length ? `, en rendant ${spent.map((k) => `${k.name} (${k.points} pt)`).join(', ')}` : '') +
+        '.',
+    );
+    for (let i = 0; i < draws; i++) {
+      const c = this.drawOne();
+      if (!c) break;
+      this.hand.push(c);
+      this.say('Puis pioche une carte (passif).');
+    }
+    this.next();
+  }
+
+  /** Effrayer : l'équipe effraie l'enfant ; ses monstres sont épuisés. Puis le bonus de l'enfant (⚡), s'il en a un. */
+  send(childId: number, ids: number[]): void {
+    const why = this.whyNotSend(childId, ids);
+    if (why) throw new Error(why);
+    const team = this.tableau.filter((m) => ids.includes(m.card.id));
+    const fear = this.teamFear(ids);
+    const child = this.kidRiver.splice(
+      this.kidRiver.findIndex((k) => k.id === childId),
+      1,
+    )[0];
+    for (const m of team) m.exhausted = true;
+    this.me.children.push(child);
+    this.refillKids();
+    this.say(`${team.map((m) => m.card.name).join(' + ')} ${team.length > 1 ? 'effraient' : 'effraie'} ${child.name} (Frayeur ${fear}) : +${child.points}.`);
+    const bonus = this.bonusPending(child.bonus);
+    if (bonus) this.todo.unshift(bonus);
+    this.next();
+  }
+
+  /** Le bonus immédiat d'un enfant (⚡). */
+  private bonusPending(b?: ChildBonus): Pending | null {
+    switch (b?.kind) {
+      case 'pioche':
+        this.say(`⚡ Bonus : pioche ${b.cards}.`);
+        return { type: 'piocher', left: b.cards, needs: [] };
+      case 'regard': {
+        const cards = this.drawMany(b.look);
+        if (!cards.length) return null;
+        this.say(`⚡ Bonus : regarde ${cards.length} carte(s), en garde ${Math.min(b.keep, cards.length)}.`);
+        return { type: 'regard', cards, keep: Math.min(b.keep, cards.length) };
+      }
+      case 'reactive':
+        this.say('⚡ Bonus : réactive un monstre.');
+        return { type: 'reactive', slots: [null] };
+      case 'creer':
+        this.say('⚡ Bonus : crée un monstre.');
+        return { type: 'creer', bonus: true };
+      default:
+        return null;
+    }
+  }
+
+  /** Bonus « regarde N, garde K » : garde ces cartes ; les autres vont au cimetière. */
   keep(ids: number[]): void {
     const p = this.pending;
     if (p?.type !== 'regard') throw new Error('Rien à garder.');
@@ -519,236 +633,84 @@ export class Game {
       throw new Error(`Garde exactement ${p.keep} carte(s).`);
     for (const c of p.cards) (ids.includes(c.id) ? this.hand : this.graveyard).push(c);
     this.say(`Garde ${p.cards.filter((c) => ids.includes(c.id)).map((c) => c.name).join(', ')}.`);
-    this.endTurn();
+    this.next();
   }
 
-  /** Bonus d'un enfant : réactive un monstre grisé. */
+  /** Repos : réactive ce monstre épuisé (il prend une place de réactivation). */
   reactivate(monsterId: number): void {
     const p = this.pending;
     if (p?.type !== 'reactive') throw new Error('Rien à réactiver.');
     const m = this.monster(monsterId);
-    if (!m?.exhausted) throw new Error('Choisis un monstre grisé.');
+    if (!m?.exhausted) throw new Error('Choisis un monstre épuisé.');
+    const at = p.slots.findIndex((f) => f === m.card.family);
+    const slot = at >= 0 ? at : p.slots.indexOf(null);
+    if (slot < 0) throw new Error('Ce monstre n’est pas de la bonne famille.');
+    p.slots.splice(slot, 1);
     m.exhausted = false;
     this.say(`${m.card.name} est de nouveau prêt.`);
-    this.endTurn();
+    if (!p.slots.length || !this.possible(p)) this.next();
   }
 
-  /** Cartes visibles (rivière, dessus du cimetière) qui donnent ce morceau. */
-  visibleWith(need: Material): Card[] {
-    const top = this.graveyard[this.graveyard.length - 1];
-    return [...this.river, ...(top ? [top] : [])].filter((c) => c.back.includes(need));
-  }
-
-  /** Piocher : prend une carte (dessus de la pioche, carte de la rivière, ou dessus du cimetière). */
-  draw(from: DrawFrom, cardId?: number): void {
-    const p = this.pending;
-    if (p?.type !== 'piocher') throw new Error('Rien à piocher.');
-    // Après les N cartes : 1 carte visible qui donne le morceau demandé.
-    const special = p.left === 0 && p.need;
-    if (special) {
-      if (from === 'pioche') throw new Error('Cette carte se prend dans la rivière ou sur le cimetière.');
-      const top = this.graveyard[this.graveyard.length - 1];
-      const target = from === 'cimetiere' ? top : this.river.find((c) => c.id === cardId);
-      if (!target?.back.includes(p.need!)) throw new Error('Cette carte ne donne pas le morceau demandé.');
-    }
-    let card: Card | undefined;
-    if (from === 'pioche') card = this.drawOne();
-    else if (from === 'cimetiere') card = this.graveyard.pop();
-    else {
-      const at = this.river.findIndex((c) => c.id === cardId);
-      if (at < 0) throw new Error('Cette carte n’est pas dans la rivière.');
-      card = this.river.splice(at, 1)[0];
-      this.refillRiver();
-    }
-    if (!card) throw new Error('Il n’y a rien à prendre ici.');
+  /** Après la rivière : prends 1 carte de la rivière (pas celle que tu viens de poser). */
+  take(cardId: number): void {
+    if (this.pending?.type !== 'prendre') throw new Error('Ce n’est pas le moment de prendre une carte.');
+    if (cardId === this.played) throw new Error('Tu ne peux pas reprendre la carte que tu viens de poser.');
+    const at = this.river.findIndex((c) => c.id === cardId);
+    if (at < 0) throw new Error('Cette carte n’est pas dans la rivière.');
+    const [card] = this.river.splice(at, 1);
     this.hand.push(card);
-    if (special) p.need = undefined;
-    else p.left--;
-    this.say(
-      from === 'pioche'
-        ? 'Pioche une carte.'
-        : `Prend ${card.name} ${from === 'riviere' ? 'dans la rivière' : 'sur le cimetière'}.`,
-    );
-    this.endDrawIfDone();
+    this.say(`Prend ${card.name} dans la rivière.`);
+    this.finish();
   }
 
-  /** Termine la pioche quand tout est pris (ou qu'il n'y a plus rien). */
-  private endDrawIfDone() {
-    const p = this.pending;
-    if (p?.type !== 'piocher') return;
-    const nothing = this.deck.length + this.graveyard.length + this.river.length === 0;
-    if (p.left > 0 && !nothing) return;
-    if (p.need && this.visibleWith(p.need).length) return;
-    if (p.rest !== undefined) this.afterRest(p.rest);
-    else this.endTurn();
-  }
-
-  /**
-   * Envoyer : l'équipe part effrayer l'enfant et ne revient pas : ses monstres restent bloqués
-   * sous l'enfant (ils comptent au score). Puis le bonus immédiat de l'enfant (⚡), s'il en a un.
-   */
-  send(childId: number, ids: number[]): void {
-    const why = this.whyNotSend(childId, ids);
-    if (why) throw new Error(why);
-    const p = this.pending as { type: 'envoyer'; monsterId?: number };
-    const team = this.team(ids, p.monsterId);
-    const fear = this.teamFear(ids, p.monsterId);
-    const child = this.kidRiver.splice(
-      this.kidRiver.findIndex((k) => k.id === childId),
-      1,
-    )[0];
-    // Variante : seul le plus effrayant reste sous l'enfant ; les autres reviennent, épuisés.
-    const stays = VARIANT.ramp && !VARIANT.flow ? [...team].sort((a, b) => b.card.fear - a.card.fear || b.card.points - a.card.points).slice(0, 1) : team;
-    child.team = stays.map((m) => m.card);
-    this.tableau = this.tableau.filter((m) => !stays.includes(m));
-    for (const m of team) if (!stays.includes(m)) m.exhausted = true;
-    this.me.children.push(child);
-    this.refillKids();
-    const won = this.powerTrophies(p.monsterId);
-    const lead = p.monsterId === undefined ? '' : ` (avec ${this.monster(p.monsterId)!.card.name})`;
-    this.say(
-      `${team.map((m) => m.card.name).join(' + ')}${lead} ${team.length > 1 ? 'effraient' : 'effraie'} ${child.name} (Frayeur ${fear}) : +${child.points}${won ? `, +${won} 🏆` : ''}. ` +
-        `${team.length > 1 ? 'Ils restent bloqués' : 'Il reste bloqué'} sous l’enfant.`,
-    );
-    this.pending = null;
-    this.startBonus(child.bonus);
-  }
-
-  /** Le bonus immédiat d'un enfant (⚡) : une 2e action dans le tour. */
-  private startBonus(b?: ChildBonus) {
-    switch (b?.kind) {
-      case 'pioche':
-        this.say(`⚡ Bonus : pioche ${b.cards}.`);
-        this.pending = { type: 'piocher', left: b.cards };
-        return this.endDrawIfDone();
-      case 'regard':
-        return this.startRegard(b.look, b.keep, ' (⚡ bonus)');
-      case 'reactive':
-        if (!this.tableau.some((m) => m.exhausted)) return this.endTurn();
-        this.say('⚡ Bonus : réactive un monstre.');
-        this.pending = { type: 'reactive' };
-        return;
-      case 'creer':
-        this.say('⚡ Bonus : crée un monstre.');
-        this.pending = { type: 'creer', bonus: true };
-        return;
-      default:
-        return this.endTurn();
-    }
-  }
-
-  /**
-   * Créer : construit un monstre de la main, payé en sacrifiant
-   * des cartes de la main (`pay` : celles choisies ; sinon le paiement le plus simple).
-   */
-  build(cardId: number, pay?: number[]): void {
-    const p = this.pending;
-    if (p?.type !== 'creer') throw new Error('Choisis d’abord l’action Créer.');
-    const opt = this.buildOptions(p.monsterId).find((o) => o.card.id === cardId);
-    if (!opt) throw new Error('Pas assez de morceaux en main pour ce monstre.');
-    if (pay) {
-      const custom = this.payWith(opt.card, pay, p.monsterId);
-      if (!custom) throw new Error('Ces cartes ne paient pas exactement ce monstre.');
-      opt.payment = custom;
-    }
-    const draws = this.effects(p.monsterId).flatMap((e) => (e.kind === 'buildDraw' ? [e.from] : []));
-    const won = this.powerTrophies(p.monsterId);
-
-    this.use(p.monsterId);
-    this.hand.splice(
-      this.hand.findIndex((c) => c.id === cardId),
-      1,
-    );
-    for (const used of opt.payment.used) {
-      this.hand.splice(
-        this.hand.findIndex((c) => c.id === used.id),
-        1,
-      );
-      this.graveyard.push(used);
-    }
-    // Coût en enfants : ils quittent la partie, leur équipe part en retraite (elle compte toujours).
-    const spent = this.kidsToSpend(opt.card);
-    for (const k of spent) {
-      this.me.children.splice(this.me.children.indexOf(k), 1);
-      this.me.retired.push(...k.team);
-    }
-    this.tableau.push({ card: opt.card, exhausted: false });
-    this.say(
-      `Créé : ${opt.card.name}, en sacrifiant ${opt.payment.used.map((c) => c.name).join(', ') || 'rien'}` +
-        (opt.payment.swapped.length ? ` (${opt.payment.swapped.length} morceau(x) obtenu(s) en transformant 2 cartes)` : '') +
-        (opt.payment.ignored.length ? `, ${opt.payment.ignored.length} matériau(x) ignoré(s)` : '') +
-        (spent.length ? `, en rendant ${spent.map((k) => `${k.name} (${k.points} pt)`).join(', ')} : son équipe part en retraite` : '') +
-        (won ? `, +${won} 🏆.` : '.'),
-    );
-    // Créer, puis pioche 1 (après paiement : le cimetière contient les cartes sacrifiées).
-    for (const from of draws) {
-      const c = from === 'cimetiere' ? this.graveyard.pop() : this.drawOne();
-      if (!c) continue;
-      this.hand.push(c);
-      this.say(`Puis pioche ${c.name} ${from === 'cimetiere' ? 'du cimetière' : 'de la pioche'}.`);
-    }
-    this.endTurn();
-  }
-
-  /** Repos : défausse des cartes pour revenir à la limite de main. */
+  /** Fin de tour : défausse jusqu'à la limite de main. */
   discard(ids: number[]): void {
     const p = this.pending;
     if (p?.type !== 'defausse') throw new Error('Rien à défausser.');
     if (new Set(ids).size !== p.count || ids.some((id) => !this.hand.some((c) => c.id === id)))
       throw new Error(`Défausse exactement ${p.count} carte(s).`);
-    for (let i = this.hand.length - 1; i >= 0; i--)
-      if (ids.includes(this.hand[i].id)) this.graveyard.push(...this.hand.splice(i, 1));
-    this.say(`${p.log}, défausse ${p.count} carte(s).`);
+    for (let i = this.hand.length - 1; i >= 0; i--) if (ids.includes(this.hand[i].id)) this.graveyard.push(...this.hand.splice(i, 1));
+    this.say(`Défausse ${p.count} carte(s).`);
     this.endTurn();
-  }
-
-  /** Nombre de cartes en main. */
-  get handSize(): number {
-    return this.hand.length;
-  }
-
-  private afterRest(log: string) {
-    const excess = this.handSize - BASE.handLimit;
-    if (excess > 0) this.pending = { type: 'defausse', count: excess, log };
-    else {
-      this.say(log + '.');
-      this.endTurn();
-    }
-  }
-
-  /**
-   * Annule Créer ou Envoyer tant que rien n'a été fait (le monstre activé est rendu).
-   * Le bonus « Crée un monstre » d'un enfant, lui, se refuse : le tour se termine.
-   */
-  cancel(): void {
-    const p = this.pending;
-    if (p?.type === 'creer' && p.bonus) return this.endTurn();
-    if (p?.type === 'creer' || p?.type === 'envoyer') {
-      if (p.type === 'envoyer' && p.monsterId !== undefined) this.monster(p.monsterId)!.exhausted = false;
-      this.pending = null;
-    }
   }
 
   // ---------------------------------------------------------------- interne
 
-  /** Activer un monstre le grise jusqu'au repos. */
-  private use(monsterId?: number) {
-    if (VARIANT.flow) return;
-    if (monsterId !== undefined) this.monster(monsterId)!.exhausted = true;
+  /** Fin du tour : s'il manque des cartes dans la rivière (prises par des effets), on décale vers la gauche et on complète par la droite. */
+  private finish() {
+    this.refillRiver();
+    const excess = this.hand.length - BASE.handLimit;
+    if (excess > 0) this.pending = { type: 'defausse', count: excess };
+    else this.endTurn();
   }
 
-  /** Les 🏆 que le pouvoir du monstre activé donne (hors Dormeurs, comptés avec le repos). */
-  private powerTrophies(monsterId?: number): number {
-    let n = 0;
-    for (const e of this.effects(monsterId)) if (e.kind !== 'rest') n += e.trophies ?? 0;
-    return n ? this.takeTrophies(n) : 0;
-  }
-
-  private takeTrophies(n: number): number {
-    const won = Math.min(n, this.trophyPool);
-    this.trophyPool -= won;
-    this.me.trophies += won;
-    return won;
+  private endTurn() {
+    this.played = null;
+    this.steps = [];
+    this.step = 0;
+    this.action = null;
+    this.boost = null;
+    this.usedThisTurn = [];
+    this.todo = [];
+    this.turn++;
+    if (!this.endReason) {
+      const why = this.collectionEnd(this.current);
+      if (why) this.endReason = `${this.players.length > 1 ? `${this.me.name} a` : 'tu as'} effrayé ${why}`;
+      else if (this.kidRiver.length === 0) this.endReason = 'plus aucun enfant à effrayer';
+      if (this.endReason && this.players.length > 1) this.say(`Fin déclenchée : ${this.endReason}. On finit le tour de table.`);
+    }
+    this.current = (this.current + 1) % this.players.length;
+    if (this.current === 0) {
+      if (this.endReason) {
+        this.over = true;
+        this.pending = null;
+        const scores = this.players.map((p, i) => `${p.name} ${this.scoreOf(i)}`).join(', ');
+        this.say(`Fin de partie : ${this.endReason}. Scores : ${scores}.`);
+        return;
+      }
+      this.round++;
+    }
+    this.pending = { type: 'jouer' };
   }
 
   private drawMany(n: number): Card[] {
@@ -782,35 +744,6 @@ export class Game {
 
   private refillKids() {
     while (this.kidRiver.length < BASE.children && this.kids.length) this.kidRiver.push(this.kids.pop()!);
-  }
-
-  private endTurn() {
-    this.pending = null;
-    this.vacIgnore = 0;
-    this.advance();
-  }
-
-  private advance() {
-    this.turn++;
-    if (!this.endReason) {
-      const i = this.current;
-      const why = this.collectionEnd(i);
-      if (why) this.endReason = `${this.players.length > 1 ? `${this.me.name} a` : 'tu as'} effrayé ${why}`;
-      else if (this.kidRiver.length === 0) this.endReason = 'plus aucun enfant à effrayer';
-      else if (this.trophyPool === 0) this.endReason = 'la réserve de 🏆 est vide';
-      if (this.endReason && this.players.length > 1)
-        this.say(`Fin déclenchée : ${this.endReason}. On finit le tour de table.`);
-    }
-    this.current = (this.current + 1) % this.players.length;
-    if (this.current === 0) {
-      if (this.endReason) {
-        this.over = true;
-        const scores = this.players.map((p, i) => `${p.name} ${this.scoreOf(i)}`).join(', ');
-        this.say(`Fin de partie : ${this.endReason}. Scores : ${scores}.`);
-        return;
-      }
-      this.round++;
-    }
   }
 
   private say(msg: string) {

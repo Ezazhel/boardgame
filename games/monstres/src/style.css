@@ -196,6 +196,13 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
 .mc-pcs .pc-badge { width: 1.7em; height: 1.6em; }
 .mc-pcs .pc-badge > span { position: absolute; right: -0.1em; bottom: -0.15em; }
 .mc-pcs .pc-badge > span svg { width: 1em; height: 1em; }
+/* Pastille de famille (réactive un monstre de cette famille) : petit carré de la famille, icône blanche. */
+.mc-pcs .fam-badge { display: flex; align-items: center; justify-content: center; width: 0.95em; height: 0.95em; border-radius: 0.2em; border: 0.07em solid #fff; background: var(--fam); }
+.mc-pcs .fam-badge svg { width: 0.72em; height: 0.72em; }
+/* +1 Frayeur par monstre de cette famille : le losange +1 en pastille sur le carré de famille. */
+.mc-pcs .pc-each > .pc-fear { right: -0.5em; bottom: -0.45em; width: 1.35em; height: 1.35em; }
+.mc-pcs .pc-each > .pc-fear::before { width: 0.98em; height: 0.98em; }
+.mc-pcs .pc-each > .pc-fear b { font-size: 0.5em; }
 .mc-pcs .pc-fear { position: relative; flex: none; width: 1.75em; height: 1.75em; display: flex; align-items: center; justify-content: center; }
 .mc-pcs .pc-fear::before {
   content: ''; position: absolute; width: 1.2em; height: 1.2em; box-sizing: border-box; transform: rotate(45deg); border-radius: 0.18em;
@@ -214,7 +221,8 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
 
 /* ---------------------------------------------------------------- carte enfant (7 × 5) */
 .cc {
-  width: var(--w); height: calc(var(--w) / 1.4); font-size: calc(var(--w) / 30); flex: none; box-sizing: border-box;
+  /* Mini-euro, à l'horizontale : 68 × 44 mm. */
+  width: var(--w); height: calc(var(--w) * 44 / 68); font-size: calc(var(--w) / 28); flex: none; box-sizing: border-box;
   border-radius: 0.9em; background: var(--paper); color: var(--ink); display: flex; overflow: hidden;
   box-shadow: 0 0.4em 1em rgba(0, 0, 0, 0.35); transition: transform 0.1s;
 }
@@ -273,8 +281,8 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
 body.pnp { background: #fff; margin: 0; min-height: 0; padding: 0; }
 .pnp .mc, .pnp .cc { box-shadow: none; border-radius: 0; transition: none; }
 .pnp-page { width: 210mm; height: 297mm; box-sizing: border-box; display: flex; align-items: center; justify-content: center; break-after: page; overflow: hidden; }
-.pnp-grid { position: relative; width: 189mm; height: 264mm; display: grid; grid-template-columns: repeat(3, 63mm); grid-template-rows: repeat(3, 88mm); }
-.pnp-slot { width: 63mm; height: 88mm; overflow: hidden; position: relative; outline: 0.1mm solid rgba(0, 0, 0, 0.15); }
+.pnp-grid { position: relative; display: grid; }
+.pnp-slot { overflow: hidden; position: relative; outline: 0.1mm solid rgba(0, 0, 0, 0.15); }
 .pnp-rot { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); }
 .cut { position: absolute; background: #000; }
 .cut.v { width: 0.15mm; height: 6mm; margin-left: -0.075mm; }
