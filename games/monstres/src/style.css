@@ -160,9 +160,6 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
 .kind-capricieux { --kc: var(--capricieux); }
 .kind-vandale { --kc: var(--vandale); }
 
-  flex: none; display: inline-flex; align-items: center; gap: 0.3em; padding: 0.3em 0.6em 0.3em 0.45em; border-radius: 2em;
-  background: var(--ink); color: var(--paper);
-}
 
 /* ---------------------------------------------------------------- carte monstre (25 × 35 em, ratio poker) */
 .fam-rond { --pastel: #e3ecdb; }
