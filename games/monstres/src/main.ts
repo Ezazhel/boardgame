@@ -405,7 +405,7 @@ function renderGame(g: Game) {
   <div class="table">
   <main class="board">
   <section class="row-kids">
-    <div class="label">Enfants pas sages <small>· sous son nom : la famille dont il a peur, puis la Frayeur à atteindre</small></div>
+    <div class="label">Enfants pas sages <small>· à gauche : la Frayeur à atteindre, puis la famille dont il a peur</small></div>
     <div class="line">${kids}<div class="pile">${g.kids.length} enfants<br>dans la pile</div></div>
   </section>
 

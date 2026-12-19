@@ -12,12 +12,6 @@ import { FAMILY_ACTION_NAME, KIND_NAME, bonusText, effectText } from './text.ts'
 const sortMats = <T extends string>(list: T[]) =>
   [...list].sort((a, b) => MAT_ORDER.indexOf(a as never) - MAT_ORDER.indexOf(b as never));
 
-/** Badge de Frayeur : fantôme + chiffre, le même sur les monstres et les enfants. */
-export const fearPill = (n: number, title: string) =>
-  `<span class="fearpill" title="${title}">${ICONS.fear}<b>${n}</b></span>`;
-
-/** Losange des points de fin de partie. */
-export const diamond = (n: number) => `<span class="diamond" title="Points en fin de partie"><b>${n}</b></span>`;
 
 export interface CardOpts {
   /** Largeur en pixels. */
@@ -138,21 +132,21 @@ export function childCard(k: Child, o: CardOpts = {}): string {
   return `<div class="cc kind-${k.kind} ${o.cls ?? ''}" style="--w:${o.w ?? 236}px" data-zoom="c">
     <div class="cc-band"><span>${KIND_NAME[k.kind]}</span></div>
     <div class="cc-body">
-      <div class="cc-head">
-        <div class="cc-title"><div class="cc-name">${name}</div><div class="cc-city">${city ?? ''}</div></div>
-        <div class="cc-need">
+      <div class="cc-main">
+        <div class="cc-left" title="Pour l’effrayer : la Frayeur de l’équipe${k.phobia ? `, et un ${FAM_LABEL[k.phobia]}` : ''}">
+          <div class="cc-fear" title="Frayeur que doit atteindre l’équipe"><b>${k.fear}</b></div>
           ${k.phobia ? `<span class="phobia" title="A peur des ${FAM_LABEL[k.phobia]}s : il en faut un dans l’équipe">${famToken(k.phobia)}</span>` : ''}
-          ${fearPill(k.fear, 'Frayeur que doit atteindre l’équipe')}
+        </div>
+        <div class="cc-mid">
+          <div class="cc-title"><div class="cc-name">${name}</div><div class="cc-city">${city ?? ''}</div></div>
+          <div class="cc-art"></div>
         </div>
       </div>
-      <div class="cc-art"></div>
       <div class="cc-foot">
         <div class="cc-bonus" ${k.bonus ? `title="Bonus immédiat, quand tu l’effraies : ${bonusText(k.bonus)}"` : ''}>
           ${k.bonus ? `${ICONS.bolt}<b>:</b>${formatEffect(bonusTemplate(k.bonus))}` : ''}
         </div>
-        <div class="cc-right">
-          ${diamond(k.points)}
-        </div>
+        <div class="cc-pts" title="Points en fin de partie"><b>${k.points}</b></div>
       </div>
     </div>
   </div>`;

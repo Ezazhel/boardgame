@@ -142,8 +142,8 @@ document.getElementById('app')!.innerHTML = `
     </ol>
     ${childCard(sampleKid, { w: 170 })}
     <ol>
-      <li>Sous son nom : la <b>famille dont il a peur</b> (l’équipe doit en compter un), puis la <b>Frayeur à atteindre</b>.</li>
-      <li>Sa <b>sorte</b>, dans le bandeau du haut (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}) ; ses <b>points</b>, dans le losange en bas ; et parfois un <b>bonus ⚡</b>.</li>
+      <li>Colonne de gauche, comme le coût d’un monstre : la <b>Frayeur à atteindre</b> (losange noir), puis la <b>famille dont il a peur</b> (l’équipe doit en compter un).</li>
+      <li>Sa <b>sorte</b>, dans le bandeau du haut (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}) ; ses <b>points</b>, dans l’hexagone doré en bas ; et parfois un <b>bonus ⚡</b>.</li>
     </ol>
   </div>
 </section>

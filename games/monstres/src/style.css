@@ -160,15 +160,9 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
 .kind-capricieux { --kc: var(--capricieux); }
 .kind-vandale { --kc: var(--vandale); }
 
-.fearpill {
   flex: none; display: inline-flex; align-items: center; gap: 0.3em; padding: 0.3em 0.6em 0.3em 0.45em; border-radius: 2em;
   background: var(--ink); color: var(--paper);
 }
-.fearpill .ico { width: 1.25em; height: 1.25em; }
-.fearpill b { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.6em; line-height: 1; }
-.diamond { width: 2.4em; height: 2.4em; flex: none; display: inline-flex; align-items: center; justify-content: center; position: relative; }
-.diamond::before { content: ''; position: absolute; inset: 0.32em; transform: rotate(45deg); background: var(--ink); border-radius: 0.25em; }
-.diamond b { position: relative; color: var(--paper); font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.1em; }
 
 /* ---------------------------------------------------------------- carte monstre (25 × 35 em, ratio poker) */
 .fam-rond { --pastel: #e3ecdb; }
@@ -268,21 +262,30 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
 .cc-band { flex: none; height: 2.2em; background: var(--kc); color: white; display: flex; align-items: center; justify-content: center; }
 .cc-band span { font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; font-size: 1em; }
 .cc-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0.6em 0.7em 0.5em; gap: 0.5em; }
-.cc-head { display: flex; flex-direction: column; align-items: stretch; gap: 0.5em; }
+.cc-main { flex: 1; min-height: 0; display: flex; gap: 0.5em; }
+.cc-left {
+  flex: none; width: 3.4em; box-sizing: border-box; border-radius: 0.7em; background: rgba(255, 255, 255, 0.7);
+  display: flex; flex-direction: column; align-items: center; gap: 0.4em; padding: 0.3em 0 0.5em; align-self: flex-start;
+}
+.cc-fear { width: 3.3em; height: 3.3em; position: relative; display: flex; align-items: center; justify-content: center; }
+.cc-fear::before {
+  content: ''; position: absolute; width: 2.35em; height: 2.35em; box-sizing: border-box; transform: rotate(45deg); border-radius: 0.35em;
+  background: var(--ink); border: 0.18em solid #fff; box-shadow: 0 0.1em 0.25em rgba(0, 0, 0, 0.3);
+}
+.cc-fear b { position: relative; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.4em; line-height: 1; color: #fff; }
+.cc-left .tok.fam { width: 2.4em; height: 2.4em; font-size: 1em; }
+.cc-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.4em; }
 .cc-title { min-width: 0; }
-.cc-name { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.7em; line-height: 1; }
-.cc-city { font-size: 0.95em; color: var(--muted-ink); }
-.cc-need { flex: none; display: flex; align-items: center; justify-content: center; gap: 0.5em; }
-.cc-need .tok.fam { width: 2em; height: 2em; font-size: 1.1em; }
-.cc-need .fearpill b { font-size: 1.7em; }
+.cc-name { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.5em; line-height: 1; overflow-wrap: anywhere; }
+.cc-city { font-size: 0.85em; color: var(--muted-ink); }
 .cc-art { flex: 1; min-height: 0; border-radius: 0.6em; background: color-mix(in srgb, var(--kc) 12%, transparent); }
 .cc-foot { display: flex; justify-content: space-between; align-items: center; gap: 0.6em; min-height: 2.6em; }
 .cc-bonus { display: flex; align-items: center; gap: 0.3em; font-weight: 700; --ico-fill: white; }
 .cc-bonus .ico { width: 1.6em; height: 1.6em; }
 .cc-bonus .ico.bolt { width: 1.5em; height: 1.5em; }
-.cc-right { display: flex; align-items: center; gap: 0.5em; }
-.cc .diamond { width: 2.6em; height: 2.6em; }
-.cc .diamond b { font-size: 1.25em; }
+.cc-pts { flex: none; position: relative; width: 2.9em; height: 2.55em; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); background: #fff; display: flex; align-items: center; justify-content: center; }
+.cc-pts::before { content: ''; position: absolute; inset: 0.2em; clip-path: inherit; background: var(--gold, #f2c14e); }
+.cc-pts b { position: relative; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.35em; line-height: 1; color: var(--ink); }
 
 /* ---------------------------------------------------------------- zoom au survol */
 .zoom { position: fixed; top: 80px; right: 24px; z-index: 20; pointer-events: none; opacity: 0; transition: opacity 0.12s; }
