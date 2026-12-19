@@ -6,7 +6,7 @@ import { CHILD_KINDS, FAMILIES, MATERIALS } from './types.ts';
 const Pi = (cards: number, plus?: Material): Effect => (plus ? { kind: 'piocher', cards, plus } : { kind: 'piocher', cards });
 /** Goule : un symbole de famille pour la phobie de l'enfant. */
 const Y = (symbol: Family): Effect => ({ kind: 'envoyer', fear: 0, symbol });
-/** Goule (passif) : +1 Frayeur par monstre de cette famille dans l'équipe. */
+/** Goule (passif) : les monstres de cette famille ont +1 Frayeur quand ils effraient, que la Goule soit dans l'équipe ou non. */
 const Ea = (each: Family): Effect => ({ kind: 'envoyer', fear: 0, each });
 const S = (from: Material | '*', to: Material | '*'): Effect => ({ kind: 'substitute', from, to });
 /** Golem ou Charognard activé : gagne 1 morceau pour cette création ('*' : au choix). */

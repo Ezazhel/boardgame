@@ -340,6 +340,16 @@ describe('partie', () => {
     expect(g.tableau.map((m) => m.card.id)).toEqual([golem.id, t1.id, t2.id]);
   });
 
+  it('Goule ∞ : les monstres de sa famille ont +1 Frayeur, même quand elle n’est pas dans l’équipe', () => {
+    const goule = card('triangle', { kind: 'envoyer', fear: 0, each: 'rond', passive: true });
+    const r1 = card('rond', undefined, { fear: 1 });
+    const r2 = card('rond', undefined, { fear: 1 });
+    const c1 = card('carre', undefined, { fear: 1 });
+    const g = setup({ river: [card('croix'), card('carre'), card('rond', undefined, { back: ['pied'] })], hand: [card('rond')], tableau: [goule, r1, r2, c1] });
+    g.scare();
+    expect(g.teamFear([r1.id, r2.id, c1.id])).toBe(5);
+  });
+
   it('Effrayer au lieu de poser : la rivière ne bouge pas, l’équipe s’épuise, puis le tour s’arrête', () => {
     const a = card('triangle', undefined, { fear: 2 });
     const b = card('rond', { kind: 'piocher', cards: 1 }, { fear: 1 });

@@ -34,7 +34,7 @@ export type Effect = EffectCore & { passive?: boolean };
 type EffectCore =
   /** Pioche : +`cards` carte(s) ; avec `plus`, plutôt 1 carte visible (rivière, dessus du cimetière) qui donne ce morceau. */
   | { kind: 'piocher'; cards: number; plus?: Material }
-  /** Effrayer : +Frayeur, un symbole de famille (pour la phobie), ou +1 Frayeur par monstre de la famille `each` dans l'équipe. */
+  /** Effrayer : +Frayeur, un symbole de famille (pour la phobie), ou +1 Frayeur à chaque monstre de la famille `each` de l'équipe (passif : la Goule n'a pas à y être). */
   | { kind: 'envoyer'; fear: number; symbol?: Family; each?: Family }
   /**
    * Créer — convertisseur : 1 carte qui donne `from` ('*' : n'importe quelle carte) paie 1 morceau `to` ('*' : au choix).

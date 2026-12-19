@@ -35,7 +35,7 @@ const TEMPLATES: Record<string, string> = {
   'w-any': 'Réactive un monstre épuisé, au choix.',
   's': 'À chaque Créer : 1 carte qui donne ce morceau paie n’importe quel morceau. Une fois par création.',
   's-any': 'À chaque Créer : n’importe quelle carte paie n’importe quel morceau. Une fois par création.',
-  'each': 'Quand il est dans l’équipe qui effraie : +1 Frayeur par monstre de cette famille dans l’équipe.',
+  'each': 'Tes monstres de cette famille ont +1 Frayeur quand ils effraient (la Goule n’a pas besoin d’être dans l’équipe).',
   'bd': 'Après chaque création, pioche 1 carte.',
   'aucun': 'Pas d’effet, mais +1 Frayeur (déjà comptée dans le losange).',
 };

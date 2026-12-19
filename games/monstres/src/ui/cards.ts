@@ -40,7 +40,7 @@ const mat = (m: Material | '*'): CostSlot => (m === '*' ? 'any' : m);
 /** Réactive un monstre : l'icône « prêt », avec la famille en pastille (même schéma que la carte au morceau précis). */
 const readyFor = (f?: Family): Piece =>
   f ? { html: `<span class="pc pc-badge">${CARD_SVG.ready}<span>${FAM_SVG_BADGE(f)}</span></span>`, icon: true } : ic(CARD_SVG.ready);
-/** +1 Frayeur par monstre de cette famille : la famille, avec le losange +1 en pastille. */
+/** Les monstres de cette famille ont +1 Frayeur : la famille, avec le losange +1 en pastille. */
 const fearEach = (f: Family): Piece => ({ html: `<span class="pc pc-badge pc-each">${FAM_OUT_SVG[f]}<span class="pc-fear"><b>+1</b></span></span>`, icon: true });
 /** Pastille de famille : le carré plein de la famille, son icône en blanc. */
 const FAM_SVG_BADGE = (f: Family) => `<i class="fam-badge fam-${f}">${FAM_SVG[f]}</i>`;

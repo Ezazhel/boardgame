@@ -26,7 +26,7 @@ function coreText(e: Effect): string {
       return `Effrayer : ${[
         e.fear && `+${e.fear} Frayeur`,
         e.symbol && `l’équipe compte un ${FAM_GLYPH[e.symbol]} ${FAM_LABEL[e.symbol]} de plus`,
-        e.each && `+1 Frayeur par ${FAM_GLYPH[e.each]} ${FAM_LABEL[e.each]} de l’équipe`,
+        e.each && `tes ${FAM_GLYPH[e.each]} ${FAM_LABEL[e.each]}s ont +1 Frayeur`,
       ]
         .filter(Boolean)
         .join(', ')}`;
