@@ -42,7 +42,7 @@ Courbe lissée autour de 2-3 : Frayeur à atteindre 1 / 2 / 3 / 4 = 4 / 12 / 12 
 
 **Tour de jeu** (façon Impulse) : la rivière de monstres est une **file d'actions commune**. Chaque carte donne l'action de sa famille.
 
-1. **Pose une carte** de ta main **à droite** de la rivière (elle a alors 4 cartes). Ou **repos simple** : tous tes monstres redeviennent prêts, et tu pioches 2 cartes (chacune sur la pioche ou le dessus du cimetière).
+1. **Un choix parmi trois** : **pose une carte** de ta main **à droite** de la rivière (elle a alors 4 cartes), et la suite du tour ; ou **repos simple** : tous tes monstres redeviennent prêts, et tu pioches 2 cartes (chacune sur la pioche ou le dessus du cimetière) ; ou **effrayer** : une équipe de monstres prêts effraie un enfant et s'épuise, sans rien poser (la rivière ne bouge pas, on n'offre pas de Goule aux autres). Repos et Effrayer arrêtent le tour là.
 2. **La rangée** : fais l'action de base de chaque carte, **de gauche à droite** (avec tes passifs ∞).
 3. **Tes monstres**, posés en ligne dans l'ordre où tu les as créés : de gauche à droite, active chacun (l'action de sa famille avec son effet) ou passe, quelle que soit la rangée. Chaque monstre ne sert **qu'une fois par tour** : activé, ou dans une équipe qui effraie. Activer n'épuise pas ; seuls les monstres qui **effraient** sont épuisés, jusqu'à ce qu'on les réactive (Repos).
 4. **Fin du tour** : la carte **la plus à gauche** de la rivière va au cimetière (elle revient à 3, et tourne comme un tapis roulant). S'il en manque (prises par des effets), on complète par la droite depuis la pioche. Si les 3 cartes sont toutes de la même famille, ou donnent toutes le même morceau, elles partent toutes au cimetière et on en retourne 3 nouvelles.
@@ -52,15 +52,16 @@ Le **bonus ⚡** d'un enfant se fait tout de suite, avant la suite (et avant tes
 
 | Action | Famille | Action de base (rangée) | Monstre activé |
 |---|---|---|---|
-| Pioche | ● Charognard | 1 carte (dessus de la pioche ou du cimetière) | 1 carte, ou 1 carte visible (rivière, dessus du cimetière) qui donne un morceau précis ; 3 Charognards **gagnent 1 morceau** et créent (comme un Golem) |
-| Créer | ■ Golem | un monstre de ta main, payé en sacrifiant d'autres cartes de ta main (2 cartes quelconques = 1 morceau manquant) | crée encore un monstre, avec **1 morceau gagné** (précis à 1-2, au choix à 3-4) qui ne sert qu'à cette création ; un morceau précis paie aussi un joker |
+| Pioche | ● Charognard | 1 carte (dessus de la pioche ou du cimetière) | 1 carte, ou 1 carte visible (rivière, dessus du cimetière) qui donne un morceau précis  ; 3 Charognards ont un passif ∞ **gagner 1 morceau** (comme les Golems) |
+| Créer | ■ Golem | un monstre de ta main, payé en sacrifiant d'autres cartes de ta main (2 cartes quelconques = 1 morceau manquant) | passif ∞ **gagner 1 morceau** à chaque création (précis à 1-2, au choix à 3-4 ; une réduction permanente, une fois par création) ; un morceau précis paie aussi un joker |
 | Effrayer | ▲ Goule | des monstres prêts effraient un enfant (Frayeur + famille dont il a peur) ; ils sont **épuisés** (ils ne restent pas sous l'enfant) | effraie encore, avec +Frayeur ou un symbole de famille ; la Goule ne part pas |
 | Repos | ✚ Dormeur | réactive 1 monstre | réactive un autre monstre (d'une famille, ou n'importe lequel), ou 1 carte |
 
 - **Actifs, passifs et sans effet** : la plupart des monstres ont un effet **actif** (on l'active, une fois par tour). 30 % ont un **passif ∞** (6 par famille, sur des cartes à 2 et 3), qui ne s'active pas :
   - 18 **convertisseurs** (façon Gizmos) : à **chaque Créer**, quelle que soit leur famille, 1 carte qui donne ce morceau (coût 2), ou n'importe quelle carte (coût 3), paie **1 morceau au choix**. Chaque convertisseur sert **une fois par création** ; on peut en cumuler plusieurs ;
   - 4 Goules : **+1 Frayeur par monstre de cette famille** dans l'équipe ;
-  - 2 Golems : **après chaque création, pioche 1 carte**.
+  - 2 Golems : **après chaque création, pioche 1 carte** ;
+  - 14 « gagner 1 morceau » (Golems et 3 Charognards) : à **chaque Créer**, 1 morceau gratuit (une fois par création).
 - **Sans effet** : 3 monstres par famille (coût 2, 3 et 4) n'ont pas d'effet mais sont **costauds : +1 Frayeur**. Ils ne s'activent pas, ils effraient.
 - Coût faible, effet faible : précis à 1-2, plus large à 3-4. **Un effet ne pioche jamais plus d'une carte** (on pioche plus en ayant plusieurs monstres).
 - **Fin** (façon Zenith) quand un joueur a effrayé **3 enfants d'une même sorte** ou **un de chaque sorte**, ou que la pile d'enfants est vide.

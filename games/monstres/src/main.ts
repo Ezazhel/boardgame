@@ -2,10 +2,13 @@ import { botTurn, PERSONA_NAME, PERSONAS, type Persona } from './engine/bot.ts';
 import './style.css';
 import { apply, type Command } from './engine/commands.ts';
 import { BASE, COLLECTION, Game, SETUP, familyCounts, setsOf } from './engine/game.ts';
-import { CHILD_KINDS, FAMILIES, FAMILY_ACTION, effectAction, type Card, type Child, type Monster } from './engine/types.ts';
+import { CHILD_KINDS, FAMILIES, FAMILY_ACTION, effectAction, type Card, type Child, type Family, type Monster } from './engine/types.ts';
 import { Net, newRoomCode, type Seat } from './net.ts';
 import { childCard, deckBack, monsterCard } from './ui/cards.ts';
-import { FAM_GLYPH, FAM_LABEL, MAT_LABEL } from './ui/effects.ts';
+import { FAM_LABEL, MAT_LABEL } from './ui/effects.ts';
+import { FAM_SVG } from './ui/cardSvg.ts';
+/** Petite icône de famille dans le texte. */
+const famIco = (f: Family) => `<i class="fam-ico fam-${f}" title="${FAM_LABEL[f]}">${FAM_SVG[f]}</i>`;
 import { ACTION_NAME, KIND_ICON, KIND_NAME } from './ui/text.ts';
 
 const app = document.getElementById('app')!;
@@ -88,16 +91,17 @@ function banner1(g: Game, p: Game['pending']): { text: string; buttons: string }
   if (!p) return { text: '', buttons: '' };
   switch (p.type) {
     case 'jouer': {
-      if (!g.hand.length) return { text: 'Main vide : repos simple.', buttons: `<button class="primary" data-act="pass">Repos simple</button>` };
+      const scareBtn = g.canScare() ? `<button data-act="scare">Effrayer</button>` : '';
+      if (!g.hand.length) return { text: 'Main vide : repos simple, ou effrayer.', buttons: `<button class="primary" data-act="pass">Repos simple</button>${scareBtn}` };
       const chosen = [...selected].find((id) => g.hand.some((c) => c.id === id));
       const card = chosen === undefined ? undefined : g.hand.find((c) => c.id === chosen);
       return {
         text: card
           ? `Poser <b>${card.name}</b> (${ACTION_NAME[FAMILY_ACTION[card.family]]}) à droite de la rivière ?`
-          : 'À toi : clique une carte de ta main à poser à droite de la rivière. Ou <b>repos simple</b> : tous tes monstres redeviennent prêts, et tu pioches 2 cartes (pioche ou cimetière).',
+          : 'À toi, trois choix : <b>pose une carte</b> de ta main à droite de la rivière (clique-la) ; <b>repos simple</b> : tous tes monstres redeviennent prêts, et tu pioches 2 cartes ; ou <b>effrayer</b> un enfant, sans rien poser.',
         buttons: card
           ? `<button class="primary" data-act="place">Poser à droite ▶</button><button class="ghost" data-act="unpick">Annuler</button>`
-          : `<button data-act="pass">Repos simple (tout réactiver, pioche 2)</button>`,
+          : `<button data-act="pass">Repos simple (tout réactiver, pioche 2)</button>${scareBtn}`,
       };
     }
     case 'monstre': {
@@ -122,7 +126,7 @@ function banner1(g: Game, p: Game['pending']): { text: string; buttons: string }
         buttons: `<button class="primary" data-act="keep" ${selected.size === p.keep ? '' : 'disabled'}>Garder</button>`,
       };
     case 'reactive': {
-      const slots = p.slots.map((f) => (f ? `un ${FAM_GLYPH[f]} ${FAM_LABEL[f]}` : 'n’importe lequel')).join(', ');
+      const slots = p.slots.map((f) => (f ? `un ${famIco(f)} ${FAM_LABEL[f]}` : 'n’importe lequel')).join(', ');
       return { text: `${where}Réactive : clique un monstre épuisé en surbrillance (${slots}).`, buttons: skip() };
     }
     case 'defausse':
@@ -150,7 +154,7 @@ function banner1(g: Game, p: Game['pending']): { text: string; buttons: string }
       const swap = pay?.swapped.length ? ` (${pay.swapped.length} morceau(x) payé(s) par 2 cartes)` : '';
       return {
         text: `Créer ${target.name} : clique les cartes de ta main à sacrifier — ${pay ? `le compte est bon${swap}` : 'ça ne paie pas exactement le coût'}.${
-          target.famCost ? ` Il faut aussi sacrifier une carte <b>${FAM_GLYPH[target.famCost]} ${FAM_LABEL[target.famCost]}</b>.` : ''
+          target.famCost ? ` Il faut aussi sacrifier une carte <b>${famIco(target.famCost)} ${FAM_LABEL[target.famCost]}</b>.` : ''
         }`,
         buttons: `<button class="primary" data-act="confirm" ${pay ? '' : 'disabled'}>Créer ${target.name}</button><button class="ghost" data-act="unbuild">Autre monstre</button>${skip()}`,
       };
@@ -170,7 +174,7 @@ function sidebar(g: Game): string {
         <span class="pl-name">${turn ? '▶ ' : ''}${p.name}${i === seat ? ' (toi)' : ''}${net ? `<i class="dot ${here ? 'on' : 'off'}" title="${here ? 'connecté' : 'absent'}"></i>` : ''}</span>
         <span class="pl-stats"><span>Score <b>${g.scoreOf(i)}</b></span><span title="Enfants effrayés par sorte">🧒 ${kidsLine(p.children)}</span></span>
         <span class="pl-stats"><span>${p.tableau.length} monstre(s), ${ready} prêt(s)</span><span>${p.hand.length} en main</span></span>
-        <span class="pl-fams">${p.tableau.map((m) => `<i class="${m.exhausted ? 'tired' : ''}">${FAM_GLYPH[m.card.family]}</i>`).join('')}</span>
+        <span class="pl-fams">${p.tableau.map((m) => `<i class="fam-ico fam-${m.card.family} ${m.exhausted ? 'tired' : ''}">${FAM_SVG[m.card.family]}</i>`).join('')}</span>
         ${here ? '' : '<span class="pl-away">absent — sa place est gardée</span>'}
       </button>`;
     })
@@ -243,7 +247,7 @@ function endDialog(g: Game): string {
     const p = g.players[i];
     return `<table class="breakdown">${p.children
       .map((k) => `<tr><td>${KIND_ICON[k.kind]} ${k.name}</td><td>Frayeur ${k.fear}${k.phobia ? ` · peur des ${FAM_LABEL[k.phobia]}s` : ''}</td><td><b>${k.points}</b></td></tr>`)
-      .join('')}<tr><td>Collection</td><td>${familyCounts(g.monstersOf(i)).map((n, f) => `${FAM_GLYPH[FAMILIES[f]]}${n}`).join(' ')} · ${setsOf(g.monstersOf(i))} série(s)</td><td><b>${g.collectionOf(i)}</b></td></tr>
+      .join('')}<tr><td>Collection</td><td>${familyCounts(g.monstersOf(i)).map((n, f) => `${famIco(FAMILIES[f])}${n}`).join(' ')} · ${setsOf(g.monstersOf(i))} série(s)</td><td><b>${g.collectionOf(i)}</b></td></tr>
 </table>`;
   };
   return `<div class="overlay"><div class="dialog">
@@ -261,7 +265,7 @@ function endDialog(g: Game): string {
 const rules = () => `<ul>
   <li>Tu diriges une agence de monstres cousus main. But : <b>effrayer les enfants pas sages</b>.</li>
   <li>Mise en place : <b>${SETUP.hand} cartes</b> en main, aucun monstre. La <b>rivière</b> (${BASE.river} cartes) est une file d’actions commune : chaque carte donne l’action de sa famille — <b>● Pioche</b>, <b>■ Créer</b>, <b>▲ Effrayer</b>, <b>✚ Repos</b>.</li>
-  <li>À ton tour, <b>pose une carte</b> de ta main <b>à droite</b> de la rivière. Ou <b>repos simple</b> : tous tes monstres redeviennent prêts, et tu pioches 2 cartes (pioche ou dessus du cimetière).</li>
+  <li>À ton tour, trois choix : <b>pose une carte</b> de ta main <b>à droite</b> de la rivière ; ou <b>repos simple</b> : tous tes monstres redeviennent prêts, et tu pioches 2 cartes (pioche ou dessus du cimetière) ; ou <b>effrayer</b> un enfant, sans rien poser (l’équipe s’épuise).</li>
   <li>1. <b>La rangée</b> : fais l’action de base de chaque carte, <b>de gauche à droite</b>. 2. <b>Tes monstres</b>, posés en ligne : de gauche à droite, active chacun (l’action de sa famille avec son effet) ou passe. Chaque monstre ne sert <b>qu’une fois par tour</b> : activé, ou dans une équipe qui effraie. Un <b>passif ∞</b> ne s’active pas : son effet s’ajoute à chaque fois. Un monstre <b>sans effet</b> ne s’active pas, mais il a +1 Frayeur.</li>
   <li><b>Pioche</b> : ${BASE.drawCards} carte (dessus de la pioche ou du cimetière). ● Charognard : +1 carte, ou 1 carte visible de la rivière (ou du cimetière) qui donne le morceau en pastille.</li>
   <li><b>Créer</b> : un monstre de ta main, payé en sacrifiant d’autres cartes de ta main. <b>2 cartes quelconques</b> valent 1 morceau qui te manque. Un symbole de famille dans le coût : sacrifie aussi une carte de cette famille. <b>Convertisseurs ∞</b> (toutes familles) : à chaque création, chacun fait payer 1 morceau au choix à 1 carte (qui donne son morceau, ou n’importe laquelle), une fois par création.</li>
@@ -699,6 +703,9 @@ app.addEventListener('click', (ev) => {
       case 'place':
         dispatch({ t: 'play', id: [...selected][0] });
         selected = new Set();
+        break;
+      case 'scare':
+        dispatch({ t: 'scare' });
         break;
       case 'pass':
         dispatch({ t: 'pass' });

@@ -42,11 +42,11 @@ describe('deck', () => {
     }
   });
 
-  it('30 % de passifs ∞ : 6 par famille, sur des cartes à 2 ou 3, jamais celles qui demandent une famille', () => {
+  it('passifs ∞ (hors gain de morceau) : 6 par famille, sur des cartes à 2 ou 3, jamais celles qui demandent une famille', () => {
     const deck = buildDeck();
-    expect(deck.filter((c) => c.effect.passive)).toHaveLength(24);
+    expect(deck.filter((c) => c.effect.passive && c.effect.kind !== 'gain')).toHaveLength(24);
     for (const f of ['rond', 'triangle', 'carre', 'croix']) {
-      const of = deck.filter((c) => c.family === f && c.effect.passive);
+      const of = deck.filter((c) => c.family === f && c.effect.passive && c.effect.kind !== 'gain');
       expect(of, f).toHaveLength(6);
       expect(of.filter((c) => c.cost.length === 2), f).toHaveLength(4);
       for (const c of of) expect(c.famCost, c.name).toBeUndefined();
@@ -322,18 +322,37 @@ describe('partie', () => {
     expect(g.tableau.map((m) => m.card.id)).toContain(target.id);
   });
 
-  it('Créer : un Golem activé crée encore un monstre, avec 1 morceau gagné ; le nouveau monstre arrive à droite', () => {
-    const golem = card('carre', { kind: 'gain', material: 'tete' });
-    const target = card('triangle', undefined, { cost: ['corps', 'tete'], back: ['pied'] });
-    const pay = card('rond', undefined, { cost: ['main'], back: ['corps'] });
-    const played = card('croix');
-    const g = setup({ river: [card('croix'), card('triangle'), card('rond', undefined, { back: ['main'] })], hand: [target, pay, played], tableau: [golem] });
+  it('Créer : un Golem ∞ fait gagner son morceau à chaque création, même la 2e du tour', () => {
+    const golem = card('carre', { kind: 'gain', material: 'tete', passive: true });
+    const t1 = card('triangle', undefined, { cost: ['corps', 'tete'], back: ['pied'] });
+    const t2 = card('triangle', undefined, { cost: ['corps', 'tete'], back: ['pied'] });
+    const p1 = card('rond', undefined, { cost: ['main'], back: ['corps'] });
+    const p2 = card('rond', undefined, { cost: ['main'], back: ['corps'] });
+    const played = card('carre', undefined, { back: ['main'] });
+    const g = setup({ river: [card('croix'), card('carre'), card('rond', undefined, { back: ['pied'] })], hand: [t1, t2, p1, p2, played], tableau: [golem] });
+    const pt = (): string | undefined => g.pending?.type;
     g.play(played.id);
-    while (g.pending?.type !== 'monstre') g.pending?.type === 'piocher' ? g.draw('pioche') : g.skip();
-    g.activate(golem.id);
-    expect(g.pending?.type).toBe('creer');
-    g.build(target.id, [pay.id]);
-    expect(g.tableau.map((m) => m.card.id)).toEqual([golem.id, target.id]);
+    while (pt() !== 'creer') pt() === 'piocher' ? g.draw('pioche') : g.skip();
+    g.build(t1.id, [p1.id]);
+    while (pt() !== 'creer') pt() === 'piocher' ? g.draw('pioche') : g.skip();
+    g.build(t2.id, [p2.id]);
+    expect(g.tableau.map((m) => m.card.id)).toEqual([golem.id, t1.id, t2.id]);
+  });
+
+  it('Effrayer au lieu de poser : la rivière ne bouge pas, l’équipe s’épuise, puis le tour s’arrête', () => {
+    const a = card('triangle', undefined, { fear: 2 });
+    const b = card('rond', { kind: 'piocher', cards: 1 }, { fear: 1 });
+    const k1: Child = { id: 701, name: 'k', kind: 'gourmand', fear: 2, points: 2 };
+    const river = [card('croix'), card('carre'), card('rond', undefined, { back: ['pied'] })];
+    const g = setup({ river, hand: [card('rond')], tableau: [a, b], kids: [k1] });
+    expect(g.canScare()).toBe(true);
+    g.scare();
+    expect(g.pending?.type).toBe('envoyer');
+    g.send(k1.id, [a.id]);
+    expect(g.monster(a.id)!.exhausted).toBe(true);
+    expect(g.pending?.type).toBe('fin');
+    expect(g.river.map((c) => c.id)).toEqual(river.map((c) => c.id));
+    expect(g.me.children).toHaveLength(1);
   });
 
   it('Effrayer épuise l’équipe, qui a servi pour le tour ; une Goule activée donne son bonus sans effrayer', () => {

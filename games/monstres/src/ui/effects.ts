@@ -1,5 +1,5 @@
 import type { ChildBonus, CostSlot, Effect, Family, Material } from '../engine/types.ts';
-import { MAT_SVG } from './cardSvg.ts';
+import { FAM_SVG, MAT_SVG } from './cardSvg.ts';
 
 /**
  * Les effets s'écrivent en gabarits courts, avec des jetons entre accolades :
@@ -77,8 +77,8 @@ export const ICONS: Record<string, string> = {
 /** Jeton de morceau : sa forme et sa couleur (Corps hexagone, Tête rond, Main carré, Pied triangle, ? en tirets). */
 export const matToken = (m: CostSlot, cls = '') => `<span class="tok shape mat-${m} ${cls}" title="${MAT_LABEL[m]}">${MAT_SVG[m]}</span>`;
 
-/** Jeton de famille (couleur de la famille, liseré blanc, forme selon la famille). */
-export const famToken = (f: Family) => `<span class="tok fam fam-${f}" title="${FAM_LABEL[f]}">${FAM_GLYPH[f]}</span>`;
+/** Jeton de famille : l'icône de la famille des monstres, sur sa couleur, liseré blanc. */
+export const famToken = (f: Family) => `<span class="tok fam fam-${f}" title="${FAM_LABEL[f]}">${FAM_SVG[f]}</span>`;
 
 /** Remplace les jetons {…} d'un gabarit par leurs composants. */
 export function formatEffect(tpl: string): string {

@@ -80,7 +80,7 @@ export interface Step {
 const sortSlots = (slots: (Family | null)[]) => [...slots].sort((a, b) => (a === null ? 1 : 0) - (b === null ? 1 : 0));
 
 export type Pending =
-  /** Début du tour : pose une carte de ta main à droite de la rivière, ou repos simple (tout réactiver, pioche 2). */
+  /** Début du tour : pose une carte à droite de la rivière (`play`), repos simple (`pass`) ou Effrayer (`scare`). */
   | { type: 'jouer' }
   /** Après la rangée : tes monstres en ligne, de gauche à droite ; ce monstre-ci s'active, ou on passe au suivant. */
   | { type: 'monstre'; id: number }
@@ -370,6 +370,22 @@ export class Game {
     this.next();
   }
 
+  /** Effrayer (au lieu de poser une carte) : une équipe de monstres prêts effraie un enfant, avec les passifs. La rivière ne bouge pas. */
+  scare(): void {
+    if (this.pending?.type !== 'jouer') throw new Error('Ce n’est pas le moment d’effrayer.');
+    if (!this.canScare()) throw new Error('Aucun monstre prêt, ou plus d’enfant à effrayer.');
+    this.say('Effrayer (sans poser de carte).');
+    this.resting = true;
+    this.action = 'envoyer';
+    this.todo = [{ type: 'envoyer' }];
+    this.next();
+  }
+
+  /** On peut choisir Effrayer comme action de tour : un enfant visible, et un monstre prêt. */
+  canScare(): boolean {
+    return this.kidRiver.length > 0 && this.ready.length > 0;
+  }
+
   private startQueue() {
     this.steps = this.river.map((c) => ({ cardId: c.id, family: c.family, action: FAMILY_ACTION[c.family] }));
     this.step = 0;
@@ -477,7 +493,9 @@ export class Game {
       this.skipped(p);
     }
     if (this.resting) {
+      // Repos simple ou Effrayer : le tour s'arrête là.
       this.resting = false;
+      this.action = null;
       this.finish();
     } else if (this.step < this.steps.length) {
       this.step++;

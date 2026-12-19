@@ -232,6 +232,11 @@ function choosePlay(game: Game, persona: Persona) {
   // Repos simple : tout réactiver, et 2 cartes.
   const rest = tired * 1.3 + (game.hand.length <= 3 ? 3 : game.hand.length >= 9 ? -2 : 1.6);
   if (!loop && rest > best!.score + 1) return game.pass();
+  // Effrayer sans poser : quand une belle mission vaut mieux que la rangée (et ne laisse pas de Goule aux autres).
+  if (game.canScare()) {
+    const mission = bestMission(game, persona, game.passives('envoyer'));
+    if (mission && mission.score > best!.score + 0.5) return game.scare();
+  }
   game.play(best!.id);
 }
 

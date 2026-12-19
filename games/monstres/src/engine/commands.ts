@@ -9,6 +9,8 @@ export type Command =
   | { t: 'play'; id: number }
   /** Repos simple : tous ses monstres redeviennent prêts, et pioche 2. */
   | { t: 'pass' }
+  /** Effrayer, au lieu de poser une carte : une équipe effraie un enfant (elle s'épuise). */
+  | { t: 'scare' }
   /** Dans la ligne de ses monstres : active le monstre en cours (il fait l'action de sa famille avec son effet). */
   | { t: 'activate'; id: number }
   | { t: 'draw'; from: DrawFrom; id?: number }
@@ -28,6 +30,8 @@ export function apply(game: Game, cmd: Command): void {
       return game.play(cmd.id);
     case 'pass':
       return game.pass();
+    case 'scare':
+      return game.scare();
     case 'activate':
       return game.activate(cmd.id);
     case 'draw':

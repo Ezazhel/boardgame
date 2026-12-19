@@ -4,7 +4,7 @@ import { BASE, COLLECTION, SETUP } from './engine/game.ts';
 import { CHILD_KINDS, FAMILIES, FAMILY_ACTION, effectAction, type ActionId, type Card } from './engine/types.ts';
 import { CARD_SVG, FAM_SVG, MAT_SVG } from './ui/cardSvg.ts';
 import { childCard, effectStrip, monsterCard } from './ui/cards.ts';
-import { FAM_GLYPH, FAM_LABEL } from './ui/effects.ts';
+import { FAM_LABEL } from './ui/effects.ts';
 import { ACTION_NAME, KIND_ICON, KIND_NAME, bonusText } from './ui/text.ts';
 
 /**
@@ -25,8 +25,8 @@ const f = (k: (typeof FAMILIES)[number]) => `<span class="ri fam-ri fam-${k}">${
 const TEMPLATES: Record<string, string> = {
   'pi-plus': 'Pioche 1 carte visible (rivière ou dessus du cimetière) qui donne ce morceau, jamais la carte posée ce tour.',
   'pi-1': 'Pioche 1 carte.',
-  'g': 'Lance une création avec ce morceau en plus ; il ne sert qu’à cette création, et paie aussi un ?.',
-  'g-any': 'Lance une création avec 1 morceau au choix en plus ; il ne sert qu’à cette création.',
+  'g': 'À chaque Créer : 1 morceau de ce type gratuit (il paie aussi un ?).',
+  'g-any': 'À chaque Créer : 1 morceau au choix gratuit.',
   'fe': 'Lance une attaque avec ce bonus de Frayeur. La Goule ne part pas.',
   'y': 'Lance une attaque : l’équipe compte un monstre de cette famille de plus (pour la peur de l’enfant). La Goule ne part pas.',
   'rest-plus': 'Pioche 1 carte visible qui donne ce morceau.',
@@ -89,7 +89,7 @@ const costOf = (c: Card) => c.cost.length + (c.famCost ? 1 : 0);
 const row = (r: Row) => `<tr>
   <td class="ix-strip">${effectStrip(r.sample, 170)}</td>
   <td>${TEMPLATES[r.key]}</td>
-  <td class="ix-cards">${r.cards.map((c) => `<span class="ix-card">${param(c)} ${FAM_GLYPH[c.family]} ${c.name} <span class="muted">(${costOf(c)})</span></span>`).join('')}</td>
+  <td class="ix-cards">${r.cards.map((c) => `<span class="ix-card">${param(c)} ${f(c.family)} ${c.name} <span class="muted">(${costOf(c)})</span></span>`).join('')}</td>
 </tr>`;
 const table = (title: string, note: string, rows: Row[]) =>
   rows.length
@@ -104,7 +104,7 @@ const ACTION_FAMILY = Object.fromEntries(FAMILIES.map((fa) => [FAMILY_ACTION[fa]
 const activeTables = ACTIONS.map((a) =>
   table(
     `${f(ACTION_FAMILY[a])} Actifs · ${ACTION_NAME[a]}`,
-    a === 'creer' ? 'Activer le monstre lance une création ; le morceau gagné ne sert qu’à celle-là. Trois Charognards portent aussi cet effet.' : '',
+'',
     rowsOf(actives.filter((c) => effectAction(c.effect) === a)),
   ),
 ).join('');
@@ -112,7 +112,7 @@ const activeTables = ACTIONS.map((a) =>
 const passives = deck.filter((c) => c.effect.passive);
 const passiveTables = table(
   '∞ Passifs',
-  'Ils ne s’activent pas et servent à chaque fois. Les convertisseurs servent à chaque Créer, quelle que soit leur famille, chacun une fois par création.',
+  'Ils ne s’activent pas et servent à chaque fois, quelle que soit leur famille. Ceux de Créer (morceau gagné, convertisseur) servent chacun une fois par création.',
   rowsOf(passives),
 );
 const plainTable = table('Sans effet', 'Ils ne s’activent pas, mais ils sont costauds : +1 Frayeur, déjà comptée dans le losange.', rowsOf(deck.filter((c) => c.effect.kind === 'aucun')));
@@ -163,19 +163,26 @@ document.getElementById('app')!.innerHTML = `
 </section>
 
 <section class="page">
-  <h2>Ton tour</h2>
-  <ol class="steps">
-    <li><b>Pose une carte</b> de ta main <b>à droite</b> de la rivière (elle a alors 4 cartes).<br>
-      <i>Ou</i> <b>repos simple</b> : tous tes monstres redeviennent prêts, et tu pioches 2 cartes (chacune sur la pioche ou le dessus du cimetière). Ton tour s’arrête là.</li>
-    <li><b>La rangée</b> : fais l’action de chaque carte de la rivière, <b>de gauche à droite</b>, avec tes passifs ∞.</li>
-    <li><b>Tes monstres</b>, posés en ligne dans l’ordre où tu les as créés : de gauche à droite, <b>active</b> chacun (l’action de son effet) <b>ou passe</b>.
-      Un monstre ne sert <b>qu’une fois par tour</b> : activé, ou dans une équipe qui effraie.</li>
+  <h2>Ton tour : un choix parmi trois</h2>
+  <ol class="steps" type="A">
+    <li><b>Poser une carte</b> de ta main <b>à droite</b> de la rivière (elle a alors 4 cartes), puis :
+      <ol>
+        <li><b>La rangée</b> : fais l’action de chaque carte de la rivière, <b>de gauche à droite</b>, avec tes passifs ∞.</li>
+        <li><b>Tes monstres</b>, posés en ligne dans l’ordre où tu les as créés : de gauche à droite, <b>active</b> chacun (l’action de son effet) <b>ou passe</b>.
+          Un monstre ne sert <b>qu’une fois par tour</b> : activé, ou dans une équipe qui effraie.</li>
+      </ol></li>
+    <li><b>Se reposer</b> : tous tes monstres redeviennent prêts, et tu pioches 2 cartes (chacune sur la pioche ou le dessus du cimetière).</li>
+    <li><b>Effrayer</b> : une équipe de tes monstres prêts effraie un enfant (voir Effrayer, plus bas) ; elle s’épuise.
+      Tu ne poses rien : la rivière ne change pas, et tu n’offres pas de Goule ${f('triangle')} aux autres.</li>
+  </ol>
+  <ol class="steps" start="4" style="list-style:none;padding-left:0">
     <li><b>Fin du tour</b> : la carte <b>la plus à gauche</b> de la rivière va au cimetière ; s’il en manque, complète à ${BASE.river} par la droite depuis la pioche.
       Si les ${BASE.river} cartes sont toutes de la même famille, ou donnent toutes le même morceau, elles partent toutes et on en retourne ${BASE.river} nouvelles.
       Redescends à <b>${BASE.handLimit} cartes</b> en main.</li>
   </ol>
+  <p class="note">Poser une carte rapporte en général plus (toute la rangée, et tes monstres) ; une Goule ${f('triangle')} dans la rivière permet d’effrayer en profitant aussi des autres actions.</p>
 
-  <h2>Les quatre actions</h2>
+  <h2>Les actions de la rivière</h2>
   <table class="actions">
     <tr><td>${f('rond')} <b>Piocher</b></td><td>Prends ${BASE.drawCards} carte, sur la pioche ou le dessus du cimetière.</td></tr>
     <tr><td>${f('carre')} <b>Créer</b></td><td>Pose devant toi un monstre de ta main, à droite de ta ligne. Paie son coût en <b>sacrifiant d’autres cartes de ta main</b> au cimetière :

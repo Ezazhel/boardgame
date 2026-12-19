@@ -12,7 +12,8 @@ const Fe = (fear: number): Effect => ({ kind: 'envoyer', fear });
 const Ea = (each: Family): Effect => ({ kind: 'envoyer', fear: 0, each });
 const S = (from: Material | '*', to: Material | '*'): Effect => ({ kind: 'substitute', from, to });
 /** Golem ou Charognard activé : gagne 1 morceau pour cette création ('*' : au choix). */
-const G = (material: Material | '*'): Effect => ({ kind: 'gain', material });
+/** Passif ∞ : à chaque Créer, 1 morceau gagné (une réduction permanente). */
+const G = (material: Material | '*'): Effect => ({ kind: 'gain', material, passive: true });
 /** Golem (passif) : après chaque création, pioche 1. */
 const B: Effect = { kind: 'buildDraw' };
 /** Sans effet : +1 Frayeur. */
