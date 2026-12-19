@@ -168,6 +168,9 @@ function backFor(index: number): Material[] {
 /** Frayeur d'un monstre : 1 pour un coût de 1-2, 2 pour 3, 3 pour 4 (un enfant à rendre compte dans le coût). */
 export const fearOf = (cost: CostSlot[]): number => (cost.length <= 2 ? 1 : cost.length - 1);
 
+/** Points d'un monstre en fin de partie : son coût (carte de famille comprise) moins 1, soit 0 à 3. */
+export const pointsOf = (cost: CostSlot[]): number => Math.max(0, cost.length - 1);
+
 export function buildDeck(): Card[] {
   const cards: Card[] = [];
   for (const [family, defs] of BY_FAMILY) {
@@ -177,7 +180,7 @@ export function buildDeck(): Card[] {
       const size = Array<CostSlot>(slots.length + (fam ? 1 : 0)).fill('any');
       // Un monstre sans effet est costaud : +1 Frayeur.
       const fear = fearOf(size) + (effect.kind === 'aucun' ? 1 : 0);
-      const card: Card = { id, name, family, cost: slots, fear, effect, back: backFor(id) };
+      const card: Card = { id, name, family, cost: slots, fear, points: pointsOf(size), effect, back: backFor(id) };
       if (fam) card.famCost = fam;
       cards.push(card);
     }

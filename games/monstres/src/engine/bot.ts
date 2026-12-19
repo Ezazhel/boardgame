@@ -109,7 +109,7 @@ function bestBuild(game: Game, persona: Persona, extra: Effect[] = []) {
     const pay = findPayment(card.cost, others, rules, (c) => sacrificeCost(game, c, persona), card.famCost);
     if (!pay) continue;
     const pain = pay.used.reduce((s, c) => s + sacrificeCost(game, c, persona), 0);
-    const score = cardValue(game, card, persona) * 2 - pain;
+    const score = cardValue(game, card, persona) * 2 + card.points * 1.5 - pain;
     if (!best || score > best.score) best = { card, pay, score };
   }
   return best;

@@ -247,7 +247,7 @@ function endDialog(g: Game): string {
     const p = g.players[i];
     return `<table class="breakdown">${p.children
       .map((k) => `<tr><td>${KIND_ICON[k.kind]} ${k.name}</td><td>Frayeur ${k.fear}${k.phobia ? ` · peur des ${FAM_LABEL[k.phobia]}s` : ''}</td><td><b>${k.points}</b></td></tr>`)
-      .join('')}<tr><td>Collection</td><td>${familyCounts(g.monstersOf(i)).map((n, f) => `${famIco(FAMILIES[f])}${n}`).join(' ')} · ${setsOf(g.monstersOf(i))} série(s)</td><td><b>${g.collectionOf(i)}</b></td></tr>
+      .join('')}<tr><td>Monstres</td><td>points imprimés (hexagone)</td><td><b>${g.monsterPointsOf(i)}</b></td></tr><tr><td>Collection</td><td>${familyCounts(g.monstersOf(i)).map((n, f) => `${famIco(FAMILIES[f])}${n}`).join(' ')} · ${setsOf(g.monstersOf(i))} série(s)</td><td><b>${g.collectionOf(i)}</b></td></tr>
 </table>`;
   };
   return `<div class="overlay"><div class="dialog">
@@ -273,9 +273,9 @@ const rules = () => `<ul>
   <li><b>Repos</b> : réactive 1 monstre épuisé ; un <b>✚ Dormeur</b> en réactive un autre, ou fait piocher.</li>
   <li><b>⚡ Bonus immédiat</b> de certains enfants, quand tu les effraies : tout de suite, avant la suite.</li>
   <li>Fin du tour : la carte <b>la plus à gauche</b> de la rivière va au cimetière (elle revient à ${BASE.river}) ; s’il en manque, on complète par la droite. Trois cartes de la même famille, ou du même morceau : elles partent toutes, 3 nouvelles. Redescends à ${BASE.handLimit} cartes en main, puis <b>Fin de tour</b>.</li>
-  <li><b>Collection</b> de monstres créés : dans une famille, le ${COLLECTION.sameFrom}e et les suivants +${COLLECTION.same} ; chaque série ● ▲ ■ ✚ +${COLLECTION.set}.</li>
+  <li><b>Collection</b> de monstres créés : dans une famille, le ${COLLECTION.sameFrom}e et les suivants +${COLLECTION.same} ; chaque série ${FAMILIES.map(famIco).join('')} +${COLLECTION.set}.</li>
   <li>Fin : <b>${SETUP.sameKindToEnd} enfants d’une sorte</b> ou <b>un de chaque sorte</b> (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}), ou plus d’enfants. On finit alors le tour de table.</li>
-  <li>Score = enfants + collection de monstres.</li>
+  <li>Score = enfants + points des monstres créés (hexagone, 0 à 3 selon le coût) + collection.</li>
 </ul>
 <p class="muted">Icônes des morceaux : game-icons.net (CC BY 3.0) — Delapouite, Lorc.</p>`;
 

@@ -84,6 +84,8 @@ export interface Card {
   famCost?: Family;
   /** Frayeur qu'apporte ce monstre quand il effraie (1 à 3, selon son coût). */
   fear: number;
+  /** Points en fin de partie (hexagone sous la Frayeur) : 0 à 3, selon le coût. */
+  points: number;
   effect: Effect;
   /** Morceau que donne la carte quand on la sacrifie. */
   back: Material[];

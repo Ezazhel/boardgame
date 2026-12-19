@@ -208,6 +208,9 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
   background: var(--ink); border: 0.25em solid #fff; box-shadow: 0 0.12em 0.3em rgba(0, 0, 0, 0.3);
 }
 .mc-fear b { position: relative; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.9em; line-height: 1; color: #fff; }
+.mc-pts { position: absolute; right: 0.55em; top: 4.7em; width: 3.5em; height: 3.1em; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); background: #fff; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 0.1em 0.2em rgba(0, 0, 0, 0.3)); }
+.mc-pts::before { content: ''; position: absolute; inset: 0.25em; clip-path: inherit; background: var(--gold, #f2c14e); }
+.mc-pts b { position: relative; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.6em; line-height: 1; color: var(--ink); }
 .mc-label { position: absolute; left: 0; top: 0; min-height: 4.4em; max-width: calc(100% - 5.6em); display: flex; align-items: flex-start; }
 .mc-name {
   padding: 0.23em 0.53em; border-radius: 0.4em; background: #fff; box-shadow: 0 0.08em 0.2em rgba(0, 0, 0, 0.2);

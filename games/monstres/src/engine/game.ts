@@ -203,8 +203,12 @@ export class Game {
   collectionOf(i: number): number {
     return collectionScore(this.monstersOf(i));
   }
+  /** Points imprimés sur les monstres créés. */
+  monsterPointsOf(i: number): number {
+    return this.monstersOf(i).reduce((s, c) => s + c.points, 0);
+  }
   scoreOf(i: number): number {
-    return this.childScoreOf(i) + this.collectionOf(i);
+    return this.childScoreOf(i) + this.monsterPointsOf(i) + this.collectionOf(i);
   }
   /** Ce joueur déclenche la fin (façon Zenith) : N enfants d'une même sorte, ou un de chaque sorte. Sinon null. */
   collectionEnd(i: number): string | null {

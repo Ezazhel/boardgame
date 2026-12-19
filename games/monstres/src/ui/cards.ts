@@ -122,6 +122,7 @@ export function monsterCard(c: Card, o: CardOpts = {}): string {
       <div class="mc-mid">
         <div class="mc-art">${FAM_INK_SVG[c.family]}</div>
         <div class="mc-fear" title="Frayeur apportée quand il effraie"><b>${c.fear}</b></div>
+        <div class="mc-pts" title="Points en fin de partie"><b>${c.points}</b></div>
         <div class="mc-label"><div class="mc-name">${c.name}</div></div>
       </div>
     </div>

@@ -12,6 +12,7 @@ const res = (id: number, ...back: Material[]): Card => ({
   family: 'rond',
   cost: [],
   fear: 1,
+  points: 0,
   effect: { kind: 'rest', draw: 0 },
   back,
 });
@@ -50,6 +51,15 @@ describe('deck', () => {
     expect(passive('carre')).toHaveLength(6);
     expect(passive('triangle')).toHaveLength(7);
     for (const f of FAMILIES) expect(passive(f).filter((c) => c.cost.length === 2), f).toHaveLength(4);
+  });
+
+  it('points des monstres : coût (carte de famille comprise) moins 1, et ils comptent au score', () => {
+    const deck = buildDeck();
+    for (const c of deck) expect(c.points, c.name).toBe(c.cost.length + (c.famCost ? 1 : 0) - 1);
+    const g = new Game(1, ['A']);
+    const before = g.scoreOf(0);
+    g.players[0].tableau.push({ card: deck.find((c) => c.points === 3)!, exhausted: false });
+    expect(g.scoreOf(0)).toBe(before + 3);
   });
 
   it('sans effet : au moins un par famille à 2, 3 et 4, toujours +1 Frayeur ; aucun bonus de Frayeur actif', () => {
@@ -203,6 +213,7 @@ const card = (family: Card['family'], effect: Effect = { kind: 'piocher', cards:
   family,
   cost: ['corps'],
   fear: 1,
+  points: 0,
   effect,
   back: [(['corps', 'tete', 'main', 'pied'] as const)[nextId % 4]],
   ...o,

@@ -136,6 +136,7 @@ document.getElementById('app')!.innerHTML = `
       <li><b>Coût</b> (en colonne dessous) : les morceaux à payer pour le créer — ${m('corps')} Corps, ${m('tete')} Tête, ${m('main')} Main, ${m('pied')} Pied,
         ${m('any')} n’importe lequel. Un symbole de famille : une carte de cette famille à sacrifier en plus.</li>
       <li><b>Frayeur</b> (losange noir) : ce qu’il apporte quand il effraie.</li>
+      <li><b>Points</b> (hexagone doré, dessous) : ce qu’il rapporte en fin de partie, une fois créé (0 à 3, selon son coût).</li>
       <li><b>Effet</b> (en bas) : bloc plein ${`<span class="ri tap">${CARD_SVG.tap}</span>`} = actif, on l’active ; tirets ∞ = passif, il sert tout seul ; vide = sans effet.</li>
       <li><b>Morceau</b> (coin en bas à droite) : ce que donne la carte quand on la sacrifie.</li>
     </ol>
@@ -183,6 +184,7 @@ document.getElementById('app')!.innerHTML = `
     On finit le tour de table, puis on compte :</p>
   <ul>
     <li>les <b>points des enfants</b> effrayés ;</li>
+    <li>les <b>points des monstres</b> créés (hexagone) ;</li>
     <li>la <b>collection</b> de monstres créés : dans une famille, le ${COLLECTION.sameFrom}e et chacun des suivants +${COLLECTION.same} ;
       chaque série ${FAMILIES.map((fa) => f(fa)).join('')} complète +${COLLECTION.set}.</li>
   </ul>
