@@ -57,12 +57,12 @@ Le **bonus ⚡** d'un enfant se fait tout de suite, avant la suite (et avant tes
 | Effrayer | ▲ Goule | des monstres prêts effraient un enfant (Frayeur + famille dont il a peur) ; ils sont **épuisés** (ils ne restent pas sous l'enfant) | effraie encore, avec un symbole de famille en plus ; la Goule ne part pas. Pas de bonus de Frayeur actif : 4 petites Goules sans effet (+1), et 3 grandes au passif ∞ « tes monstres de cette famille ont +1 Frayeur » |
 | Repos | ✚ Dormeur | réactive 1 monstre | réactive un autre monstre (d'une famille, ou n'importe lequel), ou 1 carte |
 
-- **Actifs, passifs et sans effet** : la plupart des monstres ont un effet **actif** (on l'active, une fois par tour). 30 % ont un **passif ∞** (6 par famille, sur des cartes à 2 et 3), qui ne s'active pas :
-  - 18 **convertisseurs** (façon Gizmos) : à **chaque Créer**, quelle que soit leur famille, 1 carte qui donne ce morceau (coût 2), ou n'importe quelle carte (coût 3), paie **1 morceau au choix**. Chaque convertisseur sert **une fois par création** ; on peut en cumuler plusieurs ;
+- **Actifs, passifs et sans effet** : la plupart des monstres ont un effet **actif** (on l'active, une fois par tour). Les autres ont un **passif ∞**, qui ne s'active pas :
+  - 12 **convertisseurs** (façon Gizmos, coût 2) : à **chaque Créer**, quelle que soit leur famille, 1 carte qui donne ce morceau paie **1 morceau au choix**. Chaque convertisseur sert **une fois par création** ; on peut en cumuler plusieurs ;
   - 7 Goules : **tes monstres de cette famille ont +1 Frayeur** quand ils effraient (la Goule n'a pas besoin d'être dans l'équipe) ;
   - 2 Golems : **après chaque création, pioche 1 carte** ;
   - 14 « gagner 1 morceau » (Golems et 3 Charognards) : à **chaque Créer**, 1 morceau gratuit (une fois par création).
-- **Sans effet** : 3 monstres par famille (coût 2, 3 et 4) n'ont pas d'effet mais sont **costauds : +1 Frayeur**. Ils ne s'activent pas, ils effraient.
+- **Sans effet** : 21 monstres (au moins un par famille à 2, 3 et 4) n'ont pas d'effet mais sont **costauds : +1 Frayeur**. Ils ne s'activent pas, ils effraient.
 - Coût faible, effet faible : précis à 1-2, plus large à 3-4. **Un effet ne pioche jamais plus d'une carte** (on pioche plus en ayant plusieurs monstres).
 - **Fin** (façon Zenith) quand un joueur a effrayé **3 enfants d'une même sorte** ou **un de chaque sorte**, ou que la pile d'enfants est vide.
   On finit alors le tour de table : chaque joueur après celui qui a déclenché la fin joue encore une fois (personne ne rejoue si c'est le dernier joueur).

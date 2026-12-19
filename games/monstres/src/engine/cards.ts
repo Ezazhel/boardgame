@@ -47,7 +47,7 @@ type Def = [string, string, Effect, Family?];
  * Effets simplifiés (catalogue des effets) : un effet ne pioche jamais plus d'une carte ; on pioche plus en ayant
  * plusieurs monstres. Coût faible, effet faible : un effet « fort » (moins de contrainte : n'importe quelle carte,
  * n'importe quel morceau, n'importe quel monstre, Frayeur +2) est porté par un monstre plus cher ; les plus chers
- * demandent un enfant. 30 % de convertisseurs ∞ (6 par famille, façon Gizmos) : à 2, « 1 morceau précis → au choix » ; à 3, « 1 carte quelconque → au choix ».
+ * demandent un enfant. Convertisseurs ∞ (façon Gizmos), à 2 : « 1 morceau précis → au choix ».
  */
 
 /** ● Rond — Charognards : Pioche. */
@@ -65,8 +65,8 @@ const ROND: Def[] = [
   ['Corneille', 'TC', Pi(1)],
   ['Fouine Cousue', 'CT', C('pied')],
   ['Blaireau Fouisseur', 'PP', N],
-  ['Ramasse-Os', 'CMX', C('*')],
-  ['Hyène de Crypte', 'TPX', C('*')],
+  ['Ramasse-Os', 'CMX', N],
+  ['Hyène de Crypte', 'TPX', N],
   ['Vautour Gris', 'TMX', G('*')],
   ['Vautrin', 'CTX', N],
   ['Mille-Poches', 'TPX', Pi(1), 'croix'],
@@ -92,8 +92,8 @@ const TRIANGLE: Def[] = [
   ['Rat de Bibliothèque', 'MP', P(Ea('croix'))],
   ['Pleureuse', 'MM', P(Ea('rond'))],
   ['Exhumeur', 'CT', N],
-  ["Liseur d'Épitaphes", 'TMX', C('*')],
-  ['Veuve Grise', 'TPX', C('*')],
+  ["Liseur d'Épitaphes", 'TMX', N],
+  ['Veuve Grise', 'TPX', N],
   ['Croque-Mort', 'CTX', P(Ea('croix'))],
   ['Spectre Curieux', 'PPX', N],
   ['Grande Goule', 'CTMX', N],
@@ -145,9 +145,9 @@ const CROIX: Def[] = [
   ['Sablier', 'TM', C('tete')],
   ['Ours Hibernant', 'PP', C('main')],
   ['Vampire Repu', 'CMX', Z(1)],
-  ['Belle Endormie', 'CPX', C('*')],
+  ['Belle Endormie', 'CPX', N],
   ['Gardien du Tombeau', 'CTX', N],
-  ['Sœur Requiem', 'PMX', C('*')],
+  ['Sœur Requiem', 'PMX', N],
   ['Liche Endormie', 'CTPX', W()],
   ['Dame Blanche', 'TMMX', N],
   ['Morphée Cousu', 'PMX', Z(1), 'carre'],

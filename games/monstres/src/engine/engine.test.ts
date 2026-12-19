@@ -42,15 +42,14 @@ describe('deck', () => {
     }
   });
 
-  it('passifs ∞ (hors gain de morceau) : 6 par famille sur des cartes à 2 ou 3 ; les Goules en ont 3 de plus, à 3-4', () => {
+  it('passifs ∞ (hors gain de morceau) : 4 convertisseurs à 2 par famille (Goules : améliorer une famille), + 2 « pioche après création » chez les Golems, + 3 grandes Goules', () => {
     const deck = buildDeck();
     const passive = (f: string) => deck.filter((c) => c.family === f && c.effect.passive && c.effect.kind !== 'gain');
-    for (const f of ['rond', 'carre', 'croix']) {
-      expect(passive(f), f).toHaveLength(6);
-      expect(passive(f).filter((c) => c.cost.length === 2), f).toHaveLength(4);
-      for (const c of passive(f)) expect(c.famCost, c.name).toBeUndefined();
-    }
-    expect(passive('triangle')).toHaveLength(9);
+    expect(passive('rond')).toHaveLength(4);
+    expect(passive('croix')).toHaveLength(4);
+    expect(passive('carre')).toHaveLength(6);
+    expect(passive('triangle')).toHaveLength(7);
+    for (const f of FAMILIES) expect(passive(f).filter((c) => c.cost.length === 2), f).toHaveLength(4);
   });
 
   it('sans effet : au moins un par famille à 2, 3 et 4, toujours +1 Frayeur ; aucun bonus de Frayeur actif', () => {
@@ -98,11 +97,11 @@ describe('deck', () => {
     }
   });
 
-  it('convertisseurs : 18 ; à 2, un morceau précis ; à 3, « n’importe quelle carte » ; plus 7 « +1 Frayeur par famille » et 2 « pioche après création »', () => {
+  it('convertisseurs : 12, tous à 2, un morceau précis ; plus 7 « famille +1 Frayeur » et 2 « pioche après création »', () => {
     const deck = buildDeck();
     const conv = deck.filter((c) => c.effect.passive && c.effect.kind === 'substitute');
-    expect(conv).toHaveLength(18);
-    for (const c of conv) expect((c.effect as { from: string }).from === '*', c.name).toBe(c.cost.length >= 3);
+    expect(conv).toHaveLength(12);
+    for (const c of conv) expect((c.effect as { from: string }).from !== '*' && c.cost.length === 2, c.name).toBe(true);
     expect(deck.filter((c) => c.effect.passive && c.effect.kind === 'envoyer')).toHaveLength(7);
     expect(deck.filter((c) => c.effect.passive && c.effect.kind === 'buildDraw')).toHaveLength(2);
   });
