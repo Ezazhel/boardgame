@@ -101,7 +101,7 @@ const passiveTables = table(
   'Ils ne s’activent pas et servent à chaque fois, quelle que soit leur famille. Ceux de Créer (morceau gagné, convertisseur) servent chacun une fois par création.',
   rowsOf(passives),
 );
-const plainTable = table('Sans effet', 'Ils ne s’activent pas, mais ils sont costauds : +1 Frayeur, déjà comptée dans le losange.', rowsOf(deck.filter((c) => c.effect.kind === 'aucun')));
+const plainTable = `<h3>Sans effet</h3><p>Le bas de la carte est vide : le monstre ne s’active pas, mais il est costaud, avec +1 Frayeur déjà comptée dans son losange.</p>`;
 
 const bonuses = new Map<string, number>();
 for (const k of kids) if (k.bonus) bonuses.set(bonusText(k.bonus), 0);

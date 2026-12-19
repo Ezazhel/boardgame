@@ -69,7 +69,7 @@ function effectPieces(e: Effect): Piece[] {
       p.push(readyFor(e.family));
       break;
     case 'aucun':
-      p.push(fearGem('+1'));
+      // Sans effet : rien en bas, le +1 est déjà dans le losange de Frayeur.
       break;
   }
   return p;
@@ -86,15 +86,12 @@ const INFINITY =
  */
 /** Le bloc d'effet du bas de la carte (plein = actif, tirets ∞ = passif, vide = sans effet). */
 function effectArea(c: Card): string {
+  if (c.effect.kind === 'aucun') return `<div class="mc-effect none" title="${effectText(c.effect)}"></div>`;
   const pieces = effectPieces(c.effect);
   const passive = !!c.effect.passive;
   const fs = pieces.filter((x) => x.icon).length <= 2 ? 2.2069 : 1.8391;
   return `<div class="mc-effect ${passive ? 'passive' : 'active'}" title="${effectText(c.effect)}">
-        ${
-          c.effect.kind === 'aucun'
-            ? ''
-            : `<span class="mc-tap" title="${passive ? 'Passif : sert à chaque fois, ne s’active pas' : 'Actif : on l’active une fois par tour, dans la ligne de ses monstres'}">${passive ? INFINITY : CARD_SVG.tap}</span>`
-        }
+        <span class="mc-tap" title="${passive ? 'Passif : sert à chaque fois, ne s’active pas' : 'Actif : on l’active une fois par tour, dans la ligne de ses monstres'}">${passive ? INFINITY : CARD_SVG.tap}</span>
         <div class="mc-pcs" style="font-size:${fs}em">${pieces.map((x) => x.html).join('')}</div>
       </div>`;
 }
