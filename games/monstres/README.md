@@ -54,7 +54,7 @@ Le **bonus ⚡** d'un enfant se fait tout de suite, avant la suite (et avant tes
 |---|---|---|---|
 | Pioche | ● Charognard | 1 carte (dessus de la pioche ou du cimetière) | 1 carte, ou 1 carte visible (rivière, dessus du cimetière) qui donne un morceau précis  ; 3 Charognards ont un passif ∞ **gagner 1 morceau** (comme les Golems) |
 | Créer | ■ Golem | un monstre de ta main, payé en sacrifiant d'autres cartes de ta main (2 cartes quelconques = 1 morceau manquant) | passif ∞ **gagner 1 morceau** à chaque création (précis à 1-2, au choix à 3-4 ; une réduction permanente, une fois par création) ; un morceau précis paie aussi un joker |
-| Effrayer | ▲ Goule | des monstres prêts effraient un enfant (Frayeur + famille dont il a peur) ; ils sont **épuisés** (ils ne restent pas sous l'enfant) | effraie encore, avec +Frayeur ou un symbole de famille ; la Goule ne part pas |
+| Effrayer | ▲ Goule | des monstres prêts effraient un enfant (Frayeur + famille dont il a peur) ; ils sont **épuisés** (ils ne restent pas sous l'enfant) | effraie encore, avec un symbole de famille en plus ; la Goule ne part pas. Pas de bonus de Frayeur actif : 4 petites Goules sans effet (+1), et 3 grandes au passif ∞ « +1 Frayeur par monstre de cette famille » |
 | Repos | ✚ Dormeur | réactive 1 monstre | réactive un autre monstre (d'une famille, ou n'importe lequel), ou 1 carte |
 
 - **Actifs, passifs et sans effet** : la plupart des monstres ont un effet **actif** (on l'active, une fois par tour). 30 % ont un **passif ∞** (6 par famille, sur des cartes à 2 et 3), qui ne s'active pas :

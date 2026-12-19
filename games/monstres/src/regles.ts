@@ -177,7 +177,7 @@ document.getElementById('app')!.innerHTML = `
       et compter un monstre de la famille dont il a peur. Prends l’enfant ; l’équipe est <b>épuisée</b> (couchée) : elle ne sert plus tant qu’on ne la réactive pas.</td></tr>
     <tr><td>${f('croix')} <b>Se reposer</b></td><td>Réactive 1 monstre épuisé.</td></tr>
   </table>
-  <p>Activer un effet <b>n’épuise pas</b> le monstre : seuls ceux qui effraient sont épuisés. Une Goule activée lance une nouvelle attaque avec son bonus, mais ne part pas elle-même.</p>
+  <p>Activer un effet <b>n’épuise pas</b> le monstre : seuls ceux qui effraient sont épuisés. Une Goule activée lance une nouvelle attaque avec son symbole de famille, mais ne part pas elle-même.</p>
 
   <h2>Fin de partie et score</h2>
   <p>La fin est déclenchée quand un joueur a effrayé <b>${SETUP.sameKindToEnd} enfants d’une même sorte</b>, ou <b>un enfant de chaque sorte</b>, ou quand il n’y a plus d’enfants.

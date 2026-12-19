@@ -42,24 +42,25 @@ describe('deck', () => {
     }
   });
 
-  it('passifs ∞ (hors gain de morceau) : 6 par famille, sur des cartes à 2 ou 3, jamais celles qui demandent une famille', () => {
+  it('passifs ∞ (hors gain de morceau) : 6 par famille sur des cartes à 2 ou 3 ; les Goules en ont 3 de plus, à 3-4', () => {
     const deck = buildDeck();
-    expect(deck.filter((c) => c.effect.passive && c.effect.kind !== 'gain')).toHaveLength(24);
-    for (const f of ['rond', 'triangle', 'carre', 'croix']) {
-      const of = deck.filter((c) => c.family === f && c.effect.passive && c.effect.kind !== 'gain');
-      expect(of, f).toHaveLength(6);
-      expect(of.filter((c) => c.cost.length === 2), f).toHaveLength(4);
-      for (const c of of) expect(c.famCost, c.name).toBeUndefined();
+    const passive = (f: string) => deck.filter((c) => c.family === f && c.effect.passive && c.effect.kind !== 'gain');
+    for (const f of ['rond', 'carre', 'croix']) {
+      expect(passive(f), f).toHaveLength(6);
+      expect(passive(f).filter((c) => c.cost.length === 2), f).toHaveLength(4);
+      for (const c of passive(f)) expect(c.famCost, c.name).toBeUndefined();
     }
+    expect(passive('triangle')).toHaveLength(9);
   });
 
-  it('sans effet : 3 par famille (coût 2, 3, 4), +1 Frayeur', () => {
+  it('sans effet : au moins un par famille à 2, 3 et 4, toujours +1 Frayeur ; aucun bonus de Frayeur actif', () => {
     const deck = buildDeck();
     for (const f of FAMILIES) {
       const plain = deck.filter((c) => c.family === f && c.effect.kind === 'aucun');
-      expect(plain.map((c) => c.cost.length).sort(), f).toEqual([2, 3, 4]);
+      for (const n of [2, 3, 4]) expect(plain.some((c) => c.cost.length === n), `${f} ${n}`).toBe(true);
       for (const c of plain) expect(c.fear, c.name).toBe(fearOf(c.cost) + 1);
     }
+    expect(deck.filter((c) => c.effect.kind === 'envoyer' && !c.effect.passive && c.effect.fear > 0)).toHaveLength(0);
   });
 
   it('chaque carte donne un seul morceau ; 5 de chaque morceau par famille', () => {
@@ -97,12 +98,12 @@ describe('deck', () => {
     }
   });
 
-  it('convertisseurs : 18 ; à 2, un morceau précis ; à 3, « n’importe quelle carte » ; plus 4 « +1 Frayeur par famille » et 2 « pioche après création »', () => {
+  it('convertisseurs : 18 ; à 2, un morceau précis ; à 3, « n’importe quelle carte » ; plus 7 « +1 Frayeur par famille » et 2 « pioche après création »', () => {
     const deck = buildDeck();
     const conv = deck.filter((c) => c.effect.passive && c.effect.kind === 'substitute');
     expect(conv).toHaveLength(18);
     for (const c of conv) expect((c.effect as { from: string }).from === '*', c.name).toBe(c.cost.length >= 3);
-    expect(deck.filter((c) => c.effect.passive && c.effect.kind === 'envoyer')).toHaveLength(4);
+    expect(deck.filter((c) => c.effect.passive && c.effect.kind === 'envoyer')).toHaveLength(7);
     expect(deck.filter((c) => c.effect.passive && c.effect.kind === 'buildDraw')).toHaveLength(2);
   });
 });
@@ -510,6 +511,7 @@ describe('partie', () => {
     };
     spy('play', (id: number) => ({ t: 'play', id }));
     spy('pass', () => ({ t: 'pass' }));
+    spy('scare', () => ({ t: 'scare' }));
     spy('activate', (id: number) => ({ t: 'activate', id }));
     spy('draw', (from: 'pioche' | 'riviere' | 'cimetiere', id?: number) => ({ t: 'draw', from, id }));
     spy('send', (child: number, ids: number[]) => ({ t: 'send', child, ids }));

@@ -6,8 +6,6 @@ import { CHILD_KINDS, FAMILIES, MATERIALS } from './types.ts';
 const Pi = (cards: number, plus?: Material): Effect => (plus ? { kind: 'piocher', cards, plus } : { kind: 'piocher', cards });
 /** Goule : un symbole de famille pour la phobie de l'enfant. */
 const Y = (symbol: Family): Effect => ({ kind: 'envoyer', fear: 0, symbol });
-/** Goule : de la Frayeur. */
-const Fe = (fear: number): Effect => ({ kind: 'envoyer', fear });
 /** Goule (passif) : +1 Frayeur par monstre de cette famille dans l'équipe. */
 const Ea = (each: Family): Effect => ({ kind: 'envoyer', fear: 0, each });
 const S = (from: Material | '*', to: Material | '*'): Effect => ({ kind: 'substitute', from, to });
@@ -76,28 +74,31 @@ const ROND: Def[] = [
   ['Roi des Rats', 'CCPX', N],
 ];
 
-/** ▲ Triangle — Goules : Effrayer. Une Goule activée donne son bonus à l'équipe, mais ne part pas. */
+/**
+ * ▲ Triangle — Goules : Effrayer. Une Goule activée ajoute un symbole de famille à l'équipe, mais ne part pas.
+ * Pas de bonus de Frayeur actif : les petites Goules sont des monstres sans effet (+1), les grandes améliorent une famille (passif ∞).
+ */
 const TRIANGLE: Def[] = [
   ['Goule Pâle', 'C', Y('carre')],
   ['Fossoyeur', 'P', Y('croix')],
   ['Ver de Caveau', 'M', Y('rond')],
   ['Larve Blême', 'T', Y('triangle')],
-  ['Chauve-Souris', 'M', Fe(1)],
-  ['Feu Follet', 'C', Fe(1)],
-  ['Taupe Nécrophage', 'PP', Fe(1)],
+  ['Chauve-Souris', 'M', N],
+  ['Feu Follet', 'C', N],
+  ['Taupe Nécrophage', 'PP', N],
   ['Creuse-Tombe', 'CM', P(Ea('carre'))],
-  ['Rôdeur des Tombes', 'TM', Fe(1)],
+  ['Rôdeur des Tombes', 'TM', N],
   ['Pilleur de Linceuls', 'TP', P(Ea('triangle'))],
   ['Rat de Bibliothèque', 'MP', P(Ea('croix'))],
   ['Pleureuse', 'MM', P(Ea('rond'))],
   ['Exhumeur', 'CT', N],
   ["Liseur d'Épitaphes", 'TMX', C('*')],
   ['Veuve Grise', 'TPX', C('*')],
-  ['Croque-Mort', 'CTX', Fe(2)],
+  ['Croque-Mort', 'CTX', P(Ea('croix'))],
   ['Spectre Curieux', 'PPX', N],
   ['Grande Goule', 'CTMX', N],
-  ['Reine des Goules', 'TPMX', Fe(2)],
-  ['Nécrophage Ancien', 'CPX', Fe(2), 'rond'],
+  ['Reine des Goules', 'TPMX', P(Ea('triangle'))],
+  ['Nécrophage Ancien', 'CPX', P(Ea('rond')), 'rond'],
 ];
 
 /** ■ Carré — Golems : Créer. */
