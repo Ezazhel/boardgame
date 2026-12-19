@@ -3,23 +3,24 @@ import type { Card, CostSlot, Effect, Family, Material } from './types.ts';
 export interface PayRules {
   /** Convertisseurs : chacun sert une fois par création. */
   substitutes: { from: Material | '*'; to: Material | '*' }[];
-  ignores: (Material | '*')[];
+  /** Morceaux gagnés pour cette création (un Golem ou un Charognard activé). */
+  gains: (Material | '*')[];
 }
 
 export interface Payment {
   /** Cartes de la main sacrifiées. */
   used: Card[];
-  /** Matériaux du coût qui ont été ignorés. */
-  ignored: CostSlot[];
+  /** Emplacements du coût payés par un morceau gagné. */
+  gained: CostSlot[];
   /** Morceaux qu'on n'avait pas, payés en transformant 2 cartes quelconques. */
   swapped: CostSlot[];
 }
 
 export function rulesFrom(effects: Effect[]): PayRules {
-  const rules: PayRules = { substitutes: [], ignores: [] };
+  const rules: PayRules = { substitutes: [], gains: [] };
   for (const e of effects) {
     if (e.kind === 'substitute') rules.substitutes.push({ from: e.from, to: e.to });
-    if (e.kind === 'ignore') for (let i = 0; i < (e.count ?? 1); i++) rules.ignores.push(e.material);
+    if (e.kind === 'gain') rules.gains.push(e.material);
   }
   return rules;
 }
@@ -63,7 +64,7 @@ export function findPayment(
     const m = match(fam ? [...reqs, { fam }] : reqs, resources, rules, weight);
     if (m && m.weight < bestWeight) {
       bestWeight = m.weight;
-      best = { used: m.used, ignored, swapped };
+      best = { used: m.used, gained: ignored, swapped };
     }
   };
 
@@ -85,15 +86,15 @@ export function findPayment(
     }
   };
 
-  // Chaque effet « ignorer » peut retirer un matériau du coût (ou ne pas servir).
+  // Chaque morceau gagné peut payer un emplacement du coût (ou ne pas servir).
   const recurse = (i: number, remaining: CostSlot[], ignored: CostSlot[]) => {
-    if (i === rules.ignores.length) return tryRemaining(remaining, ignored);
+    if (i === rules.gains.length) return tryRemaining(remaining, ignored);
     recurse(i + 1, remaining, ignored);
-    const ig = rules.ignores[i];
+    const ig = rules.gains[i];
     const tried = new Set<CostSlot>();
     remaining.forEach((r, idx) => {
-      // « Ignorer ✱ » retire n'importe quel emplacement ; « ignorer 💀 » seulement un 💀.
-      if ((ig === '*' || ig === r) && !tried.has(r)) {
+      // Un morceau au choix paie n'importe quel emplacement ; un 💀 paie un 💀, ou un joker.
+      if ((ig === '*' || ig === r || r === 'any') && !tried.has(r)) {
         tried.add(r);
         recurse(
           i + 1,

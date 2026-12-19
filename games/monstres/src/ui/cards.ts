@@ -58,8 +58,8 @@ function effectPieces(e: Effect): Piece[] {
       if (e.symbol) p.push(tx('+'), ic(FAM_OUT_SVG[e.symbol]));
       if (e.each) p.push(fearEach(e.each));
       break;
-    case 'ignore':
-      p.push(tx('−'), ...Array.from({ length: e.count ?? 1 }, () => ic(MAT_SVG[mat(e.material)])));
+    case 'gain':
+      p.push(tx('+'), ic(MAT_SVG[mat(e.material)]));
       break;
     case 'substitute':
       p.push(ic(MAT_SVG[mat(e.from)]), tx('→'), ic(MAT_SVG[mat(e.to)]));

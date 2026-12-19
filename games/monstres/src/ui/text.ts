@@ -34,10 +34,8 @@ function coreText(e: Effect): string {
       return e.from === '*'
         ? `Créer : 1 carte quelconque paie ${mat(e.to)} (une fois par création)`
         : `Créer : 1 ${MAT_LABEL[e.from]} paie ${mat(e.to)} (une fois par création)`;
-    case 'ignore':
-      return (e.count ?? 1) > 1
-        ? `Créer : ignore ${e.count} ${e.material === '*' ? 'morceaux au choix' : `${MAT_LABEL[e.material]}s`}`
-        : `Créer : ignore 1 ${mat(e.material)}`;
+    case 'gain':
+      return `Créer : gagne 1 ${mat(e.material)}, seulement pour cette création`;
     case 'buildDraw':
       return 'Créer : après la création, pioche 1 carte';
     case 'aucun':

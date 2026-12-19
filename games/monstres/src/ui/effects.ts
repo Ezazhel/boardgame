@@ -104,8 +104,8 @@ function coreTemplate(e: Effect): string {
       return cards(e.cards) + (e.plus ? ` + ${tok(e.plus)}` : '');
     case 'envoyer':
       return [e.fear ? `+${e.fear}{fear}` : '', e.symbol ? `+{${e.symbol}}` : '', e.each ? `+1{fear}/{${e.each}}` : ''].filter(Boolean).join(' ');
-    case 'ignore':
-      return `{create} −${tok(e.material).repeat(e.count ?? 1)}`;
+    case 'gain':
+      return `{create} +${tok(e.material)}`;
     case 'substitute':
       return `{create} ${tok(e.from)}→${tok(e.to)}`;
     case 'buildDraw':

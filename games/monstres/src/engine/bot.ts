@@ -37,8 +37,8 @@ function powerValue(card: Card): number {
     case 'piocher':
       v = e.cards + (e.plus ? 0.8 : 0);
       break;
-    case 'ignore':
-      v = 1.2 * (e.count ?? 1) + (e.material === '*' ? 0.5 : 0);
+    case 'gain':
+      v = 1.2 + (e.material === '*' ? 0.5 : 0);
       break;
     case 'substitute':
     case 'buildDraw':
@@ -256,7 +256,7 @@ function chooseMonster(game: Game, persona: Persona) {
       break;
     }
     case 'substitute':
-    case 'ignore':
+    case 'gain':
     case 'buildDraw': {
       const b = bestBuild(game, persona, [e, ...game.passives('creer')]);
       score = b ? b.score * 0.6 : -Infinity;

@@ -11,7 +11,8 @@ const Fe = (fear: number): Effect => ({ kind: 'envoyer', fear });
 /** Goule (passif) : +1 Frayeur par monstre de cette famille dans l'équipe. */
 const Ea = (each: Family): Effect => ({ kind: 'envoyer', fear: 0, each });
 const S = (from: Material | '*', to: Material | '*'): Effect => ({ kind: 'substitute', from, to });
-const I = (material: Material | '*', count = 1): Effect => (count > 1 ? { kind: 'ignore', material, count } : { kind: 'ignore', material });
+/** Golem ou Charognard activé : gagne 1 morceau pour cette création ('*' : au choix). */
+const G = (material: Material | '*'): Effect => ({ kind: 'gain', material });
 /** Golem (passif) : après chaque création, pioche 1. */
 const B: Effect = { kind: 'buildDraw' };
 /** Sans effet : +1 Frayeur. */
@@ -56,8 +57,8 @@ const ROND: Def[] = [
   ['Pie Voleuse', 'T', Pi(0, 'main')],
   ['Asticot', 'T', Pi(0, 'pied')],
   ['Cafard', 'P', Pi(0, 'corps')],
-  ['Musaraigne', 'M', Pi(0, 'tete')],
-  ['Mulot Recousu', 'C', Pi(0, 'pied')],
+  ['Musaraigne', 'M', G('tete')],
+  ['Mulot Recousu', 'C', G('pied')],
   ['Corbeau Recousu', 'TM', C('corps')],
   ['Chiffonnier', 'MM', C('main')],
   ['Charognard Errant', 'PM', Pi(1)],
@@ -67,7 +68,7 @@ const ROND: Def[] = [
   ['Blaireau Fouisseur', 'PP', N],
   ['Ramasse-Os', 'CMX', C('*')],
   ['Hyène de Crypte', 'TPX', C('*')],
-  ['Vautour Gris', 'TMX', Pi(1)],
+  ['Vautour Gris', 'TMX', G('*')],
   ['Vautrin', 'CTX', N],
   ['Mille-Poches', 'TPX', Pi(1), 'croix'],
   ['Grand Récupérateur', 'TPMX', Pi(1)],
@@ -100,25 +101,25 @@ const TRIANGLE: Def[] = [
 
 /** ■ Carré — Golems : Créer. */
 const CARRE: Def[] = [
-  ["Golem d'Argile", 'C', I('corps')],
-  ['Rapiéceur', 'M', I('main')],
-  ['Boulon', 'T', I('tete')],
-  ['Pelote', 'P', I('pied')],
-  ['Pantin', 'T', S('corps', '*')],
-  ['Poupée Cousue', 'P', S('pied', '*')],
+  ["Golem d'Argile", 'C', G('corps')],
+  ['Rapiéceur', 'M', G('main')],
+  ['Boulon', 'T', G('tete')],
+  ['Pelote', 'P', G('pied')],
+  ['Pantin', 'T', G('tete')],
+  ['Poupée Cousue', 'P', G('corps')],
   ['Couturier', 'MT', C('main')],
   ['Greffeur', 'TC', C('corps')],
   ['Bricoleur', 'CP', N],
   ['Golem de Chiffons', 'PM', C('pied')],
-  ['Automate', 'CM', S('corps', '*')],
+  ['Automate', 'CM', G('pied')],
   ['Ravaudeur', 'TP', C('tete')],
-  ['Mécanos', 'MP', I('main')],
+  ['Mécanos', 'MP', G('main')],
   ['Assembleur', 'CTX', P(B)],
   ['Chimère Boulonnée', 'CPX', P(B)],
-  ['Golem de Fer', 'CMX', I('*')],
+  ['Golem de Fer', 'CMX', G('*')],
   ['Horloger Mort', 'TPX', N],
-  ['Béhémoth', 'CTX', I('*'), 'triangle'],
-  ['Colosse', 'CTMX', I('*')],
+  ['Béhémoth', 'CTX', G('*'), 'triangle'],
+  ['Colosse', 'CTMX', G('*')],
   ['Golem Primordial', 'CTPX', N],
 ];
 

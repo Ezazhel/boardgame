@@ -91,6 +91,8 @@ describe('deck', () => {
     for (const c of buildDeck()) {
       // Passifs : convertisseurs (Créer, toute famille), ou le passif de sa famille (+1 Frayeur par famille, pioche après création).
       if (c.effect.passive && c.effect.kind === 'substitute') expect(c.effect.to, c.name).toBe('*');
+      // « Gagner 1 morceau » (Créer) : sur les Golems et quelques Charognards.
+      else if (c.effect.kind === 'gain') expect(['carre', 'rond'], c.name).toContain(c.family);
       else if (c.effect.kind !== 'aucun') expect(effectAction(c.effect), c.name).toBe(FAMILY_ACTION[c.family]);
     }
   });
@@ -132,11 +134,13 @@ describe('paiement', () => {
     expect(findPayment(['corps', 'tete'], [res(1, 'main'), res(2, 'pied')], two)?.used).toHaveLength(2);
   });
 
-  it('ignorer un matériau', () => {
-    const rules = rulesFrom([{ kind: 'ignore', material: '*' }]);
-    const p = findPayment(['corps', 'tete'], [res(1, 'corps')], rules);
-    expect(p?.ignored).toEqual(['tete']);
+  it('gagner un morceau : au choix, ou précis (qui paie aussi un joker)', () => {
+    const p = findPayment(['corps', 'tete'], [res(1, 'corps')], rulesFrom([{ kind: 'gain', material: '*' }]));
+    expect(p?.gained).toEqual(['tete']);
     expect(p?.used).toHaveLength(1);
+    const q = findPayment(['corps', 'any'], [res(1, 'corps')], rulesFrom([{ kind: 'gain', material: 'tete' }]));
+    expect(q?.gained).toEqual(['any']);
+    expect(findPayment(['corps', 'main'], [res(1, 'corps')], rulesFrom([{ kind: 'gain', material: 'tete' }]))).toBeNull();
   });
 
   it('transformer : 2 cartes quelconques paient un morceau qui manque', () => {
@@ -318,8 +322,8 @@ describe('partie', () => {
     expect(g.tableau.map((m) => m.card.id)).toContain(target.id);
   });
 
-  it('Créer : un Golem activé crée encore un monstre, en ignorant un morceau ; le nouveau monstre arrive à droite', () => {
-    const golem = card('carre', { kind: 'ignore', material: 'tete' });
+  it('Créer : un Golem activé crée encore un monstre, avec 1 morceau gagné ; le nouveau monstre arrive à droite', () => {
+    const golem = card('carre', { kind: 'gain', material: 'tete' });
     const target = card('triangle', undefined, { cost: ['corps', 'tete'], back: ['pied'] });
     const pay = card('rond', undefined, { cost: ['main'], back: ['corps'] });
     const played = card('croix');

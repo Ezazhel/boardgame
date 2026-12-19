@@ -441,7 +441,8 @@ export class Game {
     this.boost = m;
     this.usedThisTurn.push(m.card.id);
     const e = m.card.effect;
-    this.action = FAMILY_ACTION[m.card.family];
+    // L'action que lance son effet (un Charognard qui gagne un morceau lance une création).
+    this.action = effectAction(e) ?? FAMILY_ACTION[m.card.family];
     this.say(`Active ${m.card.name}.`);
     switch (e.kind) {
       case 'piocher':
@@ -451,7 +452,7 @@ export class Game {
         this.todo = [{ type: 'envoyer' }];
         break;
       case 'substitute':
-      case 'ignore':
+      case 'gain':
       case 'buildDraw':
         this.todo = [{ type: 'creer' }];
         break;
@@ -572,7 +573,7 @@ export class Game {
     this.say(
       `Créé : ${opt.card.name}, en sacrifiant ${opt.payment.used.map((c) => c.name).join(', ') || 'rien'}` +
         (opt.payment.swapped.length ? ` (${opt.payment.swapped.length} morceau(x) obtenu(s) en transformant 2 cartes)` : '') +
-        (opt.payment.ignored.length ? `, ${opt.payment.ignored.length} matériau(x) ignoré(s)` : '') +
+        (opt.payment.gained.length ? `, ${opt.payment.gained.length} morceau(x) gagné(s)` : '') +
         '.',
     );
     for (let i = 0; i < draws; i++) {

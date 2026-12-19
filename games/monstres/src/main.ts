@@ -2,7 +2,7 @@ import { botTurn, PERSONA_NAME, PERSONAS, type Persona } from './engine/bot.ts';
 import './style.css';
 import { apply, type Command } from './engine/commands.ts';
 import { BASE, COLLECTION, Game, SETUP, familyCounts, setsOf } from './engine/game.ts';
-import { CHILD_KINDS, FAMILIES, FAMILY_ACTION, type Card, type Child, type Monster } from './engine/types.ts';
+import { CHILD_KINDS, FAMILIES, FAMILY_ACTION, effectAction, type Card, type Child, type Monster } from './engine/types.ts';
 import { Net, newRoomCode, type Seat } from './net.ts';
 import { childCard, deckBack, monsterCard } from './ui/cards.ts';
 import { FAM_GLYPH, FAM_LABEL, MAT_LABEL } from './ui/effects.ts';
@@ -104,7 +104,7 @@ function banner1(g: Game, p: Game['pending']): { text: string; buttons: string }
       const m = g.monster(p.id)!;
       const rest = g.tableau.slice(g.tableau.indexOf(m) + 1).filter((x) => g.usable(x)).length;
       return {
-        text: `Tes monstres, de gauche à droite : <b>${m.card.name}</b> (${ACTION_NAME[FAMILY_ACTION[m.card.family]]} avec son effet) — l’activer, ou passer ?${rest ? ` Encore ${rest} après lui.` : ''}`,
+        text: `Tes monstres, de gauche à droite : <b>${m.card.name}</b> (${ACTION_NAME[effectAction(m.card.effect) ?? FAMILY_ACTION[m.card.family]]} avec son effet) — l’activer, ou passer ?${rest ? ` Encore ${rest} après lui.` : ''}`,
         buttons: `<button class="primary" data-act="activate" data-id="${m.card.id}">Activer</button>${skip()}${rest ? '<button class="ghost" data-act="skip-all">Passer tous</button>' : ''}`,
       };
     }

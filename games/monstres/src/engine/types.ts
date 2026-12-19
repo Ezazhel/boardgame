@@ -41,8 +41,8 @@ type EffectCore =
    * Chaque convertisseur sert une fois par création ; on peut en cumuler plusieurs.
    */
   | { kind: 'substitute'; from: Material | '*'; to: Material | '*' }
-  /** Créer : ignorer `count` matériau(x) du coût (1 par défaut ; '*' = au choix). */
-  | { kind: 'ignore'; material: Material | '*'; count?: number }
+  /** Créer (activé) : gagne 1 morceau (`'*'` : au choix), seulement pour cette création. */
+  | { kind: 'gain'; material: Material | '*' }
   /** Créer : après avoir créé un monstre, pioche 1 carte. */
   | { kind: 'buildDraw' }
   /** Repos : +`draw` carte(s) ; avec `plus`, plutôt 1 carte visible qui donne ce morceau. */
@@ -60,7 +60,7 @@ export function effectAction(e: Effect): ActionId | null {
     case 'envoyer':
       return 'envoyer';
     case 'substitute':
-    case 'ignore':
+    case 'gain':
     case 'buildDraw':
       return 'creer';
     case 'rest':
