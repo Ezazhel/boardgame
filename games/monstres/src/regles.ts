@@ -136,7 +136,7 @@ document.getElementById('app')!.innerHTML = `
       <li><b>Coût</b> (en colonne dessous) : les morceaux à payer pour le créer — ${m('corps')} Corps, ${m('tete')} Tête, ${m('main')} Main, ${m('pied')} Pied,
         ${m('any')} n’importe lequel. Un symbole de famille : une carte de cette famille à sacrifier en plus.</li>
       <li><b>Frayeur</b> (losange noir) : ce qu’il apporte quand il effraie.</li>
-      <li><b>Points</b> (hexagone doré, dessous) : ce qu’il rapporte en fin de partie, une fois créé (0 à 3, selon son coût).</li>
+      <li><b>Points</b> (hexagone doré, dessous) : ce qu’il rapporte en fin de partie, une fois créé. 1 par morceau du coût, −1 avec un passif ∞, +1 sans effet, +2 s’il demande une carte de famille.</li>
       <li><b>Effet</b> (en bas) : bloc plein ${`<span class="ri tap">${CARD_SVG.tap}</span>`} = actif, on l’active ; tirets ∞ = passif, il sert tout seul ; vide = sans effet.</li>
       <li><b>Morceau</b> (coin en bas à droite) : ce que donne la carte quand on la sacrifie.</li>
     </ol>

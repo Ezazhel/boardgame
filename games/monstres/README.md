@@ -68,7 +68,14 @@ Le **bonus ⚡** d'un enfant se fait tout de suite, avant la suite (et avant tes
   On finit alors le tour de table : chaque joueur après celui qui a déclenché la fin joue encore une fois (personne ne rejoue si c'est le dernier joueur).
 - **Collection de monstres** créés : dans une même famille, le 3e monstre et chacun des suivants
   rapportent **+1** ; chaque **série complète** (● ▲ ■ ✚) rapporte **+3**, et elles se cumulent.
-- **Score** = enfants effrayés + **points des monstres** créés (hexagone doré sous la Frayeur, façon Race for the Galaxy : coût, carte de famille comprise, moins 1, soit 0 à 3) + collection de monstres.
+- **Score** = enfants effrayés + **points des monstres** créés (hexagone doré sous la Frayeur, façon Race for the Galaxy) + collection de monstres.
+- **Points des monstres** (barème, calculé dans `pointsOf`, `src/engine/cards.ts`) :
+  - **+1 par morceau** du coût ;
+  - **−1** s'il a un **passif ∞** ;
+  - **+1** s'il n'a **pas d'effet** ;
+  - **+2** s'il demande une **carte d'une famille précise**.
+
+  Une carte à 1 morceau vaut donc 1 point (0 si elle a un passif) : jouer petit n'est pas pénalisé.
 - **Joker** (?) : exactement un dans le coût des cartes à 3 ou 4 (enfant compris), aucun sur les cartes à 1 ou 2.
 - **Coûts** de 1 à 4 morceaux, en colonne à gauche de la carte, toujours dans l'ordre C · T · M · P · ? (? = n'importe quel morceau).
 - **Cartes** (gabarit « Coins ») : carré de famille et coût en colonne à gauche (enfants d'abord), nom en étiquette, Frayeur en losange, effet en bas (bloc plein = actif, tirets ∞ = passif), morceau du sacrifice dans le coin. Morceaux en forme + couleur : Corps hexagone rouge, Tête rond os, Main carré jaune, Pied triangle brun. Icônes dans `src/ui/cardSvg.ts`.

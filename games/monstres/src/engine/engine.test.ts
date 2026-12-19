@@ -53,9 +53,15 @@ describe('deck', () => {
     for (const f of FAMILIES) expect(passive(f).filter((c) => c.cost.length === 2), f).toHaveLength(4);
   });
 
-  it('points des monstres : coût (carte de famille comprise) moins 1, et ils comptent au score', () => {
+  it('points des monstres : 1 par morceau, −1 passif, +1 sans effet, +2 famille précise ; ils comptent au score', () => {
     const deck = buildDeck();
-    for (const c of deck) expect(c.points, c.name).toBe(c.cost.length + (c.famCost ? 1 : 0) - 1);
+    const byName = (n: string) => deck.find((c) => c.name === n)!;
+    expect(byName('Asticot').points).toBe(1);
+    expect(byName('Boulon').points).toBe(0);
+    expect(byName('Roi des Rats').points).toBe(5);
+    expect(byName('Béhémoth').points).toBe(4);
+    expect(byName('Mille-Poches').points).toBe(5);
+    for (const c of deck) expect(c.points, c.name).toBeGreaterThanOrEqual(0);
     const g = new Game(1, ['A']);
     const before = g.scoreOf(0);
     g.players[0].tableau.push({ card: deck.find((c) => c.points === 3)!, exhausted: false });
