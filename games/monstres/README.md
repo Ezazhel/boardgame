@@ -17,7 +17,7 @@ npm run sim -- 500    # parties de bots : solo par persona, puis tables rush pet
 
 ## Règles du prototype
 
-> L'extrait en PDF (`docs/regles.pdf`) décrit une version plus ancienne (grille, fouille du cimetière).
+> Règles à imprimer, avec l'index des effets : `docs/regles.pdf` (page `regles.html`, régénérée par `npm run pnp`).
 
 Tu diriges une agence de monstres cousus main. But : **effrayer les enfants pas sages**.
 
@@ -71,7 +71,7 @@ Le **bonus ⚡** d'un enfant se fait tout de suite, avant la suite (et avant tes
 - **Joker** (?) : exactement un dans le coût des cartes à 3 ou 4 (enfant compris), aucun sur les cartes à 1 ou 2.
 - **Coûts** de 1 à 4 morceaux, en colonne à gauche de la carte, toujours dans l'ordre C · T · M · P · ? (? = n'importe quel morceau).
 - **Cartes** (gabarit « Coins ») : carré de famille et coût en colonne à gauche (enfants d'abord), nom en étiquette, Frayeur en losange, effet en bas (bloc plein = actif, tirets ∞ = passif), morceau du sacrifice dans le coin. Morceaux en forme + couleur : Corps hexagone rouge, Tête rond os, Main carré jaune, Pied triangle brun. Icônes dans `src/ui/cardSvg.ts`.
-- **Print-and-play** : `npm run pnp` produit `print/monstres-pnp.pdf` (monstres en planches 3 × 3 au format poker 63 × 88 mm, enfants en planches 4 × 4 au format mini-euro 44 × 68 mm, traits de coupe) et une image par carte dans `print/cartes/`.
+- **Print-and-play** : `npm run pnp` produit `docs/regles.pdf`, `print/monstres-pnp.pdf` (monstres en planches 3 × 3 au format poker 63 × 88 mm, enfants en planches 4 × 4 au format mini-euro 44 × 68 mm, traits de coupe) et une image par carte dans `print/cartes/`.
 
 ## Code
 

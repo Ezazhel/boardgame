@@ -90,11 +90,28 @@ const INFINITY =
  * en bas l'effet (bloc plein = actif, contour en tirets ∞ = passif) et, dans le coin, le morceau donné au sacrifice.
  * Icônes d'effet : 96 px pour 1 ou 2 icônes, 80 px au-delà, sur une carte de 750 px de large.
  */
-export function monsterCard(c: Card, o: CardOpts = {}): string {
-  const cost = sortMats(c.cost);
+/** Le bloc d'effet du bas de la carte (plein = actif, tirets ∞ = passif, vide = sans effet). */
+function effectArea(c: Card): string {
   const pieces = effectPieces(c.effect);
   const passive = !!c.effect.passive;
   const fs = pieces.filter((x) => x.icon).length <= 2 ? 2.2069 : 1.8391;
+  return `<div class="mc-effect ${passive ? 'passive' : 'active'}" title="${effectText(c.effect)}">
+        ${
+          c.effect.kind === 'aucun'
+            ? ''
+            : `<span class="mc-tap" title="${passive ? 'Passif : sert à chaque fois, ne s’active pas' : 'Actif : on l’active une fois par tour, dans la ligne de ses monstres'}">${passive ? INFINITY : CARD_SVG.tap}</span>`
+        }
+        <div class="mc-pcs" style="font-size:${fs}em">${pieces.map((x) => x.html).join('')}</div>
+      </div>`;
+}
+
+/** Le seul bloc d'effet d'une carte, à sa taille sur une carte de `w` px (pour l'index des effets des règles). */
+export function effectStrip(c: Card, w = 150): string {
+  return `<div class="mc mc-strip fam-${c.family}" style="--w:${w}px"><div class="mc-bottom">${effectArea(c)}</div></div>`;
+}
+
+export function monsterCard(c: Card, o: CardOpts = {}): string {
+  const cost = sortMats(c.cost);
   const famTitle = `${FAM_LABEL[c.family]} · ${FAMILY_ACTION_NAME[c.family]}`;
   return `<div class="mc fam-${c.family} ${o.tired ? 'tired' : ''} ${o.cls ?? ''}" style="--w:${o.w ?? 150}px" data-zoom="m">
     <div class="mc-body">
@@ -109,14 +126,7 @@ export function monsterCard(c: Card, o: CardOpts = {}): string {
       </div>
     </div>
     <div class="mc-bottom">
-      <div class="mc-effect ${passive ? 'passive' : 'active'}" title="${effectText(c.effect)}">
-        ${
-          c.effect.kind === 'aucun'
-            ? ''
-            : `<span class="mc-tap" title="${passive ? 'Passif : sert à chaque fois, ne s’active pas' : 'Actif : on l’active une fois par tour, dans la ligne de ses monstres'}">${passive ? INFINITY : CARD_SVG.tap}</span>`
-        }
-        <div class="mc-pcs" style="font-size:${fs}em">${pieces.map((x) => x.html).join('')}</div>
-      </div>
+      ${effectArea(c)}
       ${c.back.length ? `<span class="mc-sac" title="Sacrifie cette carte depuis ta main pour obtenir : ${c.back.map((m) => MAT_LABEL[m]).join(' ou ')}">${c.back.map((m) => MAT_SVG[m]).join('')}</span>` : ''}
     </div>
   </div>`;

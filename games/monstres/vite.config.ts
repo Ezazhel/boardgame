@@ -7,7 +7,7 @@ export default defineConfig({
   build: {
     outDir: '../../dist/monstres',
     emptyOutDir: true,
-    // print.html : les planches du print-and-play, imprimables depuis le navigateur.
-    rollupOptions: { input: { main: 'index.html', print: 'print.html' } },
+    // print.html : les planches du print-and-play ; regles.html : les règles. Imprimables depuis le navigateur.
+    rollupOptions: { input: { main: 'index.html', print: 'print.html', regles: 'regles.html' } },
   },
 });

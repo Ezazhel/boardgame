@@ -2,7 +2,8 @@
  * Print-and-play : `npm run pnp`.
  * Lance le serveur Vite et Chrome sans fenêtre, puis écrit :
  * - print/monstres-pnp.pdf : planches A4, monstres en 3 × 3 cartes poker (63 × 88 mm), enfants en 4 × 4 mini-euro (44 × 68 mm), traits de coupe ;
- * - print/cartes/NNN-nom.png : chaque carte seule, 750 × 1050 px (enfants : 1050 × 680).
+ * - print/cartes/NNN-nom.png : chaque carte seule, 750 × 1050 px (enfants : 1050 × 680) ;
+ * - docs/regles.pdf : les règles (regles.html), avec l'index des effets.
  * Chrome : CHROME=/chemin/vers/chrome pour un autre emplacement.
  */
 import { spawn } from 'node:child_process';
@@ -68,6 +69,12 @@ try {
   const pdf = await send('Page.printToPDF', { printBackground: true, preferCSSPageSize: true });
   writeFileSync(join(out, 'monstres-pnp.pdf'), Buffer.from(pdf.data, 'base64'));
   console.log('print/monstres-pnp.pdf');
+
+  // Les règles, avec l'index des effets calculé depuis le paquet.
+  await open(`${base}regles.html`);
+  const rules = await send('Page.printToPDF', { printBackground: true, preferCSSPageSize: true });
+  writeFileSync(join(root, 'docs', 'regles.pdf'), Buffer.from(rules.data, 'base64'));
+  console.log('docs/regles.pdf');
 
   await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 1200, deviceScaleFactor: 1, mobile: false });
   await open(`${base}print.html?solo`);
