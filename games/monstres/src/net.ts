@@ -5,25 +5,46 @@ import type { Command } from './engine/commands.ts';
  * Multijoueur pair-à-pair (WebRTC, signalisation via des relais Nostr publics).
  * L'hôte tient la liste des joueurs et lance la partie ; ensuite chaque joueur
  * diffuse ses commandes, que tout le monde rejoue dans le même ordre.
+ *
+ * Chaque navigateur a un identifiant stable (`client`, gardé le temps de l'onglet, même après un rechargement) :
+ * celui qui revient reprend sa place. Un nouveau venu peut prendre la place d'un joueur absent, ou regarder.
  */
 
 export interface Seat {
+  /** Le pair WebRTC qui tient cette place (change à chaque connexion). */
   id: string;
   name: string;
+  /** L'identifiant stable du navigateur qui tient cette place. */
+  client: string;
 }
 
 type Msg =
-  | { t: 'hello'; name: string }
+  | { t: 'hello'; name: string; client: string }
   | { t: 'lobby'; players: Seat[] }
   | { t: 'start'; seed: number; players: Seat[] }
   | { t: 'cmd'; n: number; cmd: Command }
-  | { t: 'sync'; seed: number; players: Seat[]; log: Command[] };
+  | { t: 'sync'; seed: number; players: Seat[]; log: Command[] }
+  /** Ce pair prend cette place (il revient, ou remplace un absent). */
+  | { t: 'claim'; seat: number; name: string; client: string };
 
 export interface NetEvents {
   onLobby(players: Seat[]): void;
-  onStart(seed: number, players: Seat[], log: Command[]): void;
+  /** `seat` : ma place, ou null si je n'en ai pas (je regarde, ou je peux reprendre celle d'un absent). */
+  onStart(seed: number, players: Seat[], log: Command[], seat: number | null): void;
   onCommand(n: number, cmd: Command): void;
   onStatus(text: string): void;
+  /** Un joueur arrive, part ou reprend une place : les places et leur présence ont changé. */
+  onSeats(players: Seat[]): void;
+}
+
+/** L'identifiant stable de ce navigateur (le temps de l'onglet, rechargements compris). */
+export function clientId(): string {
+  let id = sessionStorage.getItem('monstres.client');
+  if (!id) {
+    id = Math.random().toString(36).slice(2, 10);
+    sessionStorage.setItem('monstres.client', id);
+  }
+  return id;
 }
 
 export class Net {
@@ -36,6 +57,7 @@ export class Net {
 
   readonly code: string;
   readonly name: string;
+  readonly client = clientId();
   readonly isHost: boolean;
   private readonly ev: NetEvents;
 
@@ -51,22 +73,25 @@ export class Net {
 
     this.room.onPeerJoin(({ peerId }) => {
       ev.onStatus(`Connecté à un joueur (${Object.keys(this.room.getPeers()).length} pair(s)).`);
-      void this.send({ t: 'hello', name }, peerId);
-      // Un joueur arrive en cours de partie : l'hôte lui renvoie tout.
-      if (this.isHost && this.started) void this.send({ t: 'sync', ...this.started }, peerId);
+      void this.send({ t: 'hello', name, client: this.client }, peerId);
+      // Un joueur arrive en cours de partie : chacun lui renvoie tout (il garde la première réponse).
+      if (this.started) void this.send({ t: 'sync', ...this.started }, peerId);
+      ev.onSeats(this.players);
     });
     this.room.onPeerLeave(({ peerId }) => {
-      ev.onStatus('Un joueur s’est déconnecté.');
+      const seat = this.players.find((p) => p.id === peerId);
+      ev.onStatus(seat && this.started ? `${seat.name} s’est déconnecté — sa place est gardée.` : 'Un joueur s’est déconnecté.');
       if (this.isHost && !this.started) {
         this.players = this.players.filter((p) => p.id !== peerId);
         this.broadcastLobby();
       }
+      ev.onSeats(this.players);
     });
 
     void this.room.getSelf().then((self) => {
       this.selfId = self.peerId;
       if (isHost) {
-        this.players = [{ id: self.peerId, name }];
+        this.players = [{ id: self.peerId, name, client: this.client }];
         ev.onLobby(this.players);
       }
       ev.onStatus(isHost ? 'Salle ouverte : partage le code.' : 'Recherche de l’hôte…');
@@ -82,7 +107,7 @@ export class Net {
     switch (msg.t) {
       case 'hello':
         if (this.isHost && !this.started && !this.players.some((p) => p.id === from)) {
-          this.players.push({ id: from, name: msg.name });
+          this.players.push({ id: from, name: msg.name, client: msg.client });
           this.broadcastLobby();
         }
         return;
@@ -93,11 +118,25 @@ export class Net {
         }
         return;
       case 'start':
-      case 'sync':
+      case 'sync': {
         if (this.started) return;
-        this.started = { seed: msg.seed, players: msg.players, log: msg.t === 'sync' ? [...msg.log] : [] };
-        this.ev.onStart(msg.seed, msg.players, this.started.log);
+        this.players = msg.players.map((p) => ({ ...p }));
+        this.started = { seed: msg.seed, players: this.players, log: msg.t === 'sync' ? [...msg.log] : [] };
+        // Je reviens : je reprends ma place (même navigateur), et je préviens les autres.
+        const mine = this.players.findIndex((p) => p.client === this.client);
+        if (mine >= 0 && this.players[mine].id !== this.selfId) this.claim(mine);
+        this.ev.onStart(msg.seed, this.players, this.started.log, mine >= 0 ? mine : null);
         return;
+      }
+      case 'claim': {
+        const seat = this.players[msg.seat];
+        if (!seat) return;
+        seat.id = from;
+        seat.client = msg.client;
+        this.ev.onStatus(msg.name === seat.name ? `${seat.name} est de retour.` : `${msg.name} reprend la place de ${seat.name}.`);
+        this.ev.onSeats(this.players);
+        return;
+      }
       case 'cmd':
         if (!this.started || msg.n !== this.started.log.length) return; // doublon ou hors d'ordre
         this.started.log.push(msg.cmd);
@@ -110,9 +149,24 @@ export class Net {
   start() {
     if (!this.isHost || this.started) return;
     const seed = Math.floor(Math.random() * 1_000_000);
-    this.started = { seed, players: [...this.players], log: [] };
-    void this.send({ t: 'start', seed, players: this.started.players });
-    this.ev.onStart(seed, this.started.players, []);
+    this.started = { seed, players: this.players, log: [] };
+    void this.send({ t: 'start', seed, players: this.players });
+    this.ev.onStart(seed, this.players, [], 0);
+  }
+
+  /** Ce joueur est-il connecté (moi, ou un pair présent) ? */
+  present(seat: Seat): boolean {
+    return seat.id === this.selfId || seat.id in this.room.getPeers();
+  }
+
+  /** Prends cette place (la mienne, ou celle d'un joueur absent). */
+  claim(seat: number) {
+    const s = this.players[seat];
+    if (!s) return;
+    s.id = this.selfId;
+    s.client = this.client;
+    void this.send({ t: 'claim', seat, name: this.name, client: this.client });
+    this.ev.onSeats(this.players);
   }
 
   /** Diffuse une commande jouée localement (déjà appliquée chez soi). */

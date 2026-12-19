@@ -1,15 +1,15 @@
-import type { DrawFrom, Game, Side } from './game.ts';
+import type { DrawFrom, Game } from './game.ts';
 
 /**
  * Une décision de joueur. Le moteur est déterministe (graine) : rejouer la même
  * liste de commandes donne la même partie chez tous les joueurs.
  */
 export type Command =
-  /** Pose une carte de la main au début ou à la fin de la rivière. */
-  | { t: 'play'; id: number; side?: Side }
-  /** Repos simple : tous ses monstres redeviennent prêts, et pioche 1. */
+  /** Pose une carte de la main à droite de la rivière. */
+  | { t: 'play'; id: number }
+  /** Repos simple : tous ses monstres redeviennent prêts, et pioche 2. */
   | { t: 'pass' }
-  /** Après la rangée : active ce monstre (il fait l'action de sa famille avec son effet). */
+  /** Dans la ligne de ses monstres : active le monstre en cours (il fait l'action de sa famille avec son effet). */
   | { t: 'activate'; id: number }
   | { t: 'draw'; from: DrawFrom; id?: number }
   | { t: 'send'; child: number; ids: number[] }
@@ -17,15 +17,15 @@ export type Command =
   | { t: 'discard'; ids: number[] }
   | { t: 'keep'; ids: number[] }
   | { t: 'reactivate'; id: number }
-  /** Après la rivière : prend cette carte de la rivière. */
-  | { t: 'take'; id: number }
-  /** Renonce à la suite de l'action en cours, ou termine la phase de ses monstres. */
-  | { t: 'skip' };
+  /** Renonce à la suite de l'action en cours ; dans la ligne de ses monstres, passe ce monstre (`all` : tous). */
+  | { t: 'skip'; all?: boolean }
+  /** « Fin de tour » : passe la main. */
+  | { t: 'end' };
 
 export function apply(game: Game, cmd: Command): void {
   switch (cmd.t) {
     case 'play':
-      return game.play(cmd.id, cmd.side);
+      return game.play(cmd.id);
     case 'pass':
       return game.pass();
     case 'activate':
@@ -42,9 +42,9 @@ export function apply(game: Game, cmd: Command): void {
       return game.keep(cmd.ids);
     case 'reactivate':
       return game.reactivate(cmd.id);
-    case 'take':
-      return game.take(cmd.id);
     case 'skip':
-      return game.skip();
+      return game.skip(cmd.all);
+    case 'end':
+      return game.endTurn();
   }
 }

@@ -1,4 +1,4 @@
-import { collectionScore, phobiaMet, type Game, type Side } from './game.ts';
+import { collectionScore, phobiaMet, type Game } from './game.ts';
 import { findPayment, rulesFrom, type Payment } from './payment.ts';
 import { FAMILY_ACTION, type ActionId, type Card, type Child, type Effect, type Family, type Material, type Monster } from './types.ts';
 
@@ -168,27 +168,24 @@ function bestMission(game: Game, persona: Persona, effects: Effect[], exclude: n
 
 // ------------------------------------------------------------------ valeur d'une action
 
-/** Ce que rapporterait cette action maintenant (estimation, pour choisir où poser sa carte). */
+/** Ce que rapporterait l'action de base de la rangée maintenant (avec les passifs). */
 function actionValue(game: Game, persona: Persona, action: ActionId): number {
-  const mine = game.ready.filter((m) => FAMILY_ACTION[m.card.family] === action && !m.card.effect.passive).map((m) => m.card.effect);
-  const all = [...mine, ...game.passives(action)];
+  const passives = game.passives(action);
   switch (action) {
     case 'piocher':
       // Main presque vide : piocher devient vital (sinon on ne crée plus rien).
-      return game.hand.length >= 9 ? 0.2 : (game.hand.length <= 3 ? 4 : 1.6) + all.length * 1.2;
+      return game.hand.length >= 9 ? 0.2 : (game.hand.length <= 3 ? 4 : 1.6) + passives.length * 1.2;
     case 'creer': {
-      // La rangée crée avec les passifs ; un Golem activé ensuite crée encore, avec son effet.
-      const row = bestBuild(game, persona, game.passives('creer'));
-      const golem = Math.max(0, ...mine.map((e) => bestBuild(game, persona, [e, ...game.passives('creer')])?.score ?? 0)) * 0.6;
-      return (row && row.score > 0 ? row.score * 0.6 + 1 : 0) + (golem > 0.3 ? golem : 0);
+      const row = bestBuild(game, persona, passives);
+      return row && row.score > 0 ? row.score * 0.6 + 1 : 0;
     }
     case 'envoyer': {
-      const m = bestMission(game, persona, game.passives('envoyer'));
+      const m = bestMission(game, persona, passives);
       return m ? Math.max(0, m.score) : 0;
     }
     case 'repos': {
       const tired = game.tableau.filter((m) => m.exhausted).length;
-      return Math.min(tired, 1 + mine.filter((e) => e.kind === 'reactive').length) * 1.5 + mine.filter((e) => e.kind === 'rest').length;
+      return Math.min(tired, 1 + passives.filter((e) => e.kind === 'reactive').length) * 1.5;
     }
   }
 }
@@ -206,10 +203,12 @@ function looping(game: Game): boolean {
   return past.includes(sig);
 }
 
-/** Pose une carte (ou repos simple) : la rangée qui rapporte le plus, moins ce que coûte la carte posée. */
+/** Pose une carte à droite (ou repos simple) : la rangée qui rapporte le plus, moins ce que coûte la carte posée. */
 function choosePlay(game: Game, persona: Persona) {
   const tired = game.tableau.filter((m) => m.exhausted).length;
-  if (!game.hand.length || looping(game)) return game.pass();
+  // Main vide, ou le bot tourne en rond avec une main pas pleine : repos simple. Main pleine : il pose une carte.
+  const loop = looping(game);
+  if (!game.hand.length || (loop && game.hand.length < 8)) return game.pass();
   const value: Record<ActionId, number> = {
     piocher: actionValue(game, persona, 'piocher'),
     creer: actionValue(game, persona, 'creer'),
@@ -227,51 +226,49 @@ function choosePlay(game: Game, persona: Persona) {
     }, 0);
   };
   const need = neededMaterials(game, persona);
-  let best: { id: number; side: Side; score: number } | null = null;
-  for (const c of game.hand)
-    for (const side of ['gauche', 'droite'] as Side[]) {
-      const queue = side === 'gauche' ? [c, ...game.river] : [...game.river, c];
-      const score = queueValue(queue) - keepValue(game, c, persona, need) * 0.8;
-      if (!best || score > best.score) best = { id: c.id, side, score };
-    }
-  const rest = tired * 1.3 + (game.hand.length <= 3 ? 2 : 0.8);
-  if (rest > best!.score + 1) return game.pass();
-  game.play(best!.id, best!.side);
+  let best: { id: number; score: number } | null = null;
+  for (const c of game.hand) {
+    const score = queueValue([...game.river, c]) - keepValue(game, c, persona, need) * 0.8;
+    if (!best || score > best.score) best = { id: c.id, score };
+  }
+  // Repos simple : tout réactiver, et 2 cartes.
+  const rest = tired * 1.3 + (game.hand.length <= 3 ? 3 : game.hand.length >= 9 ? -2 : 1.6);
+  if (!loop && rest > best!.score + 1) return game.pass();
+  game.play(best!.id);
 }
 
-/** Après la rangée : active le monstre qui rapporte le plus, tant que ça vaut le coup. */
+/** Dans la ligne de ses monstres : active le monstre en cours s'il rapporte assez, sinon passe. */
 function chooseMonster(game: Game, persona: Persona) {
-  let best: { id: number; score: number } | null = null;
-  const tired = (f?: Family) => game.tableau.filter((m) => m.exhausted && (!f || m.card.family === f)).length;
-  for (const m of game.activable()) {
-    const e = m.card.effect;
-    let score = -Infinity;
-    switch (e.kind) {
-      case 'piocher':
-      case 'rest': {
-        const vis = e.plus ? game.visibleWith(e.plus).length > 0 : true;
-        score = vis && game.hand.length < 9 ? (game.hand.length <= 4 ? 2.5 : 1.4) : -Infinity;
-        break;
-      }
-      case 'envoyer': {
-        const mission = bestMission(game, persona, [e, ...game.passives('envoyer')], [m.card.id]);
-        score = mission ? mission.score - 0.5 : -Infinity;
-        break;
-      }
-      case 'substitute':
-      case 'ignore':
-      case 'buildDraw': {
-        const b = bestBuild(game, persona, [e, ...game.passives('creer')]);
-        score = b ? b.score * 0.6 : -Infinity;
-        break;
-      }
-      case 'reactive':
-        score = tired(e.family) > 0 ? 1.2 : -Infinity;
-        break;
+  const p = game.pending;
+  if (p?.type !== 'monstre') return;
+  const m = game.monster(p.id)!;
+  const tired = (f?: Family) => game.tableau.filter((x) => x.exhausted && (!f || x.card.family === f)).length;
+  const e = m.card.effect;
+  let score = -Infinity;
+  switch (e.kind) {
+    case 'piocher':
+    case 'rest': {
+      const vis = e.plus ? game.visibleWith(e.plus).length > 0 : true;
+      score = vis && game.hand.length < 9 ? (game.hand.length <= 4 ? 2.5 : 1.4) : -Infinity;
+      break;
     }
-    if (score > 0.3 && (!best || score > best.score)) best = { id: m.card.id, score };
+    case 'envoyer': {
+      const mission = bestMission(game, persona, [e, ...game.passives('envoyer')], [m.card.id, ...game.usedThisTurn]);
+      score = mission ? mission.score - 0.5 : -Infinity;
+      break;
+    }
+    case 'substitute':
+    case 'ignore':
+    case 'buildDraw': {
+      const b = bestBuild(game, persona, [e, ...game.passives('creer')]);
+      score = b ? b.score * 0.6 : -Infinity;
+      break;
+    }
+    case 'reactive':
+      score = tired(e.family) > 0 ? 1.2 : -Infinity;
+      break;
   }
-  if (best) game.activate(best.id);
+  if (score > 0.3) game.activate(m.card.id);
   else game.skip();
 }
 
@@ -302,8 +299,11 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
       case 'jouer':
         choosePlay(game, persona);
         break;
-      case 'monstres':
+      case 'monstre':
         chooseMonster(game, persona);
+        break;
+      case 'fin':
+        game.endTurn();
         break;
       case 'piocher':
         chooseDraw(game, persona);
@@ -315,7 +315,7 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
         break;
       }
       case 'envoyer': {
-        const m = bestMission(game, persona, game.stepEffects(), game.boost ? [game.boost.card.id] : []);
+        const m = bestMission(game, persona, game.stepEffects(), [...(game.boost ? [game.boost.card.id] : []), ...game.usedThisTurn]);
         if (m && m.score > 0) game.send(m.child.id, m.ids);
         else game.skip();
         break;
@@ -329,13 +329,6 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
       case 'regard':
         game.keep([...p.cards].sort((a, b) => kv(b) - kv(a)).slice(0, p.keep).map((c) => c.id));
         break;
-      case 'prendre': {
-        // Une carte vaut aussi par l'action qu'elle donnera une fois posée dans la rivière.
-        const act = (c: Card) => kv(c) + Math.min(4, actionValue(game, persona, FAMILY_ACTION[c.family])) * 0.6;
-        const best = game.river.filter((c) => c.id !== game.played).sort((a, b) => act(b) - act(a))[0];
-        game.take(best.id);
-        break;
-      }
       case 'defausse':
         game.discard([...game.hand].sort((x, y) => kv(x) - kv(y)).slice(0, p.count).map((c) => c.id));
         break;

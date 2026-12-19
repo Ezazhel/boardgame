@@ -190,7 +190,8 @@ const CHILD_NAMES = [
 /** Frayeur exigée en jeu, au plus : au-delà, l'enfant demande une famille précise plutôt que plus de Frayeur. */
 export const CHILD_FEAR_CAP = 4;
 /** Frayeur de base des 36 enfants, de 2 (facile) à 7 (terrible) ; en jeu, un cran de moins, plafonné à CHILD_FEAR_CAP. */
-const CHILD_FEARS = [2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 7, 7, 7];
+/** Frayeur imprimée (un cran au-dessus de celle à atteindre) : courbe lissée autour de 2-3 → à atteindre 1/2/3/4 = 4/12/12/8. */
+const CHILD_FEARS = [...Array(4).fill(2), ...Array(12).fill(3), ...Array(12).fill(4), ...Array(8).fill(5)] as number[];
 
 /** Bonus immédiats (⚡), un enfant sur trois. */
 const BONUSES: ChildBonus[] = [

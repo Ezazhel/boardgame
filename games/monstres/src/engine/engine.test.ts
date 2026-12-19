@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { botTurn } from './bot.ts';
 import { apply, type Command } from './commands.ts';
 import { buildChildren, buildDeck } from './cards.ts';
-import { BASE, Game, SETUP, collectionScore, type Side } from './game.ts';
+import { BASE, Game, SETUP, collectionScore } from './game.ts';
 import { findPayment, rulesFrom } from './payment.ts';
 import { FAMILY_ACTION, effectAction, type Card, type Child, type Effect, type Material, CHILD_KINDS } from './types.ts';
 
@@ -123,6 +123,12 @@ describe('paiement', () => {
 const deck = buildDeck();
 
 describe('enfants', () => {
+  it('enfants : Frayeur à atteindre 1/2/3/4 = 4/12/12/8, et chaque sorte en a 1/3/3/2', () => {
+    const kids = buildChildren();
+    expect([1, 2, 3, 4].map((f) => kids.filter((k) => k.fear === f).length)).toEqual([4, 12, 12, 8]);
+    for (const kind of CHILD_KINDS) expect([1, 2, 3, 4].map((f) => kids.filter((k) => k.kind === kind && k.fear === f).length), kind).toEqual([1, 3, 3, 2]);
+  });
+
   it('36 enfants ; points = Frayeur, +1 avec une phobie, −1 avec un bonus ⚡ ; à 4 : 7 points, 5 avec un bonus', () => {
     const kids = buildChildren();
     expect(kids).toHaveLength(36);
@@ -165,7 +171,7 @@ const card = (family: Card['family'], effect: Effect = { kind: 'piocher', cards:
   cost: ['corps'],
   fear: 1,
   effect,
-  back: ['corps'],
+  back: [(['corps', 'tete', 'main', 'pied'] as const)[nextId % 4]],
   ...o,
 });
 const mon = (c: Card, exhausted = false) => ({ card: c, exhausted });
@@ -194,110 +200,123 @@ describe('partie', () => {
     expect(g.totalCards).toBe(80);
   });
 
-  it('poser une carte au début ou à la fin : la file se lit de gauche à droite', () => {
-    for (const side of ['gauche', 'droite'] as Side[]) {
-      const played = card('rond');
-      const g = setup({ river: [card('carre'), card('carre'), card('carre')], hand: [played] });
-      g.play(played.id, side);
-      expect(g.steps.map((s) => s.action)).toEqual(side === 'gauche' ? ['piocher', 'creer', 'creer', 'creer'] : ['creer', 'creer', 'creer', 'piocher']);
-    }
-  });
+  /** Termine le tour (défausse de limite de main, puis « Fin de tour »). */
+  const endTurn = (g: Game) => {
+    const p = g.pending;
+    if (p?.type === 'defausse') g.discard(g.hand.slice(0, p.count).map((c) => c.id));
+    g.endTurn();
+  };
 
-  it('la rangée d’abord (actions de base, de gauche à droite), puis ses monstres', () => {
-    const rat = card('rond', { kind: 'piocher', cards: 1 });
-    const played = card('carre');
-    const g = setup({ river: [card('rond'), card('carre'), card('carre')], hand: [played], tableau: [rat] });
-    g.play(played.id, 'droite');
-    // Rangée : la Pioche de base, le Charognard n'est pas encore activé.
-    expect(g.pending).toEqual({ type: 'piocher', left: 1, needs: [] });
-    g.draw('pioche');
-    // Les Créer sont sautés (rien à créer), puis vient la phase des monstres.
-    expect(g.pending).toEqual({ type: 'monstres' });
-    expect(g.activable().map((m) => m.card.id)).toEqual([rat.id]);
-    g.activate(rat.id);
-    expect(g.monster(rat.id)!.exhausted).toBe(true);
-    expect(g.pending).toEqual({ type: 'piocher', left: 1, needs: [] });
-    g.draw('pioche');
-    expect(g.pending).toEqual({ type: 'prendre' });
-    expect(g.hand).toHaveLength(2);
-  });
-
-  it('un monstre ne s’active que si l’action de sa famille est dans la rangée', () => {
-    const goule = card('triangle', { kind: 'envoyer', fear: 1 });
-    const rat = card('rond', { kind: 'piocher', cards: 1 });
+  it('on pose à droite ; la rangée se lit de gauche à droite ; en fin de tour la plus à gauche va au cimetière', () => {
+    const [x, y, z] = [card('carre'), card('croix'), card('triangle')];
     const played = card('rond');
-    const g = setup({ river: [card('croix'), card('croix'), card('croix')], hand: [played], tableau: [goule, rat] });
-    g.play(played.id, 'droite');
+    const g = setup({ river: [x, y, z], hand: [played] });
+    g.graveyard = [];
+    g.play(played.id);
+    expect(g.steps.map((s) => s.action)).toEqual(['creer', 'repos', 'envoyer', 'piocher']);
     while (g.pending?.type === 'piocher') g.draw('pioche');
-    expect(g.pending).toEqual({ type: 'monstres' });
-    expect(g.activable().map((m) => m.card.id)).toEqual([rat.id]);
+    expect(g.pending).toEqual({ type: 'fin' });
+    expect(g.river.map((c) => c.id)).toEqual([y.id, z.id, played.id]);
+    expect(g.graveyard.map((c) => c.id)).toEqual([x.id]);
+    g.endTurn();
+    expect(g.pending).toEqual({ type: 'jouer' });
+  });
+
+  it('rivière bouchée (3 cartes de la même famille, ou du même morceau) : elle part au cimetière, 3 nouvelles', () => {
+    const [x, y, z] = [card('rond'), card('croix'), card('croix')];
+    const played = card('croix');
+    const g = setup({ river: [x, y, z], hand: [played] });
+    g.graveyard = [];
+    g.play(played.id);
+    while (g.pending?.type !== 'fin') g.skip();
+    expect(g.river.map((c) => c.id)).not.toContain(y.id);
+    expect(g.graveyard.map((c) => c.id)).toEqual(expect.arrayContaining([x.id, y.id, z.id, played.id]));
+    expect(g.river).toHaveLength(3);
+    expect(g.riverClogged()).toBe(false);
+    const same = setup({ river: [card('rond', undefined, { back: ['main'] }), card('carre', undefined, { back: ['main'] }), card('croix', undefined, { back: ['main'] })] });
+    expect(same.riverClogged()).toBe(true);
+  });
+
+  it('la rangée d’abord, puis ses monstres en ligne, de gauche à droite, sans exigence de famille dans la rangée', () => {
+    const rat = card('rond', { kind: 'piocher', cards: 1 });
+    const corbeau = card('rond', { kind: 'piocher', cards: 1, passive: true });
+    const rat2 = card('rond', { kind: 'piocher', cards: 1 });
+    const played = card('carre');
+    const g = setup({ river: [card('croix'), card('triangle'), card('carre')], hand: [played], tableau: [rat, corbeau, rat2] });
+    g.play(played.id);
+    // Rien d'utile dans la rangée (pas d'enfant atteignable, rien à créer ni à réactiver) : la ligne de monstres.
+    while (g.pending?.type === 'envoyer') g.skip();
+    expect(g.pending).toEqual({ type: 'monstre', id: rat.id });
+    expect(() => g.activate(rat2.id)).toThrow();
+    g.activate(rat.id);
+    // Activer n'épuise plus.
+    expect(g.monster(rat.id)!.exhausted).toBe(false);
+    g.draw('pioche');
+    // Le passif est sauté : on arrive au 3e.
+    expect(g.pending).toEqual({ type: 'monstre', id: rat2.id });
+    g.skip();
+    expect(g.pending).toEqual({ type: 'fin' });
   });
 
   it('Pioche précise d’un monstre : 1 carte visible de la rivière qui donne ce morceau, jamais la carte posée', () => {
     const pie = card('rond', { kind: 'piocher', cards: 0, plus: 'main' });
     const played = card('rond', undefined, { back: ['main'] });
     const target = card('croix', undefined, { back: ['main'] });
-    const g = setup({ river: [card('carre'), target, card('carre')], hand: [played], tableau: [pie] });
+    const g = setup({ river: [card('carre'), target, card('carre', undefined, { back: ['pied'] })], hand: [played], tableau: [pie] });
     g.graveyard = [];
-    g.play(played.id, 'droite');
+    g.play(played.id);
     g.draw('pioche');
+    expect(g.pending).toEqual({ type: 'monstre', id: pie.id });
     g.activate(pie.id);
     expect(g.pending).toEqual({ type: 'piocher', left: 0, needs: ['main'] });
     expect(() => g.draw('riviere', played.id)).toThrow();
     g.draw('riviere', target.id);
     expect(g.hand.map((c) => c.id)).toContain(target.id);
-    // Une carte prise par un effet : la rivière se décale et se complète par la droite (après la reprise).
-    expect(g.pending).toEqual({ type: 'prendre' });
-    const first = g.river[0];
-    g.take(first.id);
+    // Une carte prise : en fin de tour on complète la rivière par la droite.
     expect(g.river).toHaveLength(3);
-    expect(g.river[1].id).toBe(played.id);
   });
 
-  it('un passif ∞ ne s’active pas, ne s’épuise pas, et s’ajoute à l’action de la rangée', () => {
+  it('un passif ∞ s’ajoute à l’action de la rangée', () => {
     const corbeau = card('rond', { kind: 'piocher', cards: 1, passive: true });
     const played = card('rond');
-    const g = setup({ river: [card('carre'), card('carre'), card('carre')], hand: [played], tableau: [corbeau] });
-    g.play(played.id, 'droite');
+    const g = setup({ river: [card('carre'), card('triangle'), card('croix')], hand: [played], tableau: [corbeau] });
+    g.play(played.id);
+    while (g.pending?.type !== 'piocher') g.skip();
     expect(g.pending).toEqual({ type: 'piocher', left: 2, needs: [] });
-    expect(g.monster(corbeau.id)!.exhausted).toBe(false);
   });
 
-  it('Créer : un Golem activé crée encore un monstre, en ignorant un morceau', () => {
+  it('Créer : un Golem activé crée encore un monstre, en ignorant un morceau ; le nouveau monstre arrive à droite', () => {
     const golem = card('carre', { kind: 'ignore', material: 'tete' });
     const target = card('triangle', undefined, { cost: ['corps', 'tete'], back: ['pied'] });
     const pay = card('rond', undefined, { cost: ['main'], back: ['corps'] });
-    const played = card('carre');
-    const g = setup({ river: [card('croix'), card('croix'), card('croix')], hand: [target, pay, played], tableau: [golem] });
-    g.play(played.id, 'droite');
-    // Rangée : Créer sans le Golem, impossible (il manque la Tête) : sauté.
-    expect(g.pending).toEqual({ type: 'monstres' });
+    const played = card('croix');
+    const g = setup({ river: [card('croix'), card('triangle'), card('rond', undefined, { back: ['main'] })], hand: [target, pay, played], tableau: [golem] });
+    g.play(played.id);
+    while (g.pending?.type !== 'monstre') g.pending?.type === 'piocher' ? g.draw('pioche') : g.skip();
     g.activate(golem.id);
     expect(g.pending?.type).toBe('creer');
     g.build(target.id, [pay.id]);
-    expect(g.tableau.map((m) => m.card.id)).toContain(target.id);
-    expect(g.graveyard.map((c) => c.id)).toContain(pay.id);
+    expect(g.tableau.map((m) => m.card.id)).toEqual([golem.id, target.id]);
   });
 
-  it('Effrayer : l’équipe est épuisée, pas bloquée sous l’enfant ; une Goule activée est épuisée, donne son bonus sans effrayer', () => {
+  it('Effrayer épuise l’équipe, qui a servi pour le tour ; une Goule activée donne son bonus sans effrayer', () => {
     const goule = card('triangle', { kind: 'envoyer', fear: 1 });
     const a = card('rond', undefined, { fear: 1 });
     const b = card('carre', undefined, { fear: 1 });
-    const child: Child = { id: 700, name: 'k', kind: 'gourmand', fear: 3, points: 3 };
-    const played = card('triangle');
-    const g = setup({ river: [card('croix'), card('croix'), card('croix')], hand: [played], tableau: [goule, a, b], kids: [child] });
-    g.play(played.id, 'droite');
-    // Rangée : Effrayer sans bonus (Frayeur 2 au mieux sans la Goule) : on passe.
-    expect(g.pending).toEqual({ type: 'envoyer' });
-    g.skip();
+    const c = card('rond', undefined, { fear: 1 });
+    const k1: Child = { id: 700, name: 'k', kind: 'gourmand', fear: 3, points: 3 };
+    const played = card('rond');
+    const g = setup({ river: [card('croix'), card('carre'), card('carre', undefined, { back: ['pied'] })], hand: [played], tableau: [goule, a, b, c], kids: [k1] });
+    g.play(played.id);
+    while (g.pending?.type !== 'monstre') g.pending?.type === 'piocher' ? g.draw('pioche') : g.skip();
     g.activate(goule.id);
-    expect(g.monster(goule.id)!.exhausted).toBe(true);
-    expect(g.whyNotSend(child.id, [goule.id, a.id])).toMatch(/ne part pas|épuisé/);
+    expect(g.whyNotSend(k1.id, [goule.id, a.id])).toMatch(/ne part pas/);
     expect(g.teamFear([a.id, b.id])).toBe(3);
-    g.send(child.id, [a.id, b.id]);
-    expect(g.me.children.map((k) => k.id)).toEqual([child.id]);
-    expect(g.tableau.every((m) => m.exhausted)).toBe(true);
-    expect(g.tableau).toHaveLength(3);
+    g.send(k1.id, [a.id, b.id]);
+    expect(g.monster(goule.id)!.exhausted).toBe(false);
+    expect(g.monster(a.id)!.exhausted).toBe(true);
+    // a et b ont servi ; c reste dans la ligne.
+    expect(g.pending).toEqual({ type: 'monstre', id: c.id });
   });
 
   it('passif « +1 par monstre de cette famille » dans l’équipe', () => {
@@ -305,84 +324,80 @@ describe('partie', () => {
     const a = card('rond');
     const b = card('rond');
     const played = card('triangle');
-    const g = setup({ river: [card('croix'), card('croix'), card('croix')], hand: [played], tableau: [pleureuse, a, b], kids: [{ id: 701, name: 'k', kind: 'menteur', fear: 4, points: 4 }] });
-    g.play(played.id, 'droite');
-    expect(g.pending?.type).toBe('envoyer');
+    const g = setup({ river: [card('croix'), card('carre'), card('rond')], hand: [played], tableau: [pleureuse, a, b], kids: [{ id: 701, name: 'k', kind: 'menteur', fear: 4, points: 4 }] });
+    g.play(played.id);
+    while (g.pending?.type !== 'envoyer') g.pending?.type === 'piocher' ? g.draw('pioche') : g.skip();
     expect(g.teamFear([a.id, b.id])).toBe(4);
   });
 
-  it('Repos : la rangée réactive 1 monstre ; un Dormeur activé en réactive un de sa famille ; une seule activation par tour', () => {
+  it('Repos : la rangée réactive 1 monstre épuisé ; un Dormeur activé en réactive un de sa famille', () => {
     const marmotte = card('croix', { kind: 'reactive', family: 'carre' });
-    const liche = card('croix', { kind: 'reactive' });
     const g1 = card('carre');
     const g2 = card('carre');
     const played = card('croix');
-    const g = setup({ river: [card('triangle'), card('triangle'), card('triangle')], hand: [played], tableau: [marmotte, liche, g1, g2], tired: true });
-    g.play(played.id, 'droite');
-    expect(g.pending).toEqual({ type: 'reactive', slots: [null] });
-    g.reactivate(marmotte.id);
-    expect(g.pending).toEqual({ type: 'monstres' });
+    const g = setup({ river: [card('triangle'), card('rond'), card('carre')], hand: [played], tableau: [marmotte, g1, g2] });
+    g.monster(g1.id)!.exhausted = true;
+    g.monster(g2.id)!.exhausted = true;
+    g.play(played.id);
+    while (g.pending?.type !== 'reactive') g.pending?.type === 'piocher' ? g.draw('pioche') : g.skip();
+    g.reactivate(g1.id);
+    expect(g.pending).toEqual({ type: 'monstre', id: marmotte.id });
     g.activate(marmotte.id);
     expect(g.pending).toEqual({ type: 'reactive', slots: ['carre'] });
-    expect(() => g.reactivate(liche.id)).toThrow();
-    g.reactivate(g1.id);
-    // La Marmotte a servi ce tour : même prête, elle ne s'active plus.
-    g.monster(marmotte.id)!.exhausted = false;
-    expect(g.activable().map((m) => m.card.id)).not.toContain(marmotte.id);
+    g.reactivate(g2.id);
+    expect(g.tableau.every((m) => !m.exhausted)).toBe(true);
   });
 
-  it('repos simple : au lieu de poser, tous les monstres redeviennent prêts et on pioche 1', () => {
-    const g = setup({ river: [card('rond'), card('rond'), card('rond')], hand: [card('rond')], tableau: [card('rond'), card('triangle')], tired: true });
+  it('repos simple : au lieu de poser, tous les monstres redeviennent prêts et on pioche 2 (pioche ou cimetière)', () => {
+    const g = setup({ river: [card('rond'), card('carre'), card('croix')], hand: [card('rond')], tableau: [card('rond'), card('triangle')], tired: true });
+    const top = card('croix');
+    g.graveyard = [top];
     const river = g.river.map((c) => c.id);
     g.pass();
     expect(g.tableau.every((m) => !m.exhausted)).toBe(true);
+    expect(g.pending).toEqual({ type: 'piocher', left: 2, needs: [] });
+    g.draw('cimetiere');
+    g.draw('pioche');
+    expect(g.hand.map((c) => c.id)).toContain(top.id);
+    expect(g.hand).toHaveLength(3);
     expect(g.river.map((c) => c.id)).toEqual(river);
-    expect(g.hand).toHaveLength(2);
+    expect(g.pending).toEqual({ type: 'fin' });
   });
 
-  it('fin de la file : 4 cartes, on en reprend 1 (pas celle qu’on vient de poser), elle revient à 3', () => {
-    const [x, y, z] = [card('croix'), card('croix'), card('croix')];
-    const played = card('croix');
-    const g = setup({ river: [x, y, z], hand: [played] });
-    g.play(played.id, 'droite');
-    expect(g.pending).toEqual({ type: 'prendre' });
-    expect(g.river.map((c) => c.id)).toEqual([x.id, y.id, z.id, played.id]);
-    expect(() => g.take(played.id)).toThrow();
-    expect(() => g.skip()).toThrow();
-    g.take(y.id);
-    expect(g.river.map((c) => c.id)).toEqual([x.id, z.id, played.id]);
-    expect(g.pending).toEqual({ type: 'jouer' });
-  });
-
-  it('bonus ⚡ d’un enfant : immédiat, avant la suite', () => {
+  it('bonus ⚡ d’un enfant : immédiat, avant ses monstres', () => {
     const a = card('carre', undefined, { fear: 2 });
     const child: Child = { id: 702, name: 'k', kind: 'vandale', fear: 2, points: 1, bonus: { kind: 'pioche', cards: 1 } };
     const played = card('triangle');
-    const g = setup({ river: [card('croix'), card('croix'), card('croix')], hand: [played], tableau: [a], kids: [child] });
-    g.play(played.id, 'droite');
+    const g = setup({ river: [card('croix'), card('rond'), card('carre')], hand: [played], tableau: [a], kids: [child] });
+    g.play(played.id);
+    while (g.pending?.type !== 'envoyer') g.pending?.type === 'piocher' ? g.draw('pioche') : g.skip();
     g.send(child.id, [a.id]);
     expect(g.pending).toEqual({ type: 'piocher', left: 1, needs: [] });
   });
 
-  it('limite de main : on défausse en fin de tour', () => {
+  it('limite de main : on défausse avant la fin de tour', () => {
     const hand = Array.from({ length: 10 }, () => card('croix'));
-    const g = setup({ river: [card('croix'), card('croix'), card('croix')], hand });
+    const g = setup({ river: [card('croix'), card('rond'), card('carre')], hand });
     g.pass();
-    expect(g.pending).toEqual({ type: 'defausse', count: 1 });
-    g.discard([hand[0].id]);
+    g.draw('pioche');
+    g.draw('pioche');
+    expect(g.pending).toEqual({ type: 'defausse', count: 2 });
+    g.discard([hand[0].id, hand[1].id]);
     expect(g.hand).toHaveLength(BASE.handLimit);
+    expect(g.pending).toEqual({ type: 'fin' });
   });
 
   it('coût en enfant : on rend l’enfant qui rapporte le moins', () => {
     const big = card('triangle', undefined, { cost: ['corps'], kids: 1 });
     const pay = card('rond', undefined, { cost: ['main'], back: ['corps'] });
     const played = card('carre');
-    const g = setup({ river: [card('croix'), card('croix'), card('croix')], hand: [big, pay, played] });
+    const g = setup({ river: [card('croix'), card('rond'), card('triangle')], hand: [big, pay, played] });
     g.me.children = [
       { id: 710, name: 'a', kind: 'gourmand', fear: 1, points: 1 },
       { id: 711, name: 'b', kind: 'gourmand', fear: 3, points: 3 },
     ];
-    g.play(played.id, 'droite');
+    g.play(played.id);
+    while (g.pending?.type !== 'creer') g.pending?.type === 'piocher' ? g.draw('pioche') : g.skip();
     g.build(big.id, [pay.id]);
     expect(g.me.children.map((k) => k.id)).toEqual([711]);
   });
@@ -400,18 +415,28 @@ describe('partie', () => {
   it('fin : 3 enfants d’une sorte ; le tour de table se termine', () => {
     const g = new Game(5, ['A', 'B']);
     g.players[0].children = [0, 1, 2].map((i) => ({ id: 720 + i, name: 'k', kind: 'menteur' as const, fear: 1, points: 1 }));
-    g.pass();
+    const rest = () => {
+      g.pass();
+      while (g.pending?.type === 'piocher') g.draw('pioche');
+      endTurn(g);
+    };
+    rest();
     expect(g.endReason).toMatch(/menteurs/);
     expect(g.over).toBe(false);
-    g.pass();
+    rest();
     expect(g.over).toBe(true);
   });
 
   it('fin déclenchée par le dernier joueur : personne ne rejoue', () => {
     const g = new Game(5, ['A', 'B']);
-    g.pass();
+    const rest = () => {
+      g.pass();
+      while (g.pending?.type === 'piocher') g.draw('pioche');
+      endTurn(g);
+    };
+    rest();
     g.players[1].children = CHILD_KINDS.map((kind, i) => ({ id: 730 + i, name: 'k', kind, fear: 1, points: 1 }));
-    g.pass();
+    rest();
     expect(g.over).toBe(true);
   });
 
@@ -427,7 +452,7 @@ describe('partie', () => {
         orig(...args);
       };
     };
-    spy('play', (id: number, side?: Side) => ({ t: 'play', id, side }));
+    spy('play', (id: number) => ({ t: 'play', id }));
     spy('pass', () => ({ t: 'pass' }));
     spy('activate', (id: number) => ({ t: 'activate', id }));
     spy('draw', (from: 'pioche' | 'riviere' | 'cimetiere', id?: number) => ({ t: 'draw', from, id }));
@@ -436,8 +461,8 @@ describe('partie', () => {
     spy('build', (id: number, pay?: number[]) => ({ t: 'build', id, pay }));
     spy('keep', (ids: number[]) => ({ t: 'keep', ids }));
     spy('reactivate', (id: number) => ({ t: 'reactivate', id }));
-    spy('take', (id: number) => ({ t: 'take', id }));
-    spy('skip', () => ({ t: 'skip' }));
+    spy('skip', (all?: boolean) => ({ t: 'skip', all }));
+    spy('endTurn', () => ({ t: 'end' }));
     for (let i = 0; i < 400 && !a.over; i++) botTurn(a);
     const b = new Game(77, names);
     for (const cmd of log) apply(b, cmd);

@@ -67,8 +67,6 @@ export function phobiaMet(child: Child, team: Card[], symbols: Family[] = []): b
 
 /** D'où l'on pioche : le dessus de la pioche (caché), une carte de la rivière, le dessus du cimetière. */
 export type DrawFrom = 'pioche' | 'riviere' | 'cimetiere';
-/** Où l'on pose sa carte dans la rivière. */
-export type Side = 'gauche' | 'droite';
 
 /** Une étape de la file : l'action d'une carte de la rivière (figée quand on a posé sa carte). */
 export interface Step {
@@ -81,10 +79,10 @@ export interface Step {
 const sortSlots = (slots: (Family | null)[]) => [...slots].sort((a, b) => (a === null ? 1 : 0) - (b === null ? 1 : 0));
 
 export type Pending =
-  /** Début du tour : pose une carte de ta main au début ou à la fin de la rivière, ou repos simple (tout réactiver, pioche 1). */
+  /** Début du tour : pose une carte de ta main à droite de la rivière, ou repos simple (tout réactiver, pioche 2). */
   | { type: 'jouer' }
-  /** Après la rangée : active tes monstres prêts, un par un, dont la famille a une action dans la rangée ; ou termine. */
-  | { type: 'monstres' }
+  /** Après la rangée : tes monstres en ligne, de gauche à droite ; ce monstre-ci s'active, ou on passe au suivant. */
+  | { type: 'monstre'; id: number }
   /**
    * Pioche : encore `left` carte(s) à prendre (dessus de la pioche ou du cimetière) ;
    * et pour chaque morceau de `needs`, 1 carte visible (rivière, dessus du cimetière) qui le donne.
@@ -98,10 +96,10 @@ export type Pending =
   | { type: 'reactive'; slots: (Family | null)[] }
   /** Bonus d'un enfant : regarde N cartes, garde K. */
   | { type: 'regard'; cards: Card[]; keep: number }
-  /** Après la rivière : reprends 1 carte de la rivière (obligatoire, pas celle que tu viens de poser). */
-  | { type: 'prendre' }
   /** Fin de tour : défausser jusqu'à la limite de main. */
-  | { type: 'defausse'; count: number };
+  | { type: 'defausse'; count: number }
+  /** Tout est fait : le joueur passe la main (bouton « Fin de tour »). */
+  | { type: 'fin' };
 
 export interface BuildOption {
   card: Card;
@@ -153,8 +151,12 @@ export class Game {
   action: ActionId | null = null;
   /** Le monstre activé en cours (une Goule activée donne son bonus mais ne part pas). */
   boost: Monster | null = null;
-  /** Les monstres déjà activés ce tour : chacun ne s'active qu'une fois par tour (même réactivé). */
+  /** Les monstres qui ont servi ce tour (activés, ou partis effrayer) : chacun ne sert qu'une fois par tour. */
   usedThisTurn: number[] = [];
+  /** Phase de ses monstres : la position dans la ligne (de gauche à droite). */
+  private cursor = 0;
+  /** Repos simple en cours : après la pioche, le tour se termine. */
+  private resting = false;
   /** Ce qu'il reste à faire dans l'étape en cours (après la réactivation, la pioche du repos…). */
   private todo: Pending[] = [];
 
@@ -231,13 +233,16 @@ export class Game {
     return this.tableau.filter((m) => !m.exhausted);
   }
 
-  /** Les monstres qu'on peut activer après la rangée : prêts, actifs (pas ∞), d'une famille dont l'action est dans la rangée. */
+  /** Ce monstre peut-il encore s'activer ce tour : actif (pas ∞), prêt, et pas encore utilisé ? */
+  usable(m: Monster): boolean {
+    return !m.exhausted && !m.card.effect.passive && !this.usedThisTurn.includes(m.card.id);
+  }
+
+  /** Le monstre qu'on peut activer maintenant (phase de ses monstres), en liste. */
   activable(): Monster[] {
-    if (this.pending?.type !== 'monstres') return [];
-    const actions = new Set(this.steps.map((s) => s.action));
-    return this.tableau.filter(
-      (m) => !m.exhausted && !m.card.effect.passive && !this.usedThisTurn.includes(m.card.id) && actions.has(FAMILY_ACTION[m.card.family]),
-    );
+    const p = this.pending;
+    if (p?.type !== 'monstre') return [];
+    return this.tableau.filter((m) => m.card.id === p.id);
   }
 
   /** Les passifs ∞ du joueur qui renforcent cette action. */
@@ -299,7 +304,7 @@ export class Game {
 
   /** Monstres qui peuvent effrayer : prêts, hors Goules activées pour leur bonus. */
   senders(): Monster[] {
-    return this.ready.filter((m) => m !== this.boost);
+    return this.ready.filter((m) => m !== this.boost && !this.usedThisTurn.includes(m.card.id));
   }
 
   /** Symboles de famille donnés par les Goules. */
@@ -330,6 +335,7 @@ export class Game {
       if (!m) return 'Monstre inconnu.';
       if (m === this.boost) return `${m.card.name} donne son bonus, mais ne part pas.`;
       if (m.exhausted) return `${m.card.name} est épuisé.`;
+      if (this.usedThisTurn.includes(id)) return `${m.card.name} a déjà servi ce tour.`;
     }
     if (!ids.length) return 'Il faut au moins un monstre.';
     const fear = this.teamFear(ids);
@@ -348,27 +354,26 @@ export class Game {
 
   // ---------------------------------------------------------------- tour
 
-  /** Pose une carte de la main au début (gauche) ou à la fin (droite) de la rivière, puis lance la file d'actions. */
-  play(cardId: number, side: Side = 'droite'): void {
+  /** Pose une carte de la main à droite de la rivière, puis lance la rangée. */
+  play(cardId: number): void {
     if (this.pending?.type !== 'jouer') throw new Error('Ce n’est pas le moment de poser une carte.');
     const at = this.hand.findIndex((c) => c.id === cardId);
     if (at < 0) throw new Error('Cette carte n’est pas dans ta main.');
     const [card] = this.hand.splice(at, 1);
-    if (side === 'gauche') this.river.unshift(card);
-    else this.river.push(card);
+    this.river.push(card);
     this.played = card.id;
-    this.say(`Pose ${card.name} ${side === 'gauche' ? 'au début' : 'à la fin'} de la rivière.`);
+    this.say(`Pose ${card.name} à droite de la rivière.`);
     this.startQueue();
   }
 
-  /** Repos simple (au lieu de poser une carte) : tous ses monstres redeviennent prêts, et on pioche 1 carte. */
+  /** Repos simple (au lieu de poser une carte) : tous ses monstres redeviennent prêts, et on pioche 2 (pioche ou cimetière). */
   pass(): void {
     if (this.pending?.type !== 'jouer') throw new Error('Ce n’est pas le moment de se reposer.');
     for (const m of this.tableau) m.exhausted = false;
-    const c = this.drawOne();
-    if (c) this.hand.push(c);
-    this.say('Repos simple : tous ses monstres sont prêts, et pioche 1 carte.');
-    this.finish();
+    this.say('Repos simple : tous ses monstres sont prêts, et pioche 2 cartes.');
+    this.resting = true;
+    this.todo = [{ type: 'piocher', left: 2, needs: [] }];
+    this.next();
   }
 
   private startQueue() {
@@ -388,7 +393,8 @@ export class Game {
       return this.next();
     }
     this.action = null;
-    this.toMonsters();
+    this.cursor = 0;
+    this.nextMonster();
   }
 
   /** L'action de base d'une carte de la rangée, avec les passifs du joueur. */
@@ -421,27 +427,23 @@ export class Game {
     }
   }
 
-  /** Après la rangée : la phase de ses monstres (s'il y en a à activer), sinon la reprise d'une carte. */
-  private toMonsters() {
+  /** Phase de ses monstres : le prochain monstre de la ligne qui peut s'activer ; sinon, la fin du tour. */
+  private nextMonster() {
     this.boost = null;
     this.action = null;
-    this.pending = { type: 'monstres' };
-    if (!this.activable().length) this.toTake();
-  }
-
-  /** Fin du tour : on reprend obligatoirement 1 carte de la rivière (pas celle qu'on vient de poser) ; elle revient à 3. */
-  private toTake() {
-    const takable = this.river.filter((c) => c.id !== this.played);
-    if (takable.length) this.pending = { type: 'prendre' };
+    while (this.cursor < this.tableau.length && !this.usable(this.tableau[this.cursor])) this.cursor++;
+    const m = this.tableau[this.cursor];
+    if (m) this.pending = { type: 'monstre', id: m.card.id };
     else this.finish();
   }
 
-  /** Active ce monstre (il est épuisé) : il fait l'action de sa famille avec son effet. */
+  /** Active le monstre en cours de la ligne : il fait l'action de sa famille avec son effet (sans s'épuiser). */
   activate(id: number): void {
-    if (this.pending?.type !== 'monstres') throw new Error('Ce n’est pas le moment d’activer un monstre.');
-    const m = this.activable().find((x) => x.card.id === id);
-    if (!m) throw new Error('Ce monstre ne peut pas s’activer : épuisé, passif, déjà activé ce tour, ou son action n’est pas dans la rangée.');
-    m.exhausted = true;
+    const p = this.pending;
+    if (p?.type !== 'monstre') throw new Error('Ce n’est pas le moment d’activer un monstre.');
+    if (p.id !== id) throw new Error('Les monstres s’activent dans l’ordre de la ligne, de gauche à droite.');
+    const m = this.monster(id)!;
+    this.cursor = this.tableau.indexOf(m) + 1;
     this.boost = m;
     this.usedThisTurn.push(m.card.id);
     const e = m.card.effect;
@@ -479,10 +481,13 @@ export class Game {
       }
       this.skipped(p);
     }
-    if (this.step < this.steps.length) {
+    if (this.resting) {
+      this.resting = false;
+      this.finish();
+    } else if (this.step < this.steps.length) {
       this.step++;
       this.startStep();
-    } else this.toMonsters();
+    } else this.nextMonster();
   }
 
   private possible(p: Pending): boolean {
@@ -510,12 +515,17 @@ export class Game {
     return p.needs.some((m) => this.visibleWith(m).length > 0);
   }
 
-  /** Renonce à la suite de l'action en cours (créer, effrayer, réactiver, piocher), ou termine la phase de ses monstres. */
-  skip(): void {
+  /**
+   * Renonce à la suite de l'action en cours (créer, effrayer, réactiver, piocher) ;
+   * dans la ligne de ses monstres : passe ce monstre (`all` : tous les suivants aussi).
+   */
+  skip(all = false): void {
     const p = this.pending;
-    if (!p || p.type === 'jouer' || p.type === 'defausse' || p.type === 'regard') throw new Error('Rien à passer ici.');
-    if (p.type === 'monstres') return this.toTake();
-    if (p.type === 'prendre') throw new Error('Reprends une carte de la rivière (pas celle que tu viens de poser).');
+    if (!p || p.type === 'jouer' || p.type === 'defausse' || p.type === 'regard' || p.type === 'fin') throw new Error('Rien à passer ici.');
+    if (p.type === 'monstre') {
+      this.cursor = all ? this.tableau.length : this.tableau.findIndex((m) => m.card.id === p.id) + 1;
+      return this.nextMonster();
+    }
     this.next();
   }
 
@@ -593,7 +603,10 @@ export class Game {
       this.kidRiver.findIndex((k) => k.id === childId),
       1,
     )[0];
-    for (const m of team) m.exhausted = true;
+    for (const m of team) {
+      m.exhausted = true;
+      this.usedThisTurn.push(m.card.id);
+    }
     this.me.children.push(child);
     this.refillKids();
     this.say(`${team.map((m) => m.card.name).join(' + ')} ${team.length > 1 ? 'effraient' : 'effraie'} ${child.name} (Frayeur ${fear}) : +${child.points}.`);
@@ -651,18 +664,6 @@ export class Game {
     if (!p.slots.length || !this.possible(p)) this.next();
   }
 
-  /** Après la rivière : prends 1 carte de la rivière (pas celle que tu viens de poser). */
-  take(cardId: number): void {
-    if (this.pending?.type !== 'prendre') throw new Error('Ce n’est pas le moment de prendre une carte.');
-    if (cardId === this.played) throw new Error('Tu ne peux pas reprendre la carte que tu viens de poser.');
-    const at = this.river.findIndex((c) => c.id === cardId);
-    if (at < 0) throw new Error('Cette carte n’est pas dans la rivière.');
-    const [card] = this.river.splice(at, 1);
-    this.hand.push(card);
-    this.say(`Prend ${card.name} dans la rivière.`);
-    this.finish();
-  }
-
   /** Fin de tour : défausse jusqu'à la limite de main. */
   discard(ids: number[]): void {
     const p = this.pending;
@@ -671,26 +672,50 @@ export class Game {
       throw new Error(`Défausse exactement ${p.count} carte(s).`);
     for (let i = this.hand.length - 1; i >= 0; i--) if (ids.includes(this.hand[i].id)) this.graveyard.push(...this.hand.splice(i, 1));
     this.say(`Défausse ${p.count} carte(s).`);
-    this.endTurn();
+    this.pending = { type: 'fin' };
+  }
+
+  /** « Fin de tour » : le joueur passe la main au suivant. */
+  endTurn(): void {
+    if (this.pending?.type !== 'fin') throw new Error('Le tour n’est pas terminé.');
+    this.nextPlayer();
   }
 
   // ---------------------------------------------------------------- interne
 
-  /** Fin du tour : s'il manque des cartes dans la rivière (prises par des effets), on décale vers la gauche et on complète par la droite. */
+  /**
+   * Fin du tour : la carte la plus à gauche de la rivière va au cimetière (elle revient à 3) ; s'il en manque, on complète
+   * par la droite. Trois cartes de la même famille, ou du même morceau : on les défausse toutes et on en retourne 3.
+   * Puis on redescend à la limite de main, et le joueur passe la main.
+   */
   private finish() {
+    while (this.river.length > BASE.river) this.graveyard.push(this.river.shift()!);
     this.refillRiver();
+    for (let guard = 0; guard < 10 && this.riverClogged(); guard++) {
+      this.say('Rivière bouchée (même famille ou même morceau) : elle part au cimetière, 3 nouvelles cartes.');
+      this.graveyard.push(...this.river.splice(0));
+      this.refillRiver();
+    }
     const excess = this.hand.length - BASE.handLimit;
-    if (excess > 0) this.pending = { type: 'defausse', count: excess };
-    else this.endTurn();
+    this.pending = excess > 0 ? { type: 'defausse', count: excess } : { type: 'fin' };
   }
 
-  private endTurn() {
+  /** Les 3 cartes de la rivière ont toutes la même famille, ou toutes le même morceau. */
+  riverClogged(): boolean {
+    const r = this.river;
+    if (r.length < BASE.river) return false;
+    return r.every((c) => c.family === r[0].family) || r.every((c) => c.back[0] === r[0].back[0]);
+  }
+
+  private nextPlayer() {
     this.played = null;
     this.steps = [];
     this.step = 0;
     this.action = null;
     this.boost = null;
     this.usedThisTurn = [];
+    this.cursor = 0;
+    this.resting = false;
     this.todo = [];
     this.turn++;
     if (!this.endReason) {
