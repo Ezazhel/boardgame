@@ -322,6 +322,8 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
 @page { size: A4; margin: 0; }
 body.pnp { background: #fff; margin: 0; min-height: 0; padding: 0; }
 .pnp .mc, .pnp .cc { box-shadow: none; border-radius: 0; transition: none; }
+/* À l'impression, Chrome transforme ombres et filtres en images carrées (gris ou noires) autour des losanges : on les retire. */
+.pnp *, .pnp *::before, .pnp *::after, .regles *, .regles *::before, .regles *::after { box-shadow: none !important; filter: none !important; text-shadow: none !important; }
 .pnp-page { width: 210mm; height: 297mm; box-sizing: border-box; display: flex; align-items: center; justify-content: center; break-after: page; overflow: hidden; }
 .pnp-grid { position: relative; display: grid; }
 .pnp-slot { overflow: hidden; position: relative; outline: 0.1mm solid rgba(0, 0, 0, 0.15); }
@@ -369,7 +371,7 @@ body.regles #app { display: block; max-width: none; padding: 0; min-height: 0; c
 .regles .fam-ri.fam-rond { --fam: var(--rond); } .regles .fam-ri.fam-triangle { --fam: var(--triangle); }
 .regles .fam-ri.fam-carre { --fam: var(--carre); } .regles .fam-ri.fam-croix { --fam: var(--croix); }
 .regles .tap { background: var(--carre); border-radius: 50%; color: #fff; padding: 2px; box-sizing: border-box; }
-.regles .mc, .regles .cc { box-shadow: 0 0 0 1px #0002; }
+.regles .mc, .regles .cc { outline: 1px solid #0002; }
 .regles .mc, .regles .cc { break-inside: avoid; }
 .regles .anatomy { display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; align-items: center; }
 .regles table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
