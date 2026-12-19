@@ -60,18 +60,6 @@ function template(c: Card): string {
       return 'aucun';
   }
 }
-/** Le paramètre de l'effet de cette carte (morceau, famille ou Frayeur), en petite icône devant son nom. */
-function param(c: Card): string {
-  const e = c.effect;
-  if ((e.kind === 'piocher' || e.kind === 'rest') && e.plus) return m(e.plus);
-  if (e.kind === 'gain' && e.material !== '*') return m(e.material);
-  if (e.kind === 'substitute' && e.from !== '*') return m(e.from);
-  if (e.kind === 'reactive' && e.family) return f(e.family);
-  if (e.kind === 'envoyer' && (e.symbol || e.each)) return f((e.symbol ?? e.each)!);
-  if (e.kind === 'envoyer') return `<b>+${e.fear}</b>`;
-  return '';
-}
-
 type Row = { key: string; sample: Card; cards: Card[] };
 const rowsOf = (cards: Card[]): Row[] => {
   const byKey = new Map<string, Row>();
@@ -89,7 +77,6 @@ const costOf = (c: Card) => c.cost.length + (c.famCost ? 1 : 0);
 const row = (r: Row) => `<tr>
   <td class="ix-strip">${effectStrip(r.sample, 170)}</td>
   <td>${TEMPLATES[r.key]}</td>
-  <td class="ix-cards">${r.cards.map((c) => `<span class="ix-card">${param(c)} ${f(c.family)} ${c.name} <span class="muted">(${costOf(c)})</span></span>`).join('')}</td>
 </tr>`;
 const table = (title: string, note: string, rows: Row[]) =>
   rows.length
@@ -118,10 +105,9 @@ const passiveTables = table(
 const plainTable = table('Sans effet', 'Ils ne s’activent pas, mais ils sont costauds : +1 Frayeur, déjà comptée dans le losange.', rowsOf(deck.filter((c) => c.effect.kind === 'aucun')));
 
 const bonuses = new Map<string, number>();
-for (const k of kids) if (k.bonus) bonuses.set(bonusText(k.bonus), (bonuses.get(bonusText(k.bonus)) ?? 0) + 1);
+for (const k of kids) if (k.bonus) bonuses.set(bonusText(k.bonus), 0);
 const bonusTable = `<h3>⚡ Bonus des enfants</h3>
-  <p class="note">Quand tu effraies l’enfant, tout de suite, avant la suite du tour.</p>
-  <table class="ix small"><tbody>${[...bonuses].map(([t, n]) => `<tr><td>⚡ ${t}</td><td class="muted">${n} enfant(s)</td></tr>`).join('')}</tbody></table>`;
+  <p>Quand tu effraies l’enfant, tout de suite : ${[...bonuses.keys()].map((t) => `<b>${t}</b>`).join(' · ')}.</p>`;
 
 // ------------------------------------------------------------------ pages
 
@@ -206,7 +192,7 @@ document.getElementById('app')!.innerHTML = `
 
 <section class="page index">
   <h2>Index des effets</h2>
-  <p class="note">Une ligne par effet ; devant chaque carte, son morceau, sa famille ou son bonus. Entre parenthèses, le coût du monstre.</p>
+  <p class="note">Une ligne par effet. Le morceau ou la famille dessinés changent d’une carte à l’autre : l’effet reste le même.</p>
   ${activeTables}
   ${passiveTables}
   ${plainTable}

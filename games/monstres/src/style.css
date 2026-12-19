@@ -369,9 +369,8 @@ body.regles #app { display: block; max-width: none; padding: 0; min-height: 0; c
 .regles th { font-size: 9pt; color: var(--muted-ink); font-weight: 600; }
 .regles .actions td:first-child { white-space: nowrap; width: 1%; }
 .regles .ix { font-size: 9.5pt; }
+.regles .ix td { padding: 3px 6px; }
 .regles .ix tr { break-inside: avoid; }
 .regles .ix-strip { width: 178px; }
-.regles .ix-cards { width: 42%; font-size: 9pt; }
-.regles .ix-card { display: inline-flex; align-items: center; gap: 3px; margin: 1px 10px 1px 0; white-space: nowrap; }
 .regles .mc.mc-strip { height: auto; padding: 0.3em; border-radius: 1em; box-shadow: none; }
 .regles .credits { margin-top: 12px; font-size: 8.5pt; }
