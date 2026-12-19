@@ -140,10 +140,10 @@ document.getElementById('app')!.innerHTML = `
       <li><b>Effet</b> (en bas) : bloc plein ${`<span class="ri tap">${CARD_SVG.tap}</span>`} = actif, on l’active ; tirets ∞ = passif, il sert tout seul ; vide = sans effet.</li>
       <li><b>Morceau</b> (coin en bas à droite) : ce que donne la carte quand on la sacrifie.</li>
     </ol>
-    ${childCard(sampleKid, { w: 260 })}
+    ${childCard(sampleKid, { w: 170 })}
     <ol>
-      <li>En haut à droite : la <b>famille dont il a peur</b> (l’équipe doit en compter un), puis la <b>Frayeur à atteindre</b>.</li>
-      <li>Ses <b>points</b>, sa <b>sorte</b> (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}) et parfois un <b>bonus ⚡</b>.</li>
+      <li>Sous son nom : la <b>famille dont il a peur</b> (l’équipe doit en compter un), puis la <b>Frayeur à atteindre</b>.</li>
+      <li>Sa <b>sorte</b>, dans le bandeau du haut (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}) ; ses <b>points</b>, dans le losange en bas ; et parfois un <b>bonus ⚡</b>.</li>
     </ol>
   </div>
 </section>

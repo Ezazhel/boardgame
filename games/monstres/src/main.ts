@@ -55,7 +55,7 @@ function viewed(g: Game): number {
 const present = (i: number) => !net || !net.players[i] || net.present(net.players[i]);
 
 /** Tailles des cartes (px). */
-const W = { kid: 200, river: 140, mine: 150, hand: 150, zoomMonster: 340, zoomKid: 420 };
+const W = { kid: 140, river: 140, mine: 150, hand: 150, zoomMonster: 340, zoomKid: 300 };
 
 // ------------------------------------------------------------------ zones (partie)
 
@@ -405,7 +405,7 @@ function renderGame(g: Game) {
   <div class="table">
   <main class="board">
   <section class="row-kids">
-    <div class="label">Enfants pas sages <small>· en haut à droite : la famille dont il a peur, puis la Frayeur à atteindre</small></div>
+    <div class="label">Enfants pas sages <small>· sous son nom : la famille dont il a peur, puis la Frayeur à atteindre</small></div>
     <div class="line">${kids}<div class="pile">${g.kids.length} enfants<br>dans la pile</div></div>
   </section>
 

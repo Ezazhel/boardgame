@@ -1,8 +1,8 @@
 /**
  * Print-and-play : `npm run pnp`.
  * Lance le serveur Vite et Chrome sans fenêtre, puis écrit :
- * - print/monstres-pnp.pdf : planches A4, monstres en 3 × 3 cartes poker (63 × 88 mm), enfants en 4 × 4 mini-euro (44 × 68 mm), traits de coupe ;
- * - print/cartes/NNN-nom.png : chaque carte seule, 750 × 1050 px (enfants : 1050 × 680) ;
+ * - print/monstres-pnp.pdf : planches A4, monstres en 3 × 3 cartes poker (63 × 88 mm), enfants en 4 × 4 mini-euro verticales (44 × 68 mm), traits de coupe ;
+ * - print/cartes/NNN-nom.png : chaque carte seule, 750 × 1050 px (enfants : 680 × 1052) ;
  * - docs/regles.pdf : les règles (regles.html), avec l'index des effets.
  * Chrome : CHROME=/chemin/vers/chrome pour un autre emplacement.
  */
