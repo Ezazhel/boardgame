@@ -348,11 +348,13 @@ body.pnp-solo { padding: 20px; display: flex; flex-direction: column; align-item
 
 /* ---------------------------------------------------------------- règles (regles.html, A4) */
 body.regles { background: #fff; color: var(--ink); margin: 0; min-height: 0; }
-body.regles #app { display: block; max-width: none; padding: 0; min-height: 0; color: var(--ink); font-size: 10.5pt; line-height: 1.45; }
-.regles .page { break-after: page; }
+body.regles #app { display: block; max-width: none; padding: 0; min-height: 0; color: var(--ink); font-size: 10pt; line-height: 1.38; }
+/* Page nommée : marges des règles, à part de celles (nulles) du print-and-play. */
+@page regles { size: A4; margin: 16mm 18mm; }
+.regles .page { page: regles; break-after: page; }
 .regles .page:last-child { break-after: auto; }
 .regles h1 { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 34pt; margin: 0; }
-.regles h2 { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 16pt; margin: 14px 0 6px; padding-bottom: 3px; border-bottom: 2px solid var(--gold); break-after: avoid; }
+.regles h2 { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 15pt; margin: 10px 0 5px; padding-bottom: 3px; border-bottom: 2px solid var(--gold); break-after: avoid; }
 .regles h3 { font-size: 11.5pt; margin: 12px 0 4px; display: flex; align-items: center; gap: 6px; break-after: avoid; }
 .regles .sub { color: var(--muted-ink); margin: 0 0 8px; }
 .regles .lead { font-size: 11.5pt; }
@@ -368,14 +370,15 @@ body.regles #app { display: block; max-width: none; padding: 0; min-height: 0; c
 .regles .fam-ri.fam-carre { --fam: var(--carre); } .regles .fam-ri.fam-croix { --fam: var(--croix); }
 .regles .tap { background: var(--carre); border-radius: 50%; color: #fff; padding: 2px; box-sizing: border-box; }
 .regles .mc, .regles .cc { box-shadow: 0 0 0 1px #0002; }
+.regles .mc, .regles .cc { break-inside: avoid; }
 .regles .anatomy { display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; align-items: center; }
 .regles table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
 .regles td, .regles th { text-align: left; vertical-align: middle; padding: 5px 6px; border-bottom: 1px solid #e4dccd; }
 .regles th { font-size: 9pt; color: var(--muted-ink); font-weight: 600; }
 .regles .actions td:first-child { white-space: nowrap; width: 1%; }
 .regles .ix { font-size: 9.5pt; }
-.regles .ix td { padding: 3px 6px; }
+.regles .ix td { padding: 2px 6px; }
 .regles .ix tr { break-inside: avoid; }
-.regles .ix-strip { width: 178px; }
+.regles .ix-strip { width: 158px; }
 .regles .mc.mc-strip { height: auto; padding: 0.3em; border-radius: 1em; box-shadow: none; }
 .regles .credits { margin-top: 12px; font-size: 8.5pt; }

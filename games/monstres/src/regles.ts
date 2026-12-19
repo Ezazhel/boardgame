@@ -74,7 +74,7 @@ const rowsOf = (cards: Card[]): Row[] => {
 
 const costOf = (c: Card) => c.cost.length + (c.famCost ? 1 : 0);
 const row = (r: Row) => `<tr>
-  <td class="ix-strip">${effectStrip(r.sample, 170)}</td>
+  <td class="ix-strip">${effectStrip(r.sample, 150)}</td>
   <td>${TEMPLATES[r.key]}</td>
 </tr>`;
 const table = (title: string, note: string, rows: Row[]) =>
@@ -130,7 +130,7 @@ document.getElementById('app')!.innerHTML = `
 
   <h2>Les cartes</h2>
   <div class="anatomy">
-    ${monsterCard(sample, { w: 220 })}
+    ${monsterCard(sample, { w: 180 })}
     <ol>
       <li><b>Famille</b> (carré en haut à gauche) : l’action que la carte donne dans la rivière.</li>
       <li><b>Coût</b> (en colonne dessous) : les morceaux à payer pour le créer — ${m('corps')} Corps, ${m('tete')} Tête, ${m('main')} Main, ${m('pied')} Pied,
@@ -140,7 +140,7 @@ document.getElementById('app')!.innerHTML = `
       <li><b>Effet</b> (en bas) : bloc plein ${`<span class="ri tap">${CARD_SVG.tap}</span>`} = actif, on l’active ; tirets ∞ = passif, il sert tout seul ; vide = sans effet.</li>
       <li><b>Morceau</b> (coin en bas à droite) : ce que donne la carte quand on la sacrifie.</li>
     </ol>
-    ${childCard(sampleKid, { w: 170 })}
+    ${childCard(sampleKid, { w: 130 })}
     <ol>
       <li>Colonne de gauche, comme le coût d’un monstre : la <b>Frayeur à atteindre</b> (losange noir), puis la <b>famille dont il a peur</b> (l’équipe doit en compter un).</li>
       <li>Sa <b>sorte</b>, dans le bandeau du haut (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}) ; ses <b>points</b>, dans l’hexagone doré en bas ; et parfois un <b>bonus ⚡</b>.</li>
