@@ -332,3 +332,9 @@ body.pnp-solo { padding: 20px; display: flex; flex-direction: column; align-item
   .pls { flex-direction: row; flex-wrap: wrap; }
   .pl { flex: 1 1 200px; }
 }
+/* Coût en famille : une carte de cette famille à sacrifier, dans sa couleur. */
+.mc-famcost { display: inline-flex; color: var(--fam); }
+.mc-famcost.fam-rond { --fam: var(--rond); }
+.mc-famcost.fam-triangle { --fam: var(--triangle); }
+.mc-famcost.fam-carre { --fam: var(--carre); }
+.mc-famcost.fam-croix { --fam: var(--croix); }

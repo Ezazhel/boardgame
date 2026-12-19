@@ -5,6 +5,7 @@ import {
   CHILD_KINDS,
   FAMILIES,
   FAMILY_ACTION,
+  effectAction,
   type ActionId,
   type Card,
   type Child,
@@ -235,7 +236,7 @@ export class Game {
 
   /** Ce monstre peut-il encore s'activer ce tour : actif (pas ∞), prêt, et pas encore utilisé ? */
   usable(m: Monster): boolean {
-    return !m.exhausted && !m.card.effect.passive && !this.usedThisTurn.includes(m.card.id);
+    return !m.exhausted && !m.card.effect.passive && m.card.effect.kind !== 'aucun' && !this.usedThisTurn.includes(m.card.id);
   }
 
   /** Le monstre qu'on peut activer maintenant (phase de ses monstres), en liste. */
@@ -245,9 +246,9 @@ export class Game {
     return this.tableau.filter((m) => m.card.id === p.id);
   }
 
-  /** Les passifs ∞ du joueur qui renforcent cette action. */
+  /** Les passifs ∞ du joueur qui renforcent cette action (les convertisseurs : à chaque Créer, quelle que soit leur famille). */
   passives(action: ActionId): Effect[] {
-    return this.tableau.filter((m) => m.card.effect.passive && FAMILY_ACTION[m.card.family] === action).map((m) => m.card.effect);
+    return this.tableau.filter((m) => m.card.effect.passive && effectAction(m.card.effect) === action).map((m) => m.card.effect);
   }
 
   /** Les effets qui s'appliquent à l'action en cours : le monstre activé + les passifs. */
@@ -275,30 +276,23 @@ export class Game {
     const rules = this.payRules();
     const out: BuildOption[] = [];
     for (const card of this.hand) {
-      if ((card.kids ?? 0) > this.me.children.length) continue;
       const payment = findPayment(
         card.cost,
         this.hand.filter((c) => c.id !== card.id),
         rules,
         (c) => 1 + c.cost.length / 10 + (c.back.length - 1) / 20,
+        card.famCost,
       );
       if (payment) out.push({ card, payment });
     }
     return out;
   }
 
-  /** Les enfants qu'on rendrait pour ce monstre : ceux qui rapportent le moins. */
-  kidsToSpend(card: Card): Child[] {
-    const n = card.kids ?? 0;
-    if (!n) return [];
-    return [...this.me.children].sort((a, b) => a.points - b.points).slice(0, n);
-  }
-
   /** Ces cartes de la main paient-elles exactement ce monstre (sans carte en trop) ? */
   payWith(card: Card, ids: number[]): Payment | null {
     const chosen = this.hand.filter((c) => ids.includes(c.id) && c.id !== card.id);
     if (chosen.length !== new Set(ids).size) return null;
-    const pay = findPayment(card.cost, chosen, this.payRules());
+    const pay = findPayment(card.cost, chosen, this.payRules(), undefined, card.famCost);
     return pay && pay.used.length === chosen.length ? pay : null;
   }
 
@@ -574,14 +568,11 @@ export class Game {
       this.hand.splice(this.hand.indexOf(used), 1);
       this.graveyard.push(used);
     }
-    const spent = this.kidsToSpend(opt.card);
-    for (const k of spent) this.me.children.splice(this.me.children.indexOf(k), 1);
     this.tableau.push({ card: opt.card, exhausted: false });
     this.say(
       `Créé : ${opt.card.name}, en sacrifiant ${opt.payment.used.map((c) => c.name).join(', ') || 'rien'}` +
         (opt.payment.swapped.length ? ` (${opt.payment.swapped.length} morceau(x) obtenu(s) en transformant 2 cartes)` : '') +
         (opt.payment.ignored.length ? `, ${opt.payment.ignored.length} matériau(x) ignoré(s)` : '') +
-        (spent.length ? `, en rendant ${spent.map((k) => `${k.name} (${k.points} pt)`).join(', ')}` : '') +
         '.',
     );
     for (let i = 0; i < draws; i++) {

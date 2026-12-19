@@ -36,8 +36,11 @@ type EffectCore =
   | { kind: 'piocher'; cards: number; plus?: Material }
   /** Effrayer : +Frayeur, un symbole de famille (pour la phobie), ou +1 Frayeur par monstre de la famille `each` dans l'équipe. */
   | { kind: 'envoyer'; fear: number; symbol?: Family; each?: Family }
-  /** Créer : un matériau `from` peut payer un `to` ('*' = joker). */
-  | { kind: 'substitute'; from: Material; to: Material | '*' }
+  /**
+   * Créer — convertisseur : 1 carte qui donne `from` ('*' : n'importe quelle carte) paie 1 morceau `to` ('*' : au choix).
+   * Chaque convertisseur sert une fois par création ; on peut en cumuler plusieurs.
+   */
+  | { kind: 'substitute'; from: Material | '*'; to: Material | '*' }
   /** Créer : ignorer `count` matériau(x) du coût (1 par défaut ; '*' = au choix). */
   | { kind: 'ignore'; material: Material | '*'; count?: number }
   /** Créer : après avoir créé un monstre, pioche 1 carte. */
@@ -45,10 +48,12 @@ type EffectCore =
   /** Repos : +`draw` carte(s) ; avec `plus`, plutôt 1 carte visible qui donne ce morceau. */
   | { kind: 'rest'; draw: number; plus?: Material }
   /** Repos : réactive un monstre de plus, de cette famille (sans `family` : n'importe lequel). */
-  | { kind: 'reactive'; family?: Family };
+  | { kind: 'reactive'; family?: Family }
+  /** Sans effet : un monstre costaud (+1 Frayeur), qui ne s'active pas. */
+  | { kind: 'aucun' };
 
-/** L'action que renforce cet effet. */
-export function effectAction(e: Effect): ActionId {
+/** L'action que renforce cet effet (aucune pour un monstre sans effet). */
+export function effectAction(e: Effect): ActionId | null {
   switch (e.kind) {
     case 'piocher':
       return 'piocher';
@@ -61,6 +66,8 @@ export function effectAction(e: Effect): ActionId {
     case 'rest':
     case 'reactive':
       return 'repos';
+    case 'aucun':
+      return null;
   }
 }
 
@@ -73,8 +80,8 @@ export interface Card {
   family: Family;
   /** Matériaux à payer (1 à 4) ; « any » = n'importe quel matériau (joker). */
   cost: CostSlot[];
-  /** Enfants à rendre en plus des morceaux (façon œufs de Wingspan) : on rend un enfant effrayé, il quitte la partie. */
-  kids?: number;
+  /** Une carte de cette famille à sacrifier en plus des morceaux (monstres chers). */
+  famCost?: Family;
   /** Frayeur qu'apporte ce monstre quand il effraie (1 à 3, selon son coût). */
   fear: number;
   effect: Effect;

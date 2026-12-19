@@ -10,10 +10,12 @@ const Y = (symbol: Family): Effect => ({ kind: 'envoyer', fear: 0, symbol });
 const Fe = (fear: number): Effect => ({ kind: 'envoyer', fear });
 /** Goule (passif) : +1 Frayeur par monstre de cette famille dans l'équipe. */
 const Ea = (each: Family): Effect => ({ kind: 'envoyer', fear: 0, each });
-const S = (from: Material, to: Material | '*'): Effect => ({ kind: 'substitute', from, to });
+const S = (from: Material | '*', to: Material | '*'): Effect => ({ kind: 'substitute', from, to });
 const I = (material: Material | '*', count = 1): Effect => (count > 1 ? { kind: 'ignore', material, count } : { kind: 'ignore', material });
 /** Golem (passif) : après chaque création, pioche 1. */
 const B: Effect = { kind: 'buildDraw' };
+/** Sans effet : +1 Frayeur. */
+const N: Effect = { kind: 'aucun' };
 const Z = (draw: number): Effect => ({ kind: 'rest', draw });
 /** Repos : 1 carte visible qui donne ce morceau. */
 const Zp = (plus: Material): Effect => ({ kind: 'rest', draw: 0, plus });
@@ -21,6 +23,8 @@ const Zp = (plus: Material): Effect => ({ kind: 'rest', draw: 0, plus });
 const W = (family?: Family): Effect => (family ? { kind: 'reactive', family } : { kind: 'reactive' });
 /** Le même effet, en passif ∞ : il ne s'active pas, il s'ajoute à chaque fois que l'action a lieu. */
 const P = (e: Effect): Effect => ({ ...e, passive: true });
+/** Convertisseur passif ∞ (façon Gizmos) : à chaque Créer, 1 carte qui donne ce morceau ('*' : n'importe quelle carte) paie 1 morceau au choix. */
+const C = (from: Material | '*'): Effect => P(S(from, '*'));
 
 const LETTER: Record<string, CostSlot> = { C: 'corps', T: 'tete', P: 'pied', M: 'main', X: 'any' };
 const cost = (s: string): CostSlot[] => [...s].map((c) => LETTER[c]);
@@ -31,8 +35,8 @@ const cost = (s: string): CostSlot[] => [...s].map((c) => LETTER[c]);
  * Coûts de 1 à 4. Pas de passif : un seul pouvoir, la version renforcée de l'action de sa famille,
  * plus forte quand le monstre coûte cher. Les deux monstres de départ font l'action de base.
  */
-/** [nom, coût en morceaux, pouvoir, enfants à rendre] */
-type Def = [string, string, Effect, number?];
+/** [nom, coût en morceaux, pouvoir, famille d'une carte à sacrifier en plus] */
+type Def = [string, string, Effect, Family?];
 
 /**
  * Courbe de coût, par famille de 20 : 6 à 1, 7 à 2, 4 à 3, 3 à 4. Le coût 2 est le cœur du jeu ;
@@ -43,7 +47,7 @@ type Def = [string, string, Effect, number?];
  * Effets simplifiés (catalogue des effets) : un effet ne pioche jamais plus d'une carte ; on pioche plus en ayant
  * plusieurs monstres. Coût faible, effet faible : un effet « fort » (moins de contrainte : n'importe quelle carte,
  * n'importe quel morceau, n'importe quel monstre, Frayeur +2) est porté par un monstre plus cher ; les plus chers
- * demandent un enfant. 30 % de passifs ∞ (6 par famille), sur les cartes à 2 (précis) et à 3 (plus larges).
+ * demandent un enfant. 30 % de convertisseurs ∞ (6 par famille, façon Gizmos) : à 2, « 1 morceau précis → au choix » ; à 3, « 1 carte quelconque → au choix ».
  */
 
 /** ● Rond — Charognards : Pioche. */
@@ -54,20 +58,20 @@ const ROND: Def[] = [
   ['Cafard', 'P', Pi(0, 'corps')],
   ['Musaraigne', 'M', Pi(0, 'tete')],
   ['Mulot Recousu', 'C', Pi(0, 'pied')],
-  ['Corbeau Recousu', 'TM', P(Pi(0, 'corps'))],
-  ['Chiffonnier', 'MM', P(Pi(0, 'main'))],
+  ['Corbeau Recousu', 'TM', C('corps')],
+  ['Chiffonnier', 'MM', C('main')],
   ['Charognard Errant', 'PM', Pi(1)],
-  ['Goupil Recousu', 'CP', P(Pi(0, 'tete'))],
+  ['Goupil Recousu', 'CP', C('tete')],
   ['Corneille', 'TC', Pi(1)],
-  ['Fouine Cousue', 'CT', P(Pi(0, 'pied'))],
-  ['Blaireau Fouisseur', 'PP', Pi(1)],
-  ['Ramasse-Os', 'CMX', P(Pi(1))],
-  ['Hyène de Crypte', 'TPX', P(Pi(1))],
+  ['Fouine Cousue', 'CT', C('pied')],
+  ['Blaireau Fouisseur', 'PP', N],
+  ['Ramasse-Os', 'CMX', C('*')],
+  ['Hyène de Crypte', 'TPX', C('*')],
   ['Vautour Gris', 'TMX', Pi(1)],
-  ['Vautrin', 'CTX', Pi(1)],
-  ['Mille-Poches', 'TPX', Pi(1), 1],
+  ['Vautrin', 'CTX', N],
+  ['Mille-Poches', 'TPX', Pi(1), 'croix'],
   ['Grand Récupérateur', 'TPMX', Pi(1)],
-  ['Roi des Rats', 'CCPX', Pi(1)],
+  ['Roi des Rats', 'CCPX', N],
 ];
 
 /** ▲ Triangle — Goules : Effrayer. Une Goule activée donne son bonus à l'équipe, mais ne part pas. */
@@ -84,14 +88,14 @@ const TRIANGLE: Def[] = [
   ['Pilleur de Linceuls', 'TP', P(Ea('triangle'))],
   ['Rat de Bibliothèque', 'MP', P(Ea('croix'))],
   ['Pleureuse', 'MM', P(Ea('rond'))],
-  ['Exhumeur', 'CT', Fe(1)],
-  ["Liseur d'Épitaphes", 'TMX', P(Fe(1))],
-  ['Veuve Grise', 'TPX', P(Fe(1))],
+  ['Exhumeur', 'CT', N],
+  ["Liseur d'Épitaphes", 'TMX', C('*')],
+  ['Veuve Grise', 'TPX', C('*')],
   ['Croque-Mort', 'CTX', Fe(2)],
-  ['Spectre Curieux', 'PPX', Fe(2)],
-  ['Grande Goule', 'CTMX', Fe(2)],
+  ['Spectre Curieux', 'PPX', N],
+  ['Grande Goule', 'CTMX', N],
   ['Reine des Goules', 'TPMX', Fe(2)],
-  ['Nécrophage Ancien', 'CPX', Fe(2), 1],
+  ['Nécrophage Ancien', 'CPX', Fe(2), 'rond'],
 ];
 
 /** ■ Carré — Golems : Créer. */
@@ -102,20 +106,20 @@ const CARRE: Def[] = [
   ['Pelote', 'P', I('pied')],
   ['Pantin', 'T', S('corps', '*')],
   ['Poupée Cousue', 'P', S('pied', '*')],
-  ['Couturier', 'MT', P(S('main', '*'))],
-  ['Greffeur', 'TC', P(S('corps', '*'))],
-  ['Bricoleur', 'CP', I('corps')],
-  ['Golem de Chiffons', 'PM', P(S('pied', '*'))],
+  ['Couturier', 'MT', C('main')],
+  ['Greffeur', 'TC', C('corps')],
+  ['Bricoleur', 'CP', N],
+  ['Golem de Chiffons', 'PM', C('pied')],
   ['Automate', 'CM', S('corps', '*')],
-  ['Ravaudeur', 'TP', P(S('tete', '*'))],
+  ['Ravaudeur', 'TP', C('tete')],
   ['Mécanos', 'MP', I('main')],
   ['Assembleur', 'CTX', P(B)],
   ['Chimère Boulonnée', 'CPX', P(B)],
   ['Golem de Fer', 'CMX', I('*')],
-  ['Horloger Mort', 'TPX', I('*')],
-  ['Béhémoth', 'CTX', I('*'), 1],
+  ['Horloger Mort', 'TPX', N],
+  ['Béhémoth', 'CTX', I('*'), 'triangle'],
   ['Colosse', 'CTMX', I('*')],
-  ['Golem Primordial', 'CTPX', I('*')],
+  ['Golem Primordial', 'CTPX', N],
 ];
 
 /**
@@ -131,19 +135,19 @@ const CROIX: Def[] = [
   ['Berceuse', 'M', Zp('corps')],
   ['Marmotte', 'M', W('carre')],
   ['Momie Lasse', 'CM', Zp('pied')],
-  ['Gisant', 'CT', P(W('croix'))],
+  ['Gisant', 'CT', C('pied')],
   ['Linceul', 'PM', Zp('tete')],
-  ['Marchand de Sable', 'TP', P(W('rond'))],
-  ['Dormeur du Caveau', 'CP', Zp('corps')],
-  ['Sablier', 'TM', P(W('triangle'))],
-  ['Ours Hibernant', 'PP', P(W('carre'))],
+  ['Marchand de Sable', 'TP', C('corps')],
+  ['Dormeur du Caveau', 'CP', N],
+  ['Sablier', 'TM', C('tete')],
+  ['Ours Hibernant', 'PP', C('main')],
   ['Vampire Repu', 'CMX', Z(1)],
-  ['Belle Endormie', 'CPX', P(W())],
-  ['Gardien du Tombeau', 'CTX', Z(1)],
-  ['Sœur Requiem', 'PMX', P(W())],
+  ['Belle Endormie', 'CPX', C('*')],
+  ['Gardien du Tombeau', 'CTX', N],
+  ['Sœur Requiem', 'PMX', C('*')],
   ['Liche Endormie', 'CTPX', W()],
-  ['Dame Blanche', 'TMMX', Z(1)],
-  ['Morphée Cousu', 'PMX', Z(1), 1],
+  ['Dame Blanche', 'TMMX', N],
+  ['Morphée Cousu', 'PMX', Z(1), 'carre'],
 ];
 
 const BY_FAMILY: [Family, Def[]][] = [
@@ -164,12 +168,14 @@ export const fearOf = (cost: CostSlot[]): number => (cost.length <= 2 ? 1 : cost
 export function buildDeck(): Card[] {
   const cards: Card[] = [];
   for (const [family, defs] of BY_FAMILY) {
-    for (const [name, c, effect, kids] of defs) {
+    for (const [name, c, effect, fam] of defs) {
       const id = cards.length;
       const slots = cost(c);
-      const size = Array<CostSlot>(slots.length + (kids ?? 0)).fill('any');
-      const card: Card = { id, name, family, cost: slots, fear: fearOf(size), effect, back: backFor(id) };
-      if (kids) card.kids = kids;
+      const size = Array<CostSlot>(slots.length + (fam ? 1 : 0)).fill('any');
+      // Un monstre sans effet est costaud : +1 Frayeur.
+      const fear = fearOf(size) + (effect.kind === 'aucun' ? 1 : 0);
+      const card: Card = { id, name, family, cost: slots, fear, effect, back: backFor(id) };
+      if (fam) card.famCost = fam;
       cards.push(card);
     }
   }

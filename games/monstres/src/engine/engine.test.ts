@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { botTurn } from './bot.ts';
 import { apply, type Command } from './commands.ts';
-import { buildChildren, buildDeck } from './cards.ts';
+import { buildChildren, buildDeck, fearOf } from './cards.ts';
 import { BASE, Game, SETUP, collectionScore } from './game.ts';
 import { findPayment, rulesFrom } from './payment.ts';
-import { FAMILY_ACTION, effectAction, type Card, type Child, type Effect, type Material, CHILD_KINDS } from './types.ts';
+import { FAMILIES, FAMILY_ACTION, effectAction, type Card, type Child, type Effect, type Material, CHILD_KINDS } from './types.ts';
 
 const res = (id: number, ...back: Material[]): Card => ({
   id,
@@ -29,7 +29,7 @@ describe('deck', () => {
   it('courbe de coût 2 > 1 > 3 > 4 dans chaque famille : 7, 6, 4, 3', () => {
     const deck = buildDeck();
     for (const f of ['rond', 'triangle', 'carre', 'croix']) {
-      const n = (k: number) => deck.filter((c) => c.family === f && c.cost.length + (c.kids ?? 0) === k).length;
+      const n = (k: number) => deck.filter((c) => c.family === f && c.cost.length + (c.famCost ? 1 : 0) === k).length;
       expect([n(1), n(2), n(3), n(4)], f).toEqual([6, 7, 4, 3]);
     }
   });
@@ -42,14 +42,23 @@ describe('deck', () => {
     }
   });
 
-  it('30 % de passifs ∞ : 6 par famille, sur des cartes à 2 ou 3, jamais celles qui demandent un enfant', () => {
+  it('30 % de passifs ∞ : 6 par famille, sur des cartes à 2 ou 3, jamais celles qui demandent une famille', () => {
     const deck = buildDeck();
     expect(deck.filter((c) => c.effect.passive)).toHaveLength(24);
     for (const f of ['rond', 'triangle', 'carre', 'croix']) {
       const of = deck.filter((c) => c.family === f && c.effect.passive);
       expect(of, f).toHaveLength(6);
       expect(of.filter((c) => c.cost.length === 2), f).toHaveLength(4);
-      for (const c of of) expect(c.kids ?? 0, c.name).toBe(0);
+      for (const c of of) expect(c.famCost, c.name).toBeUndefined();
+    }
+  });
+
+  it('sans effet : 3 par famille (coût 2, 3, 4), +1 Frayeur', () => {
+    const deck = buildDeck();
+    for (const f of FAMILIES) {
+      const plain = deck.filter((c) => c.family === f && c.effect.kind === 'aucun');
+      expect(plain.map((c) => c.cost.length).sort(), f).toEqual([2, 3, 4]);
+      for (const c of plain) expect(c.fear, c.name).toBe(fearOf(c.cost) + 1);
     }
   });
 
@@ -63,23 +72,36 @@ describe('deck', () => {
 
   it('joker : exactement un sur les cartes à 3 ou 4 (enfant compris), aucun sur les autres', () => {
     for (const c of buildDeck()) {
-      const size = c.cost.length + (c.kids ?? 0);
+      const size = c.cost.length + (c.famCost ? 1 : 0);
       expect(c.cost.filter((m) => m === 'any').length, c.name).toBe(size >= 3 ? 1 : 0);
     }
   });
 
   it('Dormeurs : pioche ou réactivation ; précis à 1-2, au choix à 3-4', () => {
-    for (const c of buildDeck().filter((c) => c.family === 'croix')) {
+    for (const c of buildDeck().filter((c) => c.family === 'croix' && !c.effect.passive)) {
       const e = c.effect;
-      const strong = c.cost.length + (c.kids ?? 0) >= 3;
+      const strong = c.cost.length + (c.famCost ? 1 : 0) >= 3;
       if (e.kind === 'rest') expect(!e.plus, c.name).toBe(strong);
       else if (e.kind === 'reactive') expect(!e.family, c.name).toBe(strong);
-      else throw new Error(c.name);
+      else if (e.kind !== 'aucun') throw new Error(c.name);
     }
   });
 
-  it('un seul pouvoir : la version renforcée de l’action de sa famille', () => {
-    for (const c of buildDeck()) expect(effectAction(c.effect), c.name).toBe(FAMILY_ACTION[c.family]);
+  it('un seul pouvoir : actif, la version renforcée de l’action de sa famille ; passif, un convertisseur', () => {
+    for (const c of buildDeck()) {
+      // Passifs : convertisseurs (Créer, toute famille), ou le passif de sa famille (+1 Frayeur par famille, pioche après création).
+      if (c.effect.passive && c.effect.kind === 'substitute') expect(c.effect.to, c.name).toBe('*');
+      else if (c.effect.kind !== 'aucun') expect(effectAction(c.effect), c.name).toBe(FAMILY_ACTION[c.family]);
+    }
+  });
+
+  it('convertisseurs : 18 ; à 2, un morceau précis ; à 3, « n’importe quelle carte » ; plus 4 « +1 Frayeur par famille » et 2 « pioche après création »', () => {
+    const deck = buildDeck();
+    const conv = deck.filter((c) => c.effect.passive && c.effect.kind === 'substitute');
+    expect(conv).toHaveLength(18);
+    for (const c of conv) expect((c.effect as { from: string }).from === '*', c.name).toBe(c.cost.length >= 3);
+    expect(deck.filter((c) => c.effect.passive && c.effect.kind === 'envoyer')).toHaveLength(4);
+    expect(deck.filter((c) => c.effect.passive && c.effect.kind === 'buildDraw')).toHaveLength(2);
   });
 });
 
@@ -98,9 +120,16 @@ describe('paiement', () => {
     expect(findPayment(['main'], [res(1, 'pied')], rules)?.used).toHaveLength(1);
   });
 
-  it('substitution joker', () => {
-    const rules = rulesFrom([{ kind: 'substitute', from: 'main', to: '*' }]);
-    expect(findPayment(['corps', 'tete'], [res(1, 'main'), res(2, 'main')], rules)?.used).toHaveLength(2);
+  it('convertisseur : une fois par création ; on peut en cumuler', () => {
+    const one = rulesFrom([{ kind: 'substitute', from: 'main', to: '*' }]);
+    expect(findPayment(['corps'], [res(1, 'main')], one)?.used).toHaveLength(1);
+    // Un seul convertisseur ne paie pas deux morceaux.
+    expect(findPayment(['corps', 'tete'], [res(1, 'main'), res(2, 'main')], one)).toBeNull();
+    const two = rulesFrom([
+      { kind: 'substitute', from: 'main', to: '*' },
+      { kind: 'substitute', from: '*', to: '*' },
+    ]);
+    expect(findPayment(['corps', 'tete'], [res(1, 'main'), res(2, 'pied')], two)?.used).toHaveLength(2);
   });
 
   it('ignorer un matériau', () => {
@@ -145,8 +174,8 @@ describe('enfants', () => {
 
   it('Frayeur des monstres : 1 (coût 1-2), 2 (coût 3), 3 (coût 4)', () => {
     for (const c of deck) {
-      const size = c.cost.length + (c.kids ?? 0);
-      expect(c.fear, c.name).toBe(size <= 2 ? 1 : size - 1);
+      const size = c.cost.length + (c.famCost ? 1 : 0);
+      expect(c.fear, c.name).toBe((size <= 2 ? 1 : size - 1) + (c.effect.kind === 'aucun' ? 1 : 0));
     }
   });
 
@@ -276,13 +305,17 @@ describe('partie', () => {
     expect(g.river).toHaveLength(3);
   });
 
-  it('un passif ∞ s’ajoute à l’action de la rangée', () => {
-    const corbeau = card('rond', { kind: 'piocher', cards: 1, passive: true });
-    const played = card('rond');
-    const g = setup({ river: [card('carre'), card('triangle'), card('croix')], hand: [played], tableau: [corbeau] });
+  it('un convertisseur ∞ sert à chaque Créer, quelle que soit sa famille', () => {
+    const corbeau = card('rond', { kind: 'substitute', from: 'main', to: '*', passive: true });
+    const target = card('triangle', undefined, { cost: ['tete'] });
+    const pay = card('croix', undefined, { cost: ['corps'], back: ['main'] });
+    const played = card('carre');
+    const g = setup({ river: [card('croix'), card('triangle'), card('rond')], hand: [target, pay, played], tableau: [corbeau] });
     g.play(played.id);
-    while (g.pending?.type !== 'piocher') g.skip();
-    expect(g.pending).toEqual({ type: 'piocher', left: 2, needs: [] });
+    while (g.pending?.type !== 'creer') g.pending?.type === 'piocher' ? g.draw('pioche') : g.skip();
+    expect(g.buildOptions().map((o) => o.card.id)).toContain(target.id);
+    g.build(target.id, [pay.id]);
+    expect(g.tableau.map((m) => m.card.id)).toContain(target.id);
   });
 
   it('Créer : un Golem activé crée encore un monstre, en ignorant un morceau ; le nouveau monstre arrive à droite', () => {
@@ -317,17 +350,6 @@ describe('partie', () => {
     expect(g.monster(a.id)!.exhausted).toBe(true);
     // a et b ont servi ; c reste dans la ligne.
     expect(g.pending).toEqual({ type: 'monstre', id: c.id });
-  });
-
-  it('passif « +1 par monstre de cette famille » dans l’équipe', () => {
-    const pleureuse = card('triangle', { kind: 'envoyer', fear: 0, each: 'rond', passive: true });
-    const a = card('rond');
-    const b = card('rond');
-    const played = card('triangle');
-    const g = setup({ river: [card('croix'), card('carre'), card('rond')], hand: [played], tableau: [pleureuse, a, b], kids: [{ id: 701, name: 'k', kind: 'menteur', fear: 4, points: 4 }] });
-    g.play(played.id);
-    while (g.pending?.type !== 'envoyer') g.pending?.type === 'piocher' ? g.draw('pioche') : g.skip();
-    expect(g.teamFear([a.id, b.id])).toBe(4);
   });
 
   it('Repos : la rangée réactive 1 monstre épuisé ; un Dormeur activé en réactive un de sa famille', () => {
@@ -387,20 +409,31 @@ describe('partie', () => {
     expect(g.pending).toEqual({ type: 'fin' });
   });
 
-  it('coût en enfant : on rend l’enfant qui rapporte le moins', () => {
-    const big = card('triangle', undefined, { cost: ['corps'], kids: 1 });
+  it('coût en famille : il faut aussi sacrifier une carte de cette famille', () => {
+    const big = card('triangle', undefined, { cost: ['corps'], famCost: 'croix' });
     const pay = card('rond', undefined, { cost: ['main'], back: ['corps'] });
+    const croix = card('croix', undefined, { back: ['pied'] });
     const played = card('carre');
     const g = setup({ river: [card('croix'), card('rond'), card('triangle')], hand: [big, pay, played] });
-    g.me.children = [
-      { id: 710, name: 'a', kind: 'gourmand', fear: 1, points: 1 },
-      { id: 711, name: 'b', kind: 'gourmand', fear: 3, points: 3 },
-    ];
     g.play(played.id);
-    while (g.pending?.type !== 'creer') g.pending?.type === 'piocher' ? g.draw('pioche') : g.skip();
-    g.build(big.id, [pay.id]);
-    expect(g.me.children.map((k) => k.id)).toEqual([711]);
+    while (g.pending?.type !== 'creer' && g.pending?.type !== 'monstre' && g.pending?.type !== 'fin') g.pending?.type === 'piocher' ? g.draw('pioche') : g.skip();
+    // Sans carte ✚ en main : pas constructible.
+    expect(g.buildOptions().map((o) => o.card.id)).not.toContain(big.id);
+    g.me.hand.push(croix);
+    expect(g.payWith(big, [pay.id])).toBeNull();
+    g.build(big.id, [pay.id, croix.id]);
+    expect(g.graveyard.map((c) => c.id)).toEqual(expect.arrayContaining([pay.id, croix.id]));
   });
+
+  it('un monstre sans effet ne s’active pas ; il effraie avec +1', () => {
+    const plain = card('rond', { kind: 'aucun' }, { fear: 2 });
+    const played = card('rond');
+    const g = setup({ river: [card('croix'), card('carre'), card('carre')], hand: [played], tableau: [plain] });
+    g.play(played.id);
+    while (g.pending?.type !== 'fin') g.pending?.type === 'piocher' ? g.draw('pioche') : g.skip();
+    expect(g.log.some((l) => l.includes(`Active ${plain.name}`))).toBe(false);
+  });
+
 
   it('collection de monstres façon Wild Space : même famille dès le 3e, séries complètes cumulables', () => {
     const fam = (f: string, n: number) => deck.filter((c) => c.family === f).slice(0, n);

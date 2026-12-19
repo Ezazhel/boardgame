@@ -15,7 +15,7 @@ const cartes = (n: number) => `${n} carte${n > 1 ? 's' : ''}`;
 
 /** Le pouvoir en mots (bulles d'aide, journal). */
 export function effectText(e: Effect): string {
-  return (e.passive ? 'Passif ∞ (ne s’active pas, sert à chaque fois) : ' : '') + coreText(e);
+  return (e.passive ? 'Convertisseur ∞ (ne s’active pas, sert à chaque création) : ' : '') + coreText(e);
 }
 
 function coreText(e: Effect): string {
@@ -31,13 +31,17 @@ function coreText(e: Effect): string {
         .filter(Boolean)
         .join(', ')}`;
     case 'substitute':
-      return `Créer : ${MAT_LABEL[e.from]} peut remplacer ${mat(e.to)}`;
+      return e.from === '*'
+        ? `Créer : 1 carte quelconque paie ${mat(e.to)} (une fois par création)`
+        : `Créer : 1 ${MAT_LABEL[e.from]} paie ${mat(e.to)} (une fois par création)`;
     case 'ignore':
       return (e.count ?? 1) > 1
         ? `Créer : ignore ${e.count} ${e.material === '*' ? 'morceaux au choix' : `${MAT_LABEL[e.material]}s`}`
         : `Créer : ignore 1 ${mat(e.material)}`;
     case 'buildDraw':
       return 'Créer : après la création, pioche 1 carte';
+    case 'aucun':
+      return 'Sans effet : un monstre costaud, +1 Frayeur (déjà compté dans le losange)';
     case 'reactive':
       return `Repos : réactive un monstre de plus${e.family ? ` : un ${FAM_GLYPH[e.family]} ${FAM_LABEL[e.family]}` : ', au choix'}`;
     case 'rest':

@@ -112,6 +112,8 @@ function coreTemplate(e: Effect): string {
       return '{create} + {card}';
     case 'reactive':
       return `{ready}${e.family ? ` {${e.family}}` : ''}`;
+    case 'aucun':
+      return '+1{fear}';
     case 'rest':
       return ['{rest}', e.draw ? `+ ${cards(e.draw)}` : '', e.plus ? `+ ${tok(e.plus)}` : ''].filter(Boolean).join(' ');
   }

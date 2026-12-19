@@ -1,7 +1,8 @@
-import type { Card, CostSlot, Effect, Material } from './types.ts';
+import type { Card, CostSlot, Effect, Family, Material } from './types.ts';
 
 export interface PayRules {
-  substitutes: { from: Material; to: Material | '*' }[];
+  /** Convertisseurs : chacun sert une fois par création. */
+  substitutes: { from: Material | '*'; to: Material | '*' }[];
   ignores: (Material | '*')[];
 }
 
@@ -23,10 +24,19 @@ export function rulesFrom(effects: Effect[]): PayRules {
   return rules;
 }
 
-/** Cette ressource peut-elle payer ce matériau (directement ou par substitution) ? */
-export function canCover(res: Card, req: CostSlot, rules: PayRules): boolean {
-  if (req === 'any' || res.back.includes(req)) return true;
-  return rules.substitutes.some((s) => res.back.includes(s.from) && (s.to === req || s.to === '*'));
+/** Un emplacement à payer : un morceau, n'importe quelle carte, ou une carte d'une famille précise. */
+type Slot = CostSlot | { fam: Family };
+
+/** Cette carte paie-t-elle cet emplacement sans convertisseur ? */
+const direct = (res: Card, req: Slot) => (typeof req === 'object' ? res.family === req.fam : req === 'any' || res.back.includes(req));
+
+/** Ce convertisseur fait-il payer ce morceau à cette carte ? */
+const converts = (s: PayRules['substitutes'][number], res: Card, req: Slot) =>
+  typeof req !== 'object' && (s.from === '*' || res.back.includes(s.from)) && (s.to === req || s.to === '*');
+
+/** Cette ressource peut-elle payer ce matériau (directement ou avec un convertisseur) ? */
+export function canCover(res: Card, req: Slot, rules: PayRules): boolean {
+  return direct(res, req) || rules.substitutes.some((s) => converts(s, res, req));
 }
 
 /**
@@ -39,6 +49,8 @@ export function findPayment(
   resources: Card[],
   rules: PayRules,
   weight: (c: Card) => number = (c) => c.back.length,
+  /** Une carte de cette famille à sacrifier en plus (ni convertie, ni ignorée, ni remplacée). */
+  fam?: Family,
 ): Payment | null {
   let best: Payment | null = null;
   let bestWeight = Infinity;
@@ -48,7 +60,7 @@ export function findPayment(
     const key = [...reqs].sort().join(',') + '|' + [...swapped].sort().join(',');
     if (seen.has(key)) return;
     seen.add(key);
-    const m = match(reqs, resources, rules, weight);
+    const m = match(fam ? [...reqs, { fam }] : reqs, resources, rules, weight);
     if (m && m.weight < bestWeight) {
       bestWeight = m.weight;
       best = { used: m.used, ignored, swapped };
@@ -97,7 +109,7 @@ export function findPayment(
 }
 
 function match(
-  reqs: CostSlot[],
+  reqs: Slot[],
   resources: Card[],
   rules: PayRules,
   weight: (c: Card) => number,
@@ -110,6 +122,8 @@ function match(
   let bestSet: number[] | null = null;
   const used = new Set<number>();
   const pick: number[] = [];
+  /** Les convertisseurs déjà utilisés pour cette création (chacun une fois). */
+  const conv = rules.substitutes.map(() => false);
 
   // Borne : chaque emplacement restant coûtera au moins la carte la moins chère.
   const minW = Math.min(...resources.map(weight));
@@ -122,11 +136,20 @@ function match(
     }
     // Les emplacements « n'importe lequel » sont interchangeables : on les remplit dans l'ordre des cartes.
     const any = reqs[order[k]] === 'any';
+    const req = reqs[order[k]];
     for (const i of cands[order[k]]) {
       if (used.has(i) || (any && i <= lastAny)) continue;
       used.add(i);
       pick.push(i);
-      rec(k + 1, w + weight(resources[i]), any ? i : lastAny);
+      if (direct(resources[i], req)) rec(k + 1, w + weight(resources[i]), any ? i : lastAny);
+      else
+        // Il faut un convertisseur libre (on essaie chacun : un précis peut en épargner un « n'importe lequel »).
+        rules.substitutes.forEach((s, c) => {
+          if (conv[c] || !converts(s, resources[i], req)) return;
+          conv[c] = true;
+          rec(k + 1, w + weight(resources[i]), lastAny);
+          conv[c] = false;
+        });
       pick.pop();
       used.delete(i);
     }

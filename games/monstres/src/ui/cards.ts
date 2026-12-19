@@ -62,7 +62,7 @@ function effectPieces(e: Effect): Piece[] {
       p.push(tx('−'), ...Array.from({ length: e.count ?? 1 }, () => ic(MAT_SVG[mat(e.material)])));
       break;
     case 'substitute':
-      p.push(ic(MAT_SVG[e.from]), tx('→'), ic(MAT_SVG[mat(e.to)]));
+      p.push(ic(MAT_SVG[mat(e.from)]), tx('→'), ic(MAT_SVG[mat(e.to)]));
       break;
     case 'buildDraw':
       p.push(tx('›'), ic(CARD_SVG.card));
@@ -73,6 +73,9 @@ function effectPieces(e: Effect): Piece[] {
       break;
     case 'reactive':
       p.push(readyFor(e.family));
+      break;
+    case 'aucun':
+      p.push(fearGem('+1'));
       break;
   }
   return p;
@@ -97,7 +100,7 @@ export function monsterCard(c: Card, o: CardOpts = {}): string {
     <div class="mc-body">
       <div class="mc-left">
         <div class="mc-famsq" title="${famTitle}">${FAM_SVG[c.family]}</div>
-        <div class="mc-cost" title="Coût : rends ces enfants et sacrifie des cartes qui donnent ces morceaux">${CARD_SVG.kid.repeat(c.kids ?? 0)}${cost.map((m) => MAT_SVG[m]).join('')}</div>
+        <div class="mc-cost" title="Coût : sacrifie des cartes qui donnent ces morceaux${c.famCost ? `, et une carte ${FAM_LABEL[c.famCost]}` : ''}">${c.famCost ? `<span class="mc-famcost fam-${c.famCost}">${FAM_OUT_SVG[c.famCost]}</span>` : ''}${cost.map((m) => MAT_SVG[m]).join('')}</div>
       </div>
       <div class="mc-mid">
         <div class="mc-art">${FAM_INK_SVG[c.family]}</div>
@@ -107,7 +110,11 @@ export function monsterCard(c: Card, o: CardOpts = {}): string {
     </div>
     <div class="mc-bottom">
       <div class="mc-effect ${passive ? 'passive' : 'active'}" title="${effectText(c.effect)}">
-        <span class="mc-tap" title="${passive ? 'Passif : toujours actif, ne s’active pas' : 'Actif : on l’active quand la rivière donne son action, puis il est épuisé'}">${passive ? INFINITY : CARD_SVG.tap}</span>
+        ${
+          c.effect.kind === 'aucun'
+            ? ''
+            : `<span class="mc-tap" title="${passive ? 'Passif : sert à chaque fois, ne s’active pas' : 'Actif : on l’active une fois par tour, dans la ligne de ses monstres'}">${passive ? INFINITY : CARD_SVG.tap}</span>`
+        }
         <div class="mc-pcs" style="font-size:${fs}em">${pieces.map((x) => x.html).join('')}</div>
       </div>
       ${c.back.length ? `<span class="mc-sac" title="Sacrifie cette carte depuis ta main pour obtenir : ${c.back.map((m) => MAT_LABEL[m]).join(' ou ')}">${c.back.map((m) => MAT_SVG[m]).join('')}</span>` : ''}

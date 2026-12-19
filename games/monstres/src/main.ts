@@ -150,7 +150,7 @@ function banner1(g: Game, p: Game['pending']): { text: string; buttons: string }
       const swap = pay?.swapped.length ? ` (${pay.swapped.length} morceau(x) payé(s) par 2 cartes)` : '';
       return {
         text: `Créer ${target.name} : clique les cartes de ta main à sacrifier — ${pay ? `le compte est bon${swap}` : 'ça ne paie pas exactement le coût'}.${
-          target.kids ? ` Tu rends aussi <b>${g.kidsToSpend(target).map((k) => `${k.name.split(', ')[0]} (${k.points} pt)`).join(', ')}</b>.` : ''
+          target.famCost ? ` Il faut aussi sacrifier une carte <b>${FAM_GLYPH[target.famCost]} ${FAM_LABEL[target.famCost]}</b>.` : ''
         }`,
         buttons: `<button class="primary" data-act="confirm" ${pay ? '' : 'disabled'}>Créer ${target.name}</button><button class="ghost" data-act="unbuild">Autre monstre</button>${skip()}`,
       };
@@ -262,9 +262,9 @@ const rules = () => `<ul>
   <li>Tu diriges une agence de monstres cousus main. But : <b>effrayer les enfants pas sages</b>.</li>
   <li>Mise en place : <b>${SETUP.hand} cartes</b> en main, aucun monstre. La <b>rivière</b> (${BASE.river} cartes) est une file d’actions commune : chaque carte donne l’action de sa famille — <b>● Pioche</b>, <b>■ Créer</b>, <b>▲ Effrayer</b>, <b>✚ Repos</b>.</li>
   <li>À ton tour, <b>pose une carte</b> de ta main <b>à droite</b> de la rivière. Ou <b>repos simple</b> : tous tes monstres redeviennent prêts, et tu pioches 2 cartes (pioche ou dessus du cimetière).</li>
-  <li>1. <b>La rangée</b> : fais l’action de base de chaque carte, <b>de gauche à droite</b>. 2. <b>Tes monstres</b>, posés en ligne : de gauche à droite, active chacun (l’action de sa famille avec son effet) ou passe. Chaque monstre ne sert <b>qu’une fois par tour</b> : activé, ou dans une équipe qui effraie. Un <b>passif ∞</b> ne s’active pas : son effet s’ajoute à chaque fois.</li>
+  <li>1. <b>La rangée</b> : fais l’action de base de chaque carte, <b>de gauche à droite</b>. 2. <b>Tes monstres</b>, posés en ligne : de gauche à droite, active chacun (l’action de sa famille avec son effet) ou passe. Chaque monstre ne sert <b>qu’une fois par tour</b> : activé, ou dans une équipe qui effraie. Un <b>passif ∞</b> ne s’active pas : son effet s’ajoute à chaque fois. Un monstre <b>sans effet</b> ne s’active pas, mais il a +1 Frayeur.</li>
   <li><b>Pioche</b> : ${BASE.drawCards} carte (dessus de la pioche ou du cimetière). ● Charognard : +1 carte, ou 1 carte visible de la rivière (ou du cimetière) qui donne le morceau en pastille.</li>
-  <li><b>Créer</b> : un monstre de ta main, payé en sacrifiant d’autres cartes de ta main. <b>2 cartes quelconques</b> valent 1 morceau qui te manque. Un jeton enfant dans le coût : tu rends aussi l’enfant effrayé qui rapporte le moins.</li>
+  <li><b>Créer</b> : un monstre de ta main, payé en sacrifiant d’autres cartes de ta main. <b>2 cartes quelconques</b> valent 1 morceau qui te manque. Un symbole de famille dans le coût : sacrifie aussi une carte de cette famille. <b>Convertisseurs ∞</b> (toutes familles) : à chaque création, chacun fait payer 1 morceau au choix à 1 carte (qui donne son morceau, ou n’importe laquelle), une fois par création.</li>
   <li><b>Effrayer</b> : choisis des monstres prêts ; leur Frayeur doit atteindre celle de l’enfant, avec un monstre de la famille dont il a peur. Ils sont <b>épuisés</b> : ils ne servent plus tant qu’on ne les réactive pas. Une <b>▲ Goule</b> activée lance une autre attaque avec son bonus, mais ne part pas.</li>
   <li><b>Repos</b> : réactive 1 monstre épuisé ; un <b>✚ Dormeur</b> en réactive un autre, ou fait piocher.</li>
   <li><b>⚡ Bonus immédiat</b> de certains enfants, quand tu les effraies : tout de suite, avant la suite.</li>

@@ -105,12 +105,10 @@ function bestBuild(game: Game, persona: Persona, extra: Effect[] = []) {
   const rules = rulesFrom([...game.stepEffects(), ...extra]);
   let best: { card: Card; pay: Payment; score: number } | null = null;
   for (const card of game.hand) {
-    if ((card.kids ?? 0) > game.me.children.length) continue;
     const others = game.hand.filter((c) => c.id !== card.id);
-    const pay = findPayment(card.cost, others, rules, (c) => sacrificeCost(game, c, persona));
+    const pay = findPayment(card.cost, others, rules, (c) => sacrificeCost(game, c, persona), card.famCost);
     if (!pay) continue;
-    const kidLoss = game.kidsToSpend(card).reduce((s, k) => s + k.points, 0) * 2;
-    const pain = pay.used.reduce((s, c) => s + sacrificeCost(game, c, persona), 0) + kidLoss;
+    const pain = pay.used.reduce((s, c) => s + sacrificeCost(game, c, persona), 0);
     const score = cardValue(game, card, persona) * 2 - pain;
     if (!best || score > best.score) best = { card, pay, score };
   }

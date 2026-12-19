@@ -25,8 +25,9 @@ Tu diriges une agence de monstres cousus main. But : **effrayer les enfants pas 
 quand on la sacrifie. Pas de réserve de ressources : pour créer un monstre, on **sacrifie d'autres cartes de sa main**.
 « J'ai besoin d'un ✋ : je sacrifie ma Goule ou mon Wendigo ? » **2 cartes quelconques** valent 1 morceau qui te manque.
 
-**Coût en enfants** (façon œufs de Wingspan) : un monstre par famille, parmi les plus chers, demande aussi de **rendre un enfant**
-effrayé (jeton rose dans le coût). On rend celui qui rapporte le moins : il quitte la partie (ses points et sa sorte aussi).
+**Coût en famille** : un monstre par famille, parmi les plus chers, demande aussi de **sacrifier une carte d'une famille précise**
+(le symbole de famille dans le coût : Mille-Poches ● demande un ✚, le Nécrophage Ancien ▲ un ●, Béhémoth ■ un ▲, Morphée Cousu ✚ un ■).
+Cette carte ne peut être ni convertie, ni remplacée par 2 cartes quelconques.
 
 Mise en place : 80 cartes (20 par famille) en une pioche, **rivière de 3 monstres**, **6 cartes en main**, aucun monstre devant soi, cimetière vide.
 36 enfants en une pile, **rivière de 4 enfants**.
@@ -56,7 +57,12 @@ Le **bonus ⚡** d'un enfant se fait tout de suite, avant la suite (et avant tes
 | Effrayer | ▲ Goule | des monstres prêts effraient un enfant (Frayeur + famille dont il a peur) ; ils sont **épuisés** (ils ne restent pas sous l'enfant) | effraie encore, avec +Frayeur ou un symbole de famille ; la Goule ne part pas |
 | Repos | ✚ Dormeur | réactive 1 monstre | réactive un autre monstre (d'une famille, ou n'importe lequel), ou 1 carte |
 
-- **Actifs et passifs** : 70 % des monstres ont un effet **actif** (on l'active, une fois par tour) ; 30 % un **passif ∞** (6 par famille, sur des cartes à 2 et 3), qui ne s'active pas et s'ajoute à chaque fois que l'action a lieu. Coût faible, effet faible : précis à 1-2, plus large à 3-4. **Un effet ne pioche jamais plus d'une carte** (on pioche plus en ayant plusieurs monstres).
+- **Actifs, passifs et sans effet** : la plupart des monstres ont un effet **actif** (on l'active, une fois par tour). 30 % ont un **passif ∞** (6 par famille, sur des cartes à 2 et 3), qui ne s'active pas :
+  - 18 **convertisseurs** (façon Gizmos) : à **chaque Créer**, quelle que soit leur famille, 1 carte qui donne ce morceau (coût 2), ou n'importe quelle carte (coût 3), paie **1 morceau au choix**. Chaque convertisseur sert **une fois par création** ; on peut en cumuler plusieurs ;
+  - 4 Goules : **+1 Frayeur par monstre de cette famille** dans l'équipe ;
+  - 2 Golems : **après chaque création, pioche 1 carte**.
+- **Sans effet** : 3 monstres par famille (coût 2, 3 et 4) n'ont pas d'effet mais sont **costauds : +1 Frayeur**. Ils ne s'activent pas, ils effraient.
+- Coût faible, effet faible : précis à 1-2, plus large à 3-4. **Un effet ne pioche jamais plus d'une carte** (on pioche plus en ayant plusieurs monstres).
 - **Fin** (façon Zenith) quand un joueur a effrayé **3 enfants d'une même sorte** ou **un de chaque sorte**, ou que la pile d'enfants est vide.
   On finit alors le tour de table : chaque joueur après celui qui a déclenché la fin joue encore une fois (personne ne rejoue si c'est le dernier joueur).
 - **Collection de monstres** créés : dans une même famille, le 3e monstre et chacun des suivants
