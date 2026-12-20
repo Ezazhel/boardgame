@@ -52,10 +52,10 @@ Le **bonus ⚡** d'un enfant se fait tout de suite, avant la suite (et avant tes
 
 | Action | Famille | Action de base (rangée) | Monstre activé |
 |---|---|---|---|
-| Pioche | ● Charognard | 1 carte (dessus de la pioche ou du cimetière) | 1 carte, ou 1 carte visible (rivière, dessus du cimetière) qui donne un morceau précis  ; 3 Charognards ont un passif ∞ **gagner 1 morceau** (comme les Golems) |
-| Créer | ■ Golem | un monstre de ta main, payé en sacrifiant d'autres cartes de ta main (2 cartes quelconques = 1 morceau manquant) | passif ∞ **gagner 1 morceau** à chaque création (précis à 1-2, au choix à 3-4 ; une réduction permanente, une fois par création) ; un morceau précis paie aussi un joker |
-| Effrayer | ▲ Goule | des monstres prêts effraient un enfant (Frayeur + famille dont il a peur) ; ils sont **épuisés** (ils ne restent pas sous l'enfant) | effraie encore, avec un symbole de famille en plus ; la Goule ne part pas. Pas de bonus de Frayeur actif : 4 petites Goules sans effet (+1), et 3 grandes au passif ∞ « tes monstres de cette famille ont +1 Frayeur » |
-| Repos | ✚ Dormeur | réactive 1 monstre | réactive un autre monstre (d'une famille, ou n'importe lequel), ou 1 carte |
+| Pioche 2 | ● Charognard | 2 cartes (dessus de la pioche ou du cimetière) | 1 carte, ou 1 carte visible (rivière, dessus du cimetière) qui donne un morceau précis  ; 3 Charognards ont un passif ∞ **gagner 1 morceau** (comme les Golems) |
+| Créer −1 | ■ Golem | un monstre de ta main, payé en sacrifiant d'autres cartes de ta main (2 cartes quelconques = 1 morceau manquant) ; le morceau du coin de la carte Golem de la rivière est **offert** | passif ∞ **gagner 1 morceau** à chaque création (précis à 1-2, au choix à 3-4 ; une réduction permanente, une fois par création) ; un morceau précis paie aussi un joker |
+| Créer + Effrayer | ▲ Goule | Créer (sans réduction), **puis** des monstres prêts effraient un enfant (Frayeur + famille dont il a peur) ; ils sont **épuisés** (ils ne restent pas sous l'enfant) | effraie encore, avec un symbole de famille en plus ; la Goule ne part pas. Pas de bonus de Frayeur actif : 4 petites Goules sans effet (+1), et 3 grandes au passif ∞ « tes monstres de cette famille ont +1 Frayeur » |
+| Pioche ou Repos | ✚ Dormeur | pioche 1, **ou** réactive 1 monstre | réactive un autre monstre (d'une famille, ou n'importe lequel), ou 1 carte |
 
 - **Actifs, passifs et sans effet** : la plupart des monstres ont un effet **actif** (on l'active, une fois par tour). Les autres ont un **passif ∞**, qui ne s'active pas :
   - 12 **convertisseurs** (façon Gizmos, coût 2) : à **chaque Créer**, quelle que soit leur famille, 1 carte qui donne ce morceau paie **1 morceau au choix**. Chaque convertisseur sert **une fois par création** ; on peut en cumuler plusieurs ;

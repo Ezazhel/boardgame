@@ -5,7 +5,7 @@ import { CHILD_KINDS, FAMILIES, FAMILY_ACTION, effectAction, type ActionId, type
 import { CARD_SVG, FAM_SVG, MAT_SVG } from './ui/cardSvg.ts';
 import { childCard, effectStrip, monsterCard } from './ui/cards.ts';
 import { FAM_LABEL } from './ui/effects.ts';
-import { ACTION_NAME, KIND_ICON, KIND_NAME, bonusText } from './ui/text.ts';
+import { ACTION_NAME, FAMILY_ACTION_NAME, KIND_ICON, KIND_NAME, bonusText } from './ui/text.ts';
 
 /**
  * Les règles, à imprimer (A4) : `npm run pnp` les écrit dans docs/regles.pdf.
@@ -122,7 +122,7 @@ document.getElementById('app')!.innerHTML = `
 
   <h2>Matériel et mise en place</h2>
   <ul>
-    <li><b>${deck.length} cartes monstre</b>, ${deck.length / 4} par famille : ${FAMILIES.map((fa) => `${f(fa)} ${FAM_LABEL[fa]}s (${ACTION_NAME[FAMILY_ACTION[fa]]})`).join(', ')}.
+    <li><b>${deck.length} cartes monstre</b>, ${deck.length / 4} par famille : ${FAMILIES.map((fa) => `${f(fa)} ${FAM_LABEL[fa]}s (${FAMILY_ACTION_NAME[fa]})`).join(', ')}.
       Mélange-les en une pioche ; retourne-en <b>${BASE.river}</b> en ligne : c’est la <b>rivière</b>. Le cimetière est vide.</li>
     <li><b>${kids.length} enfants</b> en une pile ; retournes-en <b>${BASE.children}</b>.</li>
     <li>Chaque joueur reçoit <b>${SETUP.hand} cartes</b> en main, et n’a aucun monstre devant lui.</li>
@@ -170,13 +170,15 @@ document.getElementById('app')!.innerHTML = `
 
   <h2>Les actions de la rivière</h2>
   <table class="actions">
-    <tr><td>${f('rond')} <b>Piocher</b></td><td>Prends ${BASE.drawCards} carte, sur la pioche ou le dessus du cimetière.</td></tr>
-    <tr><td>${f('carre')} <b>Créer</b></td><td>Pose devant toi un monstre de ta main, à droite de ta ligne. Paie son coût en <b>sacrifiant d’autres cartes de ta main</b> au cimetière :
-      chacune paie le morceau de son coin. <b>2 cartes quelconques</b> paient 1 morceau qui te manque. ${m('any')} se paie avec n’importe quelle carte.</td></tr>
-    <tr><td>${f('triangle')} <b>Effrayer</b></td><td>Choisis une équipe de monstres prêts qui n’ont pas encore servi : la somme de leurs Frayeurs doit atteindre celle de l’enfant,
-      et compter un monstre de la famille dont il a peur. Prends l’enfant ; l’équipe est <b>épuisée</b> (couchée) : elle ne sert plus tant qu’on ne la réactive pas.</td></tr>
-    <tr><td>${f('croix')} <b>Se reposer</b></td><td>Réactive 1 monstre épuisé.</td></tr>
+    <tr><td>${f('rond')} <b>Pioche 2</b></td><td>Prends ${BASE.drawCards} cartes, sur la pioche ou le dessus du cimetière.</td></tr>
+    <tr><td>${f('carre')} <b>Créer −1</b></td><td>Crée un monstre (ci-dessous) ; le morceau du coin de cette carte Golem est <b>offert</b> : un morceau de moins à sacrifier.</td></tr>
+    <tr><td>${f('triangle')} <b>Créer + Effrayer</b></td><td>Crée un monstre, puis effraie un enfant (dans cet ordre ; tu peux renoncer à l’un ou l’autre).</td></tr>
+    <tr><td>${f('croix')} <b>Pioche ou Repos</b></td><td>Pioche ${BASE.restDraw} carte, <b>ou</b> réactive 1 monstre épuisé.</td></tr>
   </table>
+  <p><b>Créer</b> : pose devant toi un monstre de ta main, à droite de ta ligne. Paie son coût en <b>sacrifiant d’autres cartes de ta main</b> au cimetière :
+      chacune paie le morceau de son coin. <b>2 cartes quelconques</b> paient 1 morceau qui te manque. ${m('any')} se paie avec n’importe quelle carte.</p>
+  <p><b>Effrayer</b> : choisis une équipe de monstres prêts qui n’ont pas encore servi : la somme de leurs Frayeurs doit atteindre celle de l’enfant,
+      et compter un monstre de la famille dont il a peur. Prends l’enfant ; l’équipe est <b>épuisée</b> (couchée) : elle ne sert plus tant qu’on ne la réactive pas.</p>
   <p>Activer un effet <b>n’épuise pas</b> le monstre : seuls ceux qui effraient sont épuisés. Une Goule activée lance une nouvelle attaque avec son symbole de famille, mais ne part pas elle-même.</p>
 
   <h2>Fin de partie et score</h2>

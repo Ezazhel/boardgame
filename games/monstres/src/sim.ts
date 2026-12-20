@@ -15,6 +15,8 @@ interface Stats {
   kids: number[];
   kidPts: number[];
   coll: number[];
+  /** Choix de tour : poser une carte dans la rivière, repos simple, Effrayer sans poser. */
+  turns: { play: number; rest: number; scare: number };
 }
 const newStats = (): Stats => ({
   games: 0,
@@ -25,7 +27,10 @@ const newStats = (): Stats => ({
   kids: [],
   kidPts: [],
   coll: [],
+  turns: { play: 0, rest: 0, scare: 0 },
 });
+/** Choix de tour de chaque joueur, partie par partie. */
+const choices = new WeakMap<Game, Stats['turns'][]>();
 const avg = (a: number[]) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0).toFixed(1);
 
 function play(seed: number, personas: Persona[]): Game {
@@ -33,6 +38,12 @@ function play(seed: number, personas: Persona[]): Game {
     seed,
     personas.map((p) => PERSONA_NAME[p]),
   );
+  const turns = personas.map(() => ({ play: 0, rest: 0, scare: 0 }));
+  choices.set(g, turns);
+  const [play, pass, scare] = [g.play.bind(g), g.pass.bind(g), g.scare.bind(g)];
+  g.play = (id) => (turns[g.current].play++, play(id));
+  g.pass = () => (turns[g.current].rest++, pass());
+  g.scare = () => (turns[g.current].scare++, scare());
   let guard = 0;
   while (!g.over && guard++ < 2000) botTurn(g, personas[g.current]);
   return g;
@@ -49,18 +60,28 @@ function record(s: Stats, g: Game, i: number, won: boolean) {
   s.kids.push(p.children.length);
   s.kidPts.push(g.childScoreOf(i));
   s.coll.push(g.collectionOf(i));
+  const t = choices.get(g)![i];
+  s.turns.play += t.play;
+  s.turns.rest += t.rest;
+  s.turns.scare += t.scare;
+}
+
+/** Part des tours : repos sans poser, Effrayer sans poser. */
+function pct(t: Stats['turns'], k: keyof Stats['turns']): string {
+  const all = t.play + t.rest + t.scare;
+  return `${(all ? (t[k] / all) * 100 : 0).toFixed(0).padStart(3)} %`;
 }
 
 function table(title: string, rows: [string, Stats][], withWins: boolean) {
   console.log(`\n${title}`);
   console.log(
-    `  ${'persona'.padEnd(22)}${withWins ? 'victoires  ' : ''}score  monstres (coût moy)  enfants (pts)  collec`,
+    `  ${'persona'.padEnd(22)}${withWins ? 'victoires  ' : ''}score  monstres (coût moy)  enfants (pts)  collec  repos  effraie (tours sans poser)`,
   );
   for (const [name, s] of rows) {
     console.log(
       `  ${name.padEnd(22)}${withWins ? `${((s.wins / s.games) * 100).toFixed(0).padStart(4)} %     ` : ''}` +
         `${avg(s.score).padStart(5)}  ${avg(s.monsters).padStart(4)} (${avg(s.cost)})       ` +
-        `${avg(s.kids).padStart(5)} (${avg(s.kidPts)})   ${avg(s.coll).padStart(4)}`,
+        `${avg(s.kids).padStart(5)} (${avg(s.kidPts)})   ${avg(s.coll).padStart(4)}   ${pct(s.turns, 'rest')}  ${pct(s.turns, 'scare')}`,
     );
   }
 }

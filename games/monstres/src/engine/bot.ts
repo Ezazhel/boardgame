@@ -182,9 +182,25 @@ function actionValue(game: Game, persona: Persona, action: ActionId): number {
       return m ? Math.max(0, m.score) : 0;
     }
     case 'repos': {
+      // Pioche 1, ou réactive.
       const tired = game.tableau.filter((m) => m.exhausted).length;
-      return Math.min(tired, 1 + passives.filter((e) => e.kind === 'reactive').length) * 1.5;
+      const draw = game.hand.length >= 9 ? 0.1 : game.hand.length <= 3 ? 2 : 0.8;
+      return Math.max(draw, Math.min(tired, 1 + passives.filter((e) => e.kind === 'reactive').length) * 1.5);
     }
+  }
+}
+
+/** Ce que rapporterait cette carte de la rangée : ■ crée avec son morceau en moins, ▲ crée puis effraie. */
+function cardActionValue(game: Game, persona: Persona, c: Card, value: Record<ActionId, number>): number {
+  switch (c.family) {
+    case 'carre': {
+      const row = bestBuild(game, persona, [...game.passives('creer'), { kind: 'gain', material: c.back[0] }]);
+      return row && row.score > 0 ? row.score * 0.6 + 1 : 0;
+    }
+    case 'triangle':
+      return value.creer + value.envoyer;
+    default:
+      return value[FAMILY_ACTION[c.family]];
   }
 }
 
@@ -220,7 +236,7 @@ function choosePlay(game: Game, persona: Persona) {
       const a = FAMILY_ACTION[c.family];
       const k = seen.get(a) ?? 0;
       seen.set(a, k + 1);
-      return s + value[a] / (1 + k);
+      return s + cardActionValue(game, persona, c, value) / (1 + k);
     }, 0);
   };
   const need = neededMaterials(game, persona);
@@ -326,7 +342,14 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
       case 'reactive': {
         const score = (m: Monster) => (m.card.effect.passive ? 0 : powerValue(m.card)) + m.card.fear;
         const tired = game.tableau.filter((m) => game.canReactivate(m.card.id)).sort((a, b) => score(b) - score(a));
-        game.reactivate(tired[0].card.id);
+        // Rangée ✚ : pioche 1 si personne n'est épuisé, ou si la main est maigre.
+        if (p.orDraw && (!tired.length || game.hand.length <= 3)) {
+          const top = game.graveyard[game.graveyard.length - 1];
+          if (top && kv(top) > 2.2) game.draw('cimetiere');
+          else if (game.deck.length) game.draw('pioche');
+          else game.draw('cimetiere');
+        } else if (tired.length) game.reactivate(tired[0].card.id);
+        else game.skip();
         break;
       }
       case 'regard':

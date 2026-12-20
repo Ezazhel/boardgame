@@ -2,14 +2,14 @@ import { botTurn, PERSONA_NAME, PERSONAS, type Persona } from './engine/bot.ts';
 import './style.css';
 import { apply, type Command } from './engine/commands.ts';
 import { BASE, COLLECTION, Game, SETUP, familyCounts, setsOf } from './engine/game.ts';
-import { CHILD_KINDS, FAMILIES, FAMILY_ACTION, effectAction, type Card, type Child, type Family, type Monster } from './engine/types.ts';
+import { CHILD_KINDS, FAMILIES, FAMILY_ACTION, effectAction, type Card, type Child, type Family, type Material, type Monster } from './engine/types.ts';
 import { Net, newRoomCode, type Seat } from './net.ts';
 import { childCard, deckBack, monsterCard } from './ui/cards.ts';
 import { FAM_LABEL, MAT_LABEL } from './ui/effects.ts';
 import { FAM_SVG } from './ui/cardSvg.ts';
 /** Petite icône de famille dans le texte. */
 const famIco = (f: Family) => `<i class="fam-ico fam-${f}" title="${FAM_LABEL[f]}">${FAM_SVG[f]}</i>`;
-import { ACTION_NAME, KIND_ICON, KIND_NAME } from './ui/text.ts';
+import { ACTION_NAME, FAMILY_ACTION_NAME, KIND_ICON, KIND_NAME } from './ui/text.ts';
 
 const app = document.getElementById('app')!;
 const newSeed = () => Math.floor(Math.random() * 1_000_000);
@@ -86,7 +86,7 @@ function banner1(g: Game, p: Game['pending']): { text: string; buttons: string }
   const where = g.boost
     ? `<b>${g.boost.card.name}</b> — `
     : step
-      ? `<b>Rangée ${g.step + 1}/${g.steps.length} · ${ACTION_NAME[step.action]}</b> — `
+      ? `<b>Rangée ${g.step + 1}/${g.steps.length} · ${FAMILY_ACTION_NAME[step.family]}</b> — `
       : '';
   if (!p) return { text: '', buttons: '' };
   switch (p.type) {
@@ -97,7 +97,7 @@ function banner1(g: Game, p: Game['pending']): { text: string; buttons: string }
       const card = chosen === undefined ? undefined : g.hand.find((c) => c.id === chosen);
       return {
         text: card
-          ? `Poser <b>${card.name}</b> (${ACTION_NAME[FAMILY_ACTION[card.family]]}) à droite de la rivière ?`
+          ? `Poser <b>${card.name}</b> (${FAMILY_ACTION_NAME[card.family]}) à droite de la rivière ?`
           : 'À toi, trois choix : <b>pose une carte</b> de ta main à droite de la rivière (clique-la) ; <b>repos simple</b> : tous tes monstres redeviennent prêts, et tu pioches 2 cartes ; ou <b>effrayer</b> un enfant, sans rien poser.',
         buttons: card
           ? `<button class="primary" data-act="place">Poser à droite ▶</button><button class="ghost" data-act="unpick">Annuler</button>`
@@ -127,7 +127,11 @@ function banner1(g: Game, p: Game['pending']): { text: string; buttons: string }
       };
     case 'reactive': {
       const slots = p.slots.map((f) => (f ? `un ${famIco(f)} ${FAM_LABEL[f]}` : 'n’importe lequel')).join(', ');
-      return { text: `${where}Réactive : clique un monstre épuisé en surbrillance (${slots}).`, buttons: skip() };
+      const canReady = g.tableau.some((x) => g.canReactivate(x.card.id));
+      return {
+        text: `${where}${canReady ? `Réactive : clique un monstre épuisé en surbrillance (${slots})` : ''}${p.orDraw ? `${canReady ? ', <b>ou</b> p' : 'P'}ioche ${p.orDraw} : clique la pioche ou le cimetière` : ''}.`,
+        buttons: skip(),
+      };
     }
     case 'defausse':
       return {
@@ -146,7 +150,7 @@ function banner1(g: Game, p: Game['pending']): { text: string; buttons: string }
       if (!target) {
         const n = g.buildOptions().length;
         return {
-          text: `${where}${p.bonus ? '⚡ Bonus : ' : ''}Créer : ${n ? 'clique un monstre en surbrillance dans ta main.' : 'aucun monstre constructible avec ta main.'}`,
+          text: `${where}${p.bonus ? '⚡ Bonus : ' : ''}Créer${g.discount ? ` avec 1 ${MAT_LABEL[g.discount]} offert` : ''} : ${n ? 'clique un monstre en surbrillance dans ta main.' : 'aucun monstre constructible avec ta main.'}`,
           buttons: skip(),
         };
       }
@@ -264,13 +268,14 @@ function endDialog(g: Game): string {
 
 const rules = () => `<ul>
   <li>Tu diriges une agence de monstres cousus main. But : <b>effrayer les enfants pas sages</b>.</li>
-  <li>Mise en place : <b>${SETUP.hand} cartes</b> en main, aucun monstre. La <b>rivière</b> (${BASE.river} cartes) est une file d’actions commune : chaque carte donne l’action de sa famille — <b>● Pioche</b>, <b>■ Créer</b>, <b>▲ Effrayer</b>, <b>✚ Repos</b>.</li>
+  <li>Mise en place : <b>${SETUP.hand} cartes</b> en main, aucun monstre. La <b>rivière</b> (${BASE.river} cartes) est une file d’actions commune : chaque carte donne l’action de sa famille — <b>● Pioche 2</b>, <b>■ Créer</b> avec le morceau de la carte en moins, <b>▲ Créer puis Effrayer</b>, <b>✚ Pioche 1 ou réactive 1</b>.</li>
   <li>À ton tour, trois choix : <b>pose une carte</b> de ta main <b>à droite</b> de la rivière ; ou <b>repos simple</b> : tous tes monstres redeviennent prêts, et tu pioches 2 cartes (pioche ou dessus du cimetière) ; ou <b>effrayer</b> un enfant, sans rien poser (l’équipe s’épuise).</li>
   <li>1. <b>La rangée</b> : fais l’action de base de chaque carte, <b>de gauche à droite</b>. 2. <b>Tes monstres</b>, posés en ligne : de gauche à droite, active chacun (l’action de sa famille avec son effet) ou passe. Chaque monstre ne sert <b>qu’une fois par tour</b> : activé, ou dans une équipe qui effraie. Un <b>passif ∞</b> ne s’active pas : son effet s’ajoute à chaque fois. Un monstre <b>sans effet</b> ne s’active pas, mais il a +1 Frayeur.</li>
-  <li><b>Pioche</b> : ${BASE.drawCards} carte (dessus de la pioche ou du cimetière). ● Charognard : +1 carte, ou 1 carte visible de la rivière (ou du cimetière) qui donne le morceau en pastille.</li>
-  <li><b>Créer</b> : un monstre de ta main, payé en sacrifiant d’autres cartes de ta main. <b>2 cartes quelconques</b> valent 1 morceau qui te manque. Un symbole de famille dans le coût : sacrifie aussi une carte de cette famille. <b>Convertisseurs ∞</b> (toutes familles) : à chaque création, chacun fait payer 1 morceau au choix à 1 carte (qui donne son morceau, ou n’importe laquelle), une fois par création.</li>
+  <li><b>Pioche</b> : ${BASE.drawCards} cartes (dessus de la pioche ou du cimetière). ● Charognard : +1 carte, ou 1 carte visible de la rivière (ou du cimetière) qui donne le morceau en pastille.</li>
+  <li><b>Créer</b> (■, et ▲ avant d’effrayer) : un monstre de ta main, payé en sacrifiant d’autres cartes de ta main. <b>2 cartes quelconques</b> valent 1 morceau qui te manque. Un symbole de famille dans le coût : sacrifie aussi une carte de cette famille. <b>Convertisseurs ∞</b> (toutes familles) : à chaque création, chacun fait payer 1 morceau au choix à 1 carte (qui donne son morceau, ou n’importe laquelle), une fois par création.</li>
   <li><b>Effrayer</b> : choisis des monstres prêts ; leur Frayeur doit atteindre celle de l’enfant, avec un monstre de la famille dont il a peur. Ils sont <b>épuisés</b> : ils ne servent plus tant qu’on ne les réactive pas. Une <b>▲ Goule</b> activée lance une autre attaque avec son symbole de famille, mais ne part pas.</li>
-  <li><b>Repos</b> : réactive 1 monstre épuisé ; un <b>✚ Dormeur</b> en réactive un autre, ou fait piocher.</li>
+  <li><b>■ Golem</b> dans la rangée : le morceau de son coin est offert pour cette création (1 morceau de moins à sacrifier).</li>
+  <li><b>✚ Repos</b> : pioche ${BASE.restDraw} carte, <b>ou</b> réactive 1 monstre épuisé ; un <b>✚ Dormeur</b> en réactive un autre, ou fait piocher.</li>
   <li><b>⚡ Bonus immédiat</b> de certains enfants, quand tu les effraies : tout de suite, avant la suite.</li>
   <li>Fin du tour : la carte <b>la plus à gauche</b> de la rivière va au cimetière (elle revient à ${BASE.river}) ; s’il en manque, on complète par la droite. Trois cartes de la même famille, ou du même morceau : elles partent toutes, 3 nouvelles. Redescends à ${BASE.handLimit} cartes en main, puis <b>Fin de tour</b>.</li>
   <li><b>Collection</b> de monstres créés : dans une famille, le ${COLLECTION.sameFrom}e et les suivants +${COLLECTION.same} ; chaque série ${FAMILIES.map(famIco).join('')} +${COLLECTION.set}.</li>
@@ -290,7 +295,8 @@ function renderGame(g: Game) {
   const who = g.players[vi];
   const meP = seat === null ? null : g.players[seat];
   const mineView = vi === seat;
-  const drawing = p?.type === 'piocher' ? p : null;
+  // ✚ de la rangée : on peut piocher au lieu de réactiver.
+  const drawing = p?.type === 'piocher' ? p : p?.type === 'reactive' && p.orDraw ? { left: p.orDraw, needs: [] as Material[] } : null;
   const creating = p?.type === 'creer' ? p : null;
   const options = creating ? new Set(g.buildOptions().map((o) => o.card.id)) : new Set<number>();
   const grave = g.graveyard[g.graveyard.length - 1];
@@ -321,7 +327,7 @@ function renderGame(g: Game) {
       const now = step?.cardId === c.id && g.step < g.steps.length;
       const leaving = i === 0 && g.river.length > BASE.river;
       const tag = now
-        ? `<div class="under">▶ ${ACTION_NAME[step!.action]}</div>`
+        ? `<div class="under">▶ ${FAMILY_ACTION_NAME[step!.family]}</div>`
         : c.id === g.played
           ? '<div class="under">posée ce tour</div>'
           : leaving

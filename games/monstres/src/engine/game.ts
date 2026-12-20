@@ -19,8 +19,10 @@ import {
 
 /** Valeurs de base. */
 export const BASE = {
-  /** Action Pioche : cartes prises de base. */
-  drawCards: 1,
+  /** Action Pioche (●) : cartes prises de base. */
+  drawCards: 2,
+  /** Action Repos (✚) : pioche 1, ou réactive 1 monstre. */
+  restDraw: 1,
   /** En fin de tour, on redescend à ce nombre de cartes en main. */
   handLimit: 10,
   /** La rivière de monstres, file d'actions commune : 3 cartes, 4 pendant un tour (la carte posée), puis on en reprend une. */
@@ -28,6 +30,8 @@ export const BASE = {
   /** Rivière d'enfants à effrayer. */
   children: 4,
 } as const;
+
+const MAT_NAME: Record<Material, string> = { tete: 'Tête', corps: 'Corps', main: 'Main', pied: 'Pied' };
 
 /** Mise en place. */
 export const SETUP = {
@@ -93,8 +97,11 @@ export type Pending =
   | { type: 'creer'; bonus?: boolean }
   /** Effrayer : choisis l'équipe et l'enfant (on peut y renoncer). */
   | { type: 'envoyer' }
-  /** Réactiver des monstres épuisés : une place par monstre (`null` : n'importe lequel). */
-  | { type: 'reactive'; slots: (Family | null)[] }
+  /**
+   * Réactiver des monstres épuisés : une place par monstre (`null` : n'importe lequel).
+   * `orDraw` (rangée ✚) : au lieu de réactiver, on peut piocher ce nombre de cartes.
+   */
+  | { type: 'reactive'; slots: (Family | null)[]; orDraw?: number }
   /** Bonus d'un enfant : regarde N cartes, garde K. */
   | { type: 'regard'; cards: Card[]; keep: number }
   /** Fin de tour : défausser jusqu'à la limite de main. */
@@ -152,6 +159,8 @@ export class Game {
   action: ActionId | null = null;
   /** Le monstre activé en cours (une Goule activée donne son bonus mais ne part pas). */
   boost: Monster | null = null;
+  /** Rangée ■ : le morceau qu'offre la carte Golem de la rivière, déduit du coût de la création. */
+  discount: Material | null = null;
   /** Les monstres qui ont servi ce tour (activés, ou partis effrayer) : chacun ne sert qu'une fois par tour. */
   usedThisTurn: number[] = [];
   /** Phase de ses monstres : la position dans la ligne (de gauche à droite). */
@@ -258,7 +267,8 @@ export class Game {
   /** Les effets qui s'appliquent à l'action en cours : le monstre activé + les passifs. */
   stepEffects(): Effect[] {
     if (!this.action) return [];
-    return [...(this.boost ? [this.boost.card.effect] : []), ...this.passives(this.action)];
+    const discount: Effect[] = this.action === 'creer' && this.discount ? [{ kind: 'gain', material: this.discount }] : [];
+    return [...(this.boost ? [this.boost.card.effect] : []), ...discount, ...this.passives(this.action)];
   }
 
   /** Règles de paiement : Golems activés et passifs. */
@@ -400,10 +410,11 @@ export class Game {
   private startStep() {
     this.todo = [];
     this.boost = null;
+    this.discount = null;
     if (this.step < this.steps.length) {
       const s = this.steps[this.step];
       this.action = s.action;
-      this.todo = this.baseAction(s.action);
+      this.todo = this.baseAction(s.action, this.river.find((c) => c.id === s.cardId));
       return this.next();
     }
     this.action = null;
@@ -412,7 +423,7 @@ export class Game {
   }
 
   /** L'action de base d'une carte de la rangée, avec les passifs du joueur. */
-  private baseAction(action: ActionId): Pending[] {
+  private baseAction(action: ActionId, card?: Card): Pending[] {
     const effects = this.passives(action);
     switch (action) {
       case 'piocher': {
@@ -427,16 +438,20 @@ export class Game {
         return [{ type: 'piocher', left, needs }];
       }
       case 'creer':
-        this.say('Rangée · Créer.');
+        // Le morceau qu'offre la carte Golem posée dans la rivière paie un emplacement du coût.
+        this.discount = card?.back[0] ?? null;
+        this.say(`Rangée · Créer${this.discount ? `, avec 1 ${MAT_NAME[this.discount]} de moins` : ''}.`);
         return [{ type: 'creer' }];
       case 'envoyer':
-        this.say('Rangée · Effrayer.');
-        return [{ type: 'envoyer' }];
+        // Goule : Créer, puis Effrayer.
+        this.action = 'creer';
+        this.say('Rangée · Créer, puis Effrayer.');
+        return [{ type: 'creer' }, { type: 'envoyer' }];
       case 'repos': {
         const slots: (Family | null)[] = [null];
         for (const e of effects) if (e.kind === 'reactive') slots.push(e.family ?? null);
-        this.say(`Rangée · Repos : ${slots.length} monstre(s) à réactiver.`);
-        return [{ type: 'reactive', slots: sortSlots(slots) }];
+        this.say(`Rangée · Repos : pioche ${BASE.restDraw}, ou réactive ${slots.length} monstre(s).`);
+        return [{ type: 'reactive', slots: sortSlots(slots), orDraw: BASE.restDraw }];
       }
     }
   }
@@ -490,6 +505,8 @@ export class Game {
   private next() {
     while (this.todo.length) {
       const p = this.todo.shift()!;
+      // Rangée ▲ (Créer puis Effrayer) : les passifs suivent l'action en cours.
+      if (!this.resting && !this.boost && this.step < this.steps.length && ((p.type === 'creer' && !p.bonus) || p.type === 'envoyer')) this.action = p.type;
       if (this.possible(p)) {
         this.pending = p;
         return;
@@ -516,7 +533,10 @@ export class Game {
       case 'envoyer':
         return this.kidRiver.length > 0 && this.senders().length > 0;
       case 'reactive':
-        return this.tableau.some((m) => m.exhausted && p.slots.some((f) => f === null || f === m.card.family));
+        return (
+          this.tableau.some((m) => m.exhausted && p.slots.some((f) => f === null || f === m.card.family)) ||
+          (!!p.orDraw && this.deck.length + this.graveyard.length > 0)
+        );
       default:
         return true;
     }
@@ -548,6 +568,9 @@ export class Game {
 
   /** Piocher : le dessus de la pioche ou du cimetière, ou une carte visible qui donne un morceau demandé. */
   draw(from: DrawFrom, cardId?: number): void {
+    const r = this.pending;
+    // Rangée ✚ : piocher au lieu de réactiver.
+    if (r?.type === 'reactive' && r.orDraw) this.pending = { type: 'piocher', left: r.orDraw, needs: [] };
     const p = this.pending;
     if (p?.type !== 'piocher') throw new Error('Rien à piocher.');
     const top = this.graveyard[this.graveyard.length - 1];
@@ -673,6 +696,7 @@ export class Game {
     const slot = at >= 0 ? at : p.slots.indexOf(null);
     if (slot < 0) throw new Error('Ce monstre n’est pas de la bonne famille.');
     p.slots.splice(slot, 1);
+    p.orDraw = 0;
     m.exhausted = false;
     this.say(`${m.card.name} est de nouveau prêt.`);
     if (!p.slots.length || !this.possible(p)) this.next();
@@ -727,6 +751,7 @@ export class Game {
     this.step = 0;
     this.action = null;
     this.boost = null;
+    this.discount = null;
     this.usedThisTurn = [];
     this.cursor = 0;
     this.resting = false;
