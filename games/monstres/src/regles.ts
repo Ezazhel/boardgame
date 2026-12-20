@@ -2,7 +2,7 @@ import './style.css';
 import { buildChildren, buildDeck } from './engine/cards.ts';
 import { BASE, COLLECTION, SETUP } from './engine/game.ts';
 import { CHILD_KINDS, FAMILIES, FAMILY_ACTION, effectAction, type ActionId, type Card } from './engine/types.ts';
-import { CARD_SVG, FAM_SVG, MAT_SVG } from './ui/cardSvg.ts';
+import { FAM_SVG, MAT_SVG } from './ui/cardSvg.ts';
 import { childCard, effectStrip, monsterCard } from './ui/cards.ts';
 import { FAM_LABEL } from './ui/effects.ts';
 import { ACTION_NAME, FAMILY_ACTION_NAME, KIND_ICON, KIND_NAME, bonusText } from './ui/text.ts';
@@ -137,7 +137,7 @@ document.getElementById('app')!.innerHTML = `
         ${m('any')} n’importe lequel. Un symbole de famille : une carte de cette famille à sacrifier en plus.</li>
       <li><b>Frayeur</b> (losange noir) : ce qu’il apporte quand il effraie.</li>
       <li><b>Points</b> (hexagone doré, dessous) : ce qu’il rapporte en fin de partie, une fois créé. 1 par morceau du coût, −1 avec un passif ∞, +1 sans effet, +2 s’il demande une carte de famille.</li>
-      <li><b>Effet</b> (en bas) : bloc plein ${`<span class="ri tap">${CARD_SVG.tap}</span>`} = actif, on l’active ; tirets ∞ = passif, il sert tout seul ; vide = sans effet.</li>
+      <li><b>Effet</b> (en bas) : bloc plein = actif, on l’active ; tirets ∞ = passif, il sert tout seul ; vide = sans effet.</li>
       <li><b>Morceau</b> (coin en bas à droite) : ce que donne la carte quand on la sacrifie.</li>
     </ol>
     ${childCard(sampleKid, { w: 130 })}

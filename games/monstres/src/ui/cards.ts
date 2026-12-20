@@ -91,7 +91,7 @@ function effectArea(c: Card): string {
   const passive = !!c.effect.passive;
   const fs = pieces.filter((x) => x.icon).length <= 2 ? 2.2069 : 1.8391;
   return `<div class="mc-effect ${passive ? 'passive' : 'active'}" title="${effectText(c.effect)}">
-        <span class="mc-tap" title="${passive ? 'Passif : sert à chaque fois, ne s’active pas' : 'Actif : on l’active une fois par tour, dans la ligne de ses monstres'}">${passive ? INFINITY : CARD_SVG.tap}</span>
+        ${passive ? `<span class="mc-tap" title="Passif : sert à chaque fois, ne s’active pas">${INFINITY}</span>` : ''}
         <div class="mc-pcs" style="font-size:${fs}em">${pieces.map((x) => x.html).join('')}</div>
       </div>`;
 }
