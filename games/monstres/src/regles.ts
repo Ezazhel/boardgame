@@ -165,7 +165,7 @@ document.getElementById('app')!.innerHTML = `
     <tr><td>${f('rond')} <b>Pioche</b></td><td>Regarde ${BASE.drawLook} cartes de la pioche, garde-en ${BASE.drawKeep} ; l’autre va au cimetière.</td></tr>
     <tr><td>${f('carre')} <b>Créer −1</b></td><td>Crée un monstre (ci-dessous) ; le morceau du coin de cette carte Golem est <b>offert</b> : un morceau de moins à sacrifier.</td></tr>
     <tr><td>${f('triangle')} <b>Créer + Effrayer</b></td><td>Crée un monstre, puis effraie un enfant (dans cet ordre ; tu peux renoncer à l’un ou l’autre).</td></tr>
-    <tr><td>${f('croix')} <b>Pioche ou Repos</b></td><td>Pioche ${BASE.restDraw} carte, <b>ou</b> réactive 1 monstre épuisé.</td></tr>
+    <tr><td>${f('croix')} <b>Pioche ou Repos</b></td><td>Pioche ${BASE.restDraw} carte, <b>ou</b> réactive <b>tous</b> tes monstres épuisés d’une même famille (au choix).</td></tr>
   </table>
   <p><b>Créer</b> : pose devant toi un monstre de ta main, à droite de ta ligne. Paie son coût en <b>sacrifiant d’autres cartes de ta main</b> au cimetière :
       chacune paie le morceau de son coin. <b>2 cartes quelconques</b> paient 1 morceau qui te manque. ${m('any')} se paie avec n’importe quelle carte.</p>

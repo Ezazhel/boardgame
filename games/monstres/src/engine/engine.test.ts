@@ -399,7 +399,7 @@ describe('partie', () => {
     expect(g.pending).toEqual({ type: 'monstre', id: c.id });
   });
 
-  it('Repos : la rangée réactive 1 monstre épuisé ; un Dormeur activé en réactive un de sa famille', () => {
+  it('Repos : la rangée réactive une famille ; un Dormeur activé réactive un monstre de sa famille', () => {
     const marmotte = card('croix', { kind: 'reactive', family: 'carre' });
     const g1 = card('carre');
     const g2 = card('carre');
@@ -410,7 +410,9 @@ describe('partie', () => {
     g.play(played.id);
     while (g.pending?.type !== 'reactive') adv(g);
     g.reactivate(g1.id);
+    expect(g.monster(g2.id)!.exhausted).toBe(false);
     expect(g.pending).toEqual({ type: 'monstre', id: marmotte.id });
+    g.monster(g2.id)!.exhausted = true;
     g.activate(marmotte.id);
     expect(g.pending).toEqual({ type: 'reactive', slots: ['carre'] });
     g.reactivate(g2.id);
@@ -503,6 +505,17 @@ describe('partie', () => {
     while ((g.pending as { type: string } | null)?.type !== 'fin') g.skip();
     expect(g.hand.length).toBe(n + 1 + BASE.endDraw);
     expect(g.monster(tired.id)!.exhausted).toBe(true);
+  });
+
+  it('rangée ✚ : réactive toute une famille au choix', () => {
+    const [o1, o2, v] = [card('triangle'), card('triangle'), card('rond')];
+    const g = setup({ river: [card('rond'), card('triangle'), card('carre')], hand: [card('croix', undefined, { back: ['pied'] })], tableau: [o1, o2, v], tired: true });
+    g.graveyard = [];
+    g.play(g.hand[0].id);
+    while (g.pending?.type !== 'reactive') adv(g);
+    g.reactivate(o1.id);
+    expect([o1, o2, v].map((c) => g.monster(c.id)!.exhausted)).toEqual([false, false, true]);
+    expect(g.pending?.type).not.toBe('reactive');
   });
 
   it('rangée ● : regarde 2, garde 1 (l’autre au cimetière)', () => {

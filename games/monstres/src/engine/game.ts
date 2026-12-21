@@ -102,9 +102,9 @@ export type Pending =
   | { type: 'envoyer' }
   /**
    * Réactiver des monstres épuisés : une place par monstre (`null` : n'importe lequel).
-   * `orDraw` (rangée ✚) : au lieu de réactiver, on peut piocher ce nombre de cartes.
+   * Rangée ✚ : `family` — le monstre choisi réactive toute sa famille ; `orDraw` — au lieu de réactiver, on pioche ce nombre de cartes.
    */
-  | { type: 'reactive'; slots: (Family | null)[]; orDraw?: number }
+  | { type: 'reactive'; slots: (Family | null)[]; orDraw?: number; family?: boolean }
   /** Bonus d'un enfant : regarde N cartes, garde K. */
   | { type: 'regard'; cards: Card[]; keep: number }
   /** Fin de tour : défausser jusqu'à la limite de main. */
@@ -164,6 +164,8 @@ export class Game {
   boost: Monster | null = null;
   /** Rangée ■ : le morceau qu'offre la carte Golem de la rivière, déduit du coût de la création. */
   discount: Material | null = null;
+  /** Effrayer épuise l'équipe (règle) ; `false` : variante d'étude, l'équipe a seulement servi pour le tour. */
+  exhaustOnScare = true;
   /** Les monstres qui ont servi ce tour (activés, ou partis effrayer) : chacun ne sert qu'une fois par tour. */
   usedThisTurn: number[] = [];
   /** Phase de ses monstres : la position dans la ligne (de gauche à droite). */
@@ -441,8 +443,8 @@ export class Game {
       case 'repos': {
         const slots: (Family | null)[] = [null];
         for (const e of effects) if (e.kind === 'reactive') slots.push(e.family ?? null);
-        this.say(`Rangée · Repos : pioche ${BASE.restDraw}, ou réactive ${slots.length} monstre(s).`);
-        return [{ type: 'reactive', slots: sortSlots(slots), orDraw: BASE.restDraw }];
+        this.say(`Rangée · Repos : pioche ${BASE.restDraw}, ou réactive toute une famille.`);
+        return [{ type: 'reactive', slots: sortSlots(slots), orDraw: BASE.restDraw, family: true }];
       }
     }
   }
@@ -627,7 +629,7 @@ export class Game {
       1,
     )[0];
     for (const m of team) {
-      m.exhausted = true;
+      m.exhausted = this.exhaustOnScare;
       this.usedThisTurn.push(m.card.id);
     }
     this.me.children.push(child);
@@ -683,6 +685,15 @@ export class Game {
     if (slot < 0) throw new Error('Ce monstre n’est pas de la bonne famille.');
     p.slots.splice(slot, 1);
     p.orDraw = 0;
+    if (p.family) {
+      // Rangée ✚ : toute la famille de ce monstre redevient prête.
+      const fam = this.tableau.filter((x) => x.exhausted && x.card.family === m.card.family);
+      for (const x of fam) x.exhausted = false;
+      p.family = false;
+      this.say(`${fam.map((x) => x.card.name).join(', ')} ${fam.length > 1 ? 'sont' : 'est'} de nouveau prêt(s).`);
+      if (!p.slots.length || !this.possible(p)) this.next();
+      return;
+    }
     m.exhausted = false;
     this.say(`${m.card.name} est de nouveau prêt.`);
     if (!p.slots.length || !this.possible(p)) this.next();
