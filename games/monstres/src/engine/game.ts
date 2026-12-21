@@ -102,9 +102,9 @@ export type Pending =
   | { type: 'envoyer' }
   /**
    * Réactiver des monstres épuisés : une place par monstre (`null` : n'importe lequel).
-   * Rangée ✚ : `family` — le monstre choisi réactive toute sa famille ; `orDraw` — au lieu de réactiver, on pioche ce nombre de cartes.
+   * Rangée ✚ : `orDraw` — au lieu de réactiver, on pioche ce nombre de cartes.
    */
-  | { type: 'reactive'; slots: (Family | null)[]; orDraw?: number; family?: boolean }
+  | { type: 'reactive'; slots: (Family | null)[]; orDraw?: number }
   /** Bonus d'un enfant : regarde N cartes, garde K. */
   | { type: 'regard'; cards: Card[]; keep: number }
   /** Fin de tour : défausser jusqu'à la limite de main. */
@@ -360,7 +360,7 @@ export class Game {
   canReactivate(id: number): boolean {
     const p = this.pending;
     const m = this.monster(id);
-    return p?.type === 'reactive' && !!m?.exhausted && p.slots.some((f) => f === null || f === m.card.family);
+    return p?.type === 'reactive' && !!m?.exhausted && !m.hidden && p.slots.some((f) => f === null || f === m.card.family);
   }
 
   // ---------------------------------------------------------------- tour
@@ -443,8 +443,8 @@ export class Game {
       case 'repos': {
         const slots: (Family | null)[] = [null];
         for (const e of effects) if (e.kind === 'reactive') slots.push(e.family ?? null);
-        this.say(`Rangée · Repos : pioche ${BASE.restDraw}, ou réactive toute une famille.`);
-        return [{ type: 'reactive', slots: sortSlots(slots), orDraw: BASE.restDraw, family: true }];
+        this.say(`Rangée · Repos : pioche ${BASE.restDraw}, ou redresse ${slots.length} monstre(s) incliné(s) face visible.`);
+        return [{ type: 'reactive', slots: sortSlots(slots), orDraw: BASE.restDraw }];
       }
     }
   }
@@ -522,7 +522,7 @@ export class Game {
         return this.kidRiver.length > 0 && this.senders().length > 0;
       case 'reactive':
         return (
-          this.tableau.some((m) => m.exhausted && p.slots.some((f) => f === null || f === m.card.family)) ||
+          this.tableau.some((m) => m.exhausted && !m.hidden && p.slots.some((f) => f === null || f === m.card.family)) ||
           (!!p.orDraw && this.deck.length + this.graveyard.length > 0)
         );
       default:
@@ -630,6 +630,7 @@ export class Game {
     )[0];
     for (const m of team) {
       m.exhausted = this.exhaustOnScare;
+      m.hidden = this.exhaustOnScare;
       this.usedThisTurn.push(m.card.id);
     }
     this.me.children.push(child);
@@ -680,20 +681,12 @@ export class Game {
     if (p?.type !== 'reactive') throw new Error('Rien à réactiver.');
     const m = this.monster(monsterId);
     if (!m?.exhausted) throw new Error('Choisis un monstre épuisé.');
+    if (m.hidden) throw new Error('Ce monstre a effrayé ce tour-ci (face cachée) : on ne peut pas encore le redresser.');
     const at = p.slots.findIndex((f) => f === m.card.family);
     const slot = at >= 0 ? at : p.slots.indexOf(null);
     if (slot < 0) throw new Error('Ce monstre n’est pas de la bonne famille.');
     p.slots.splice(slot, 1);
     p.orDraw = 0;
-    if (p.family) {
-      // Rangée ✚ : toute la famille de ce monstre redevient prête.
-      const fam = this.tableau.filter((x) => x.exhausted && x.card.family === m.card.family);
-      for (const x of fam) x.exhausted = false;
-      p.family = false;
-      this.say(`${fam.map((x) => x.card.name).join(', ')} ${fam.length > 1 ? 'sont' : 'est'} de nouveau prêt(s).`);
-      if (!p.slots.length || !this.possible(p)) this.next();
-      return;
-    }
     m.exhausted = false;
     this.say(`${m.card.name} est de nouveau prêt.`);
     if (!p.slots.length || !this.possible(p)) this.next();
@@ -773,7 +766,16 @@ export class Game {
       }
       this.round++;
     }
+    this.wakeUp();
     this.pending = { type: 'jouer' };
+  }
+
+  /** Début du tour : les monstres inclinés face visible se redressent, puis ceux face cachée se retournent (toujours inclinés). */
+  private wakeUp() {
+    const up = this.tableau.filter((m) => m.exhausted && !m.hidden);
+    for (const m of up) m.exhausted = false;
+    for (const m of this.tableau) m.hidden = false;
+    if (up.length) this.say(`Début du tour : ${up.map((m) => m.card.name).join(', ')} se redresse${up.length > 1 ? 'nt' : ''}.`);
   }
 
   private drawMany(n: number): Card[] {

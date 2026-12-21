@@ -93,8 +93,13 @@ export interface Card {
 
 export interface Monster {
   card: Card;
-  /** Un monstre activé (ou qui a effrayé) est épuisé : il ne s'active plus et ne part plus, jusqu'à ce qu'on le réactive. */
+  /**
+   * Un monstre qui a effrayé est épuisé (incliné) : il ne s'active plus et ne part plus.
+   * Au début du tour de son joueur, un monstre incliné face visible se redresse ; puis ceux face cachée se retournent, toujours inclinés.
+   */
   exhausted: boolean;
+  /** Face cachée : épuisé ce tour-ci (il a effrayé). Le violet ne le redresse pas. */
+  hidden?: boolean;
 }
 
 /** Les 4 sortes d'enfants pas sages : on les collectionne. */

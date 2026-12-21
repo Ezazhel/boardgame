@@ -399,7 +399,7 @@ describe('partie', () => {
     expect(g.pending).toEqual({ type: 'monstre', id: c.id });
   });
 
-  it('Repos : la rangée réactive une famille ; un Dormeur activé réactive un monstre de sa famille', () => {
+  it('Repos : la rangée redresse 1 monstre ; un Dormeur activé en redresse un de sa famille', () => {
     const marmotte = card('croix', { kind: 'reactive', family: 'carre' });
     const g1 = card('carre');
     const g2 = card('carre');
@@ -410,9 +410,8 @@ describe('partie', () => {
     g.play(played.id);
     while (g.pending?.type !== 'reactive') adv(g);
     g.reactivate(g1.id);
-    expect(g.monster(g2.id)!.exhausted).toBe(false);
+    expect(g.monster(g2.id)!.exhausted).toBe(true);
     expect(g.pending).toEqual({ type: 'monstre', id: marmotte.id });
-    g.monster(g2.id)!.exhausted = true;
     g.activate(marmotte.id);
     expect(g.pending).toEqual({ type: 'reactive', slots: ['carre'] });
     g.reactivate(g2.id);
@@ -507,15 +506,49 @@ describe('partie', () => {
     expect(g.monster(tired.id)!.exhausted).toBe(true);
   });
 
-  it('rangée ✚ : réactive toute une famille au choix', () => {
-    const [o1, o2, v] = [card('triangle'), card('triangle'), card('rond')];
-    const g = setup({ river: [card('rond'), card('triangle'), card('carre')], hand: [card('croix', undefined, { back: ['pied'] })], tableau: [o1, o2, v], tired: true });
+  it('épuisement d’un tour : face cachée, puis inclinée face visible, puis redressée ; le ✚ ne redresse que les visibles', () => {
+    const a = card('carre', undefined, { fear: 2 });
+    const child: Child = { id: 704, name: 'k', kind: 'vandale', fear: 2, points: 1 };
+    const g = new Game(3, ['A', 'B']);
+    g.me.tableau = [{ card: a, exhausted: false }];
+    g.kidRiver = [child];
+    const goule = g.hand.find((c) => c.family === 'triangle') ?? card('triangle');
+    if (!g.hand.includes(goule)) g.me.hand.push(goule);
+    g.play(goule.id);
+    while (g.pending?.type !== 'envoyer') adv(g);
+    g.send(child.id, [a.id]);
+    const ma = g.players[0].tableau[0];
+    expect([ma.exhausted, ma.hidden]).toEqual([true, true]);
+    const end = () => {
+      while (g.pending?.type !== 'fin' && g.pending?.type !== 'defausse') adv(g);
+      if (g.pending?.type === 'defausse') g.discard(g.hand.slice(0, g.pending.count).map((c) => c.id));
+      g.endTurn();
+    };
+    const other = () => {
+      g.play(g.hand[0].id);
+      end();
+    };
+    end();
+    other();
+    // Début de son tour suivant : face visible, toujours inclinée.
+    expect([ma.exhausted, ma.hidden]).toEqual([true, false]);
+    g.play(g.hand[0].id);
+    end();
+    other();
+    // Le tour d'après : redressée.
+    expect(ma.exhausted).toBe(false);
+  });
+
+  it('le ✚ ne redresse pas un monstre face cachée', () => {
+    const t = card('rond');
+    const g = setup({ river: [card('rond'), card('triangle'), card('carre')], hand: [card('croix', undefined, { back: ['pied'] })], tableau: [t] });
+    g.me.tableau[0].exhausted = true;
+    g.me.tableau[0].hidden = true;
     g.graveyard = [];
     g.play(g.hand[0].id);
     while (g.pending?.type !== 'reactive') adv(g);
-    g.reactivate(o1.id);
-    expect([o1, o2, v].map((c) => g.monster(c.id)!.exhausted)).toEqual([false, false, true]);
-    expect(g.pending?.type).not.toBe('reactive');
+    expect(g.canReactivate(t.id)).toBe(false);
+    expect(() => g.reactivate(t.id)).toThrow();
   });
 
   it('rangée ● : regarde 2, garde 1 (l’autre au cimetière)', () => {

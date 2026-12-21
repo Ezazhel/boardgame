@@ -321,24 +321,13 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
       case 'reactive': {
         const score = (m: Monster) => (m.card.effect.passive ? 0 : powerValue(m.card)) + m.card.fear;
         const tired = game.tableau.filter((m) => game.canReactivate(m.card.id)).sort((a, b) => score(b) - score(a));
-        // Rangée ✚ : réactive une famille si ça relève au moins 2 monstres (ou 1, main correcte) ; sinon pioche 1.
-        const famSize = Math.max(0, ...tired.map((m) => tired.filter((x) => x.card.family === m.card.family).length));
-        const ready = p.family ? famSize >= 2 || (famSize === 1 && game.hand.length >= 3) : tired.length > 0 && game.hand.length > 3;
-        if (p.orDraw && !ready) {
+        // Rangée ✚ : redresse un monstre visible si la main est correcte ; sinon pioche 1.
+        if (p.orDraw && !(tired.length && game.hand.length >= 3)) {
           const top = game.graveyard[game.graveyard.length - 1];
           if (top && kv(top) > 2.2) game.draw('cimetiere');
           else if (game.deck.length) game.draw('pioche');
           else game.draw('cimetiere');
-        } else if (tired.length) {
-          // ✚ de la rangée : la famille qui rapporte le plus à réactiver.
-          const pick = p.family
-            ? tired.reduce((best, m) => {
-                const sum = (x: Monster) => tired.filter((y) => y.card.family === x.card.family).reduce((s, y) => s + score(y), 0);
-                return sum(m) > sum(best) ? m : best;
-              })
-            : tired[0];
-          game.reactivate(pick.card.id);
-        }
+        } else if (tired.length) game.reactivate(tired[0].card.id);
         else game.skip();
         break;
       }

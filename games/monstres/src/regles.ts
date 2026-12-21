@@ -31,8 +31,8 @@ const TEMPLATES: Record<string, string> = {
   'y': 'Lance une attaque : l’équipe compte un monstre de cette famille de plus (pour la peur de l’enfant). La Goule ne part pas.',
   'rest-plus': 'Pioche 1 carte visible qui donne ce morceau.',
   'rest-1': 'Pioche 1 carte.',
-  'w': 'Réactive un monstre épuisé de cette famille.',
-  'w-any': 'Réactive un monstre épuisé, au choix.',
+  'w': 'Redresse un monstre incliné face visible de cette famille.',
+  'w-any': 'Redresse un monstre incliné face visible, au choix.',
   's': 'À chaque Créer : 1 carte qui donne ce morceau paie n’importe quel morceau. Une fois par création.',
   'each': 'Tes monstres de cette famille ont +1 Frayeur quand ils effraient (la Goule n’a pas besoin d’être dans l’équipe).',
   'bd': 'Après chaque création, pioche 1 carte.',
@@ -165,12 +165,14 @@ document.getElementById('app')!.innerHTML = `
     <tr><td>${f('rond')} <b>Pioche</b></td><td>Regarde ${BASE.drawLook} cartes de la pioche, garde-en ${BASE.drawKeep} ; l’autre va au cimetière.</td></tr>
     <tr><td>${f('carre')} <b>Créer −1</b></td><td>Crée un monstre (ci-dessous) ; le morceau du coin de cette carte Golem est <b>offert</b> : un morceau de moins à sacrifier.</td></tr>
     <tr><td>${f('triangle')} <b>Créer + Effrayer</b></td><td>Crée un monstre, puis effraie un enfant (dans cet ordre ; tu peux renoncer à l’un ou l’autre).</td></tr>
-    <tr><td>${f('croix')} <b>Pioche ou Repos</b></td><td>Pioche ${BASE.restDraw} carte, <b>ou</b> réactive <b>tous</b> tes monstres épuisés d’une même famille (au choix).</td></tr>
+    <tr><td>${f('croix')} <b>Pioche ou Repos</b></td><td>Pioche ${BASE.restDraw} carte, <b>ou</b> redresse 1 monstre incliné face visible.</td></tr>
   </table>
   <p><b>Créer</b> : pose devant toi un monstre de ta main, à droite de ta ligne. Paie son coût en <b>sacrifiant d’autres cartes de ta main</b> au cimetière :
       chacune paie le morceau de son coin. <b>2 cartes quelconques</b> paient 1 morceau qui te manque. ${m('any')} se paie avec n’importe quelle carte.</p>
   <p><b>Effrayer</b> : choisis une équipe de monstres prêts qui n’ont pas encore servi : la somme de leurs Frayeurs doit atteindre celle de l’enfant,
-      et compter un monstre de la famille dont il a peur. Prends l’enfant ; l’équipe est <b>épuisée</b> (couchée) : elle ne sert plus tant qu’on ne la réactive pas.</p>
+      et compter un monstre de la famille dont il a peur. Prends l’enfant ; l’équipe est <b>épuisée</b> : incline ses monstres et retourne-les <b>face cachée</b>.</p>
+  <p><b>Épuisement</b> : au début de ton tour, redresse tes monstres inclinés face visible, puis retourne face visible ceux qui étaient cachés (ils restent inclinés un tour de plus).
+      Un monstre épuisé ne s’active pas et n’effraie pas. Le ${f('croix')} de la rivière, un Dormeur ou un bonus d’enfant peut redresser un monstre incliné <b>face visible</b> (jamais face cachée).</p>
   <p>Activer un effet <b>n’épuise pas</b> le monstre : seuls ceux qui effraient sont épuisés. Une Goule activée lance une nouvelle attaque avec son symbole de famille, mais ne part pas elle-même.</p>
 
   <h2>Fin de partie et score</h2>
