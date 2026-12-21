@@ -114,9 +114,9 @@ export function monsterCard(c: Card, o: CardOpts = {}): string {
         <div class="mc-art">${FAM_INK_SVG[c.family]}</div>
         <div class="mc-fear" title="Frayeur apportée quand il effraie"><b>${c.fear}</b></div>
         <div class="mc-pts" title="Points en fin de partie"><b>${c.points}</b></div>
-        <div class="mc-label"><div class="mc-name">${c.name}</div></div>
       </div>
     </div>
+    <div class="mc-label"><div class="mc-name">${c.name}</div></div>
     <div class="mc-bottom">
       ${effectArea(c)}
       ${c.back.length ? `<span class="mc-sac" title="Sacrifie cette carte depuis ta main pour obtenir : ${c.back.map((m) => MAT_LABEL[m]).join(' ou ')}">${c.back.map((m) => MAT_SVG[m]).join('')}</span>` : ''}
