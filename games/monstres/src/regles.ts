@@ -143,7 +143,7 @@ document.getElementById('app')!.innerHTML = `
     ${childCard(sampleKid, { w: 130 })}
     <ol>
       <li>Colonne de gauche, comme le coût d’un monstre : la <b>Frayeur à atteindre</b> (losange noir), puis la <b>famille dont il a peur</b> (l’équipe doit en compter un).</li>
-      <li>Sa <b>sorte</b>, dans le bandeau du haut (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}) ; ses <b>points</b>, dans l’hexagone doré en bas ; et parfois un <b>bonus ⚡</b>.</li>
+      <li>Sa <b>ville</b>, dans le bandeau du haut (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}) ; ses <b>points</b>, dans l’hexagone doré en bas ; et parfois un <b>bonus ⚡</b>.</li>
     </ol>
   </div>
 </section>
@@ -152,7 +152,8 @@ document.getElementById('app')!.innerHTML = `
   <h2>Ton tour</h2>
   <ol class="steps">
     <li><b>Pose une carte</b> de ta main <b>à droite</b> de la rivière (elle a alors 4 cartes). Main vide : tu passes directement à la fin du tour.</li>
-    <li><b>La rangée</b> : fais l’action de chaque carte de la rivière, <b>de gauche à droite</b>, avec tes passifs ∞.</li>
+    <li><b>La rangée</b> : fais l’action de chaque <b>couleur</b> présente dans la rivière, une seule fois, <b>dans l’ordre</b> ${f('rond')} ${f('carre')} ${f('triangle')} ${f('croix')}
+      (quel que soit l’ordre des cartes), avec tes passifs ∞. Chaque carte de la même couleur en plus <b>renforce</b> l’action de +1.</li>
     <li><b>Tes monstres</b>, posés en ligne dans l’ordre où tu les as créés : de gauche à droite, <b>active</b> chacun (l’action de son effet) <b>ou passe</b>.
       Un monstre ne sert <b>qu’une fois par tour</b> : activé, ou dans une équipe qui effraie.</li>
     <li><b>Fin du tour</b> : la carte <b>la plus à gauche</b> de la rivière va au cimetière ; s’il en manque, complète à ${BASE.river} par la droite depuis la pioche.
@@ -162,21 +163,20 @@ document.getElementById('app')!.innerHTML = `
 
   <h2>Les actions de la rivière</h2>
   <table class="actions">
-    <tr><td>${f('rond')} <b>Pioche</b></td><td>Regarde ${BASE.drawLook} cartes de la pioche, garde-en ${BASE.drawKeep} ; l’autre va au cimetière.</td></tr>
-    <tr><td>${f('carre')} <b>Créer −1</b></td><td>Crée un monstre (ci-dessous) ; le morceau du coin de cette carte Golem est <b>offert</b> : un morceau de moins à sacrifier.</td></tr>
-    <tr><td>${f('triangle')} <b>Créer + Effrayer</b></td><td>Crée un monstre, puis effraie un enfant (dans cet ordre ; tu peux renoncer à l’un ou l’autre).</td></tr>
-    <tr><td>${f('croix')} <b>Pioche ou Repos</b></td><td>Pioche ${BASE.restDraw} carte, <b>ou</b> redresse 1 monstre incliné face visible.</td></tr>
+    <tr><td>${f('rond')} <b>1 · Pioche</b></td><td>Regarde ${BASE.drawLook} cartes de la pioche, garde-en ${BASE.drawKeep} ; les autres vont au cimetière.</td><td>+1 regardée, +1 gardée</td></tr>
+    <tr><td>${f('carre')} <b>2 · Créer</b></td><td>Crée un monstre (ci-dessous) ; le morceau du coin de la carte bleue est <b>offert</b>.</td><td>le morceau de chaque carte bleue est offert</td></tr>
+    <tr><td>${f('triangle')} <b>3 · Effrayer</b></td><td>Effraie un enfant avec une équipe de monstres prêts.</td><td>+1 Frayeur</td></tr>
+    <tr><td>${f('croix')} <b>4 · Repos</b></td><td>Pioche ${BASE.restDraw} carte, <b>ou</b> redresse 1 monstre incliné face visible.</td><td>+1 (pioche ou redresse)</td></tr>
   </table>
   <p><b>Créer</b> : pose devant toi un monstre de ta main, à droite de ta ligne. Paie son coût en <b>sacrifiant d’autres cartes de ta main</b> au cimetière :
       chacune paie le morceau de son coin. <b>2 cartes quelconques</b> paient 1 morceau qui te manque. ${m('any')} se paie avec n’importe quelle carte.</p>
   <p><b>Effrayer</b> : choisis une équipe de monstres prêts qui n’ont pas encore servi : la somme de leurs Frayeurs doit atteindre celle de l’enfant,
       et compter un monstre de la famille dont il a peur. Prends l’enfant ; l’équipe est <b>épuisée</b> : incline ses monstres et retourne-les <b>face cachée</b>.</p>
   <p><b>Épuisement</b> : au début de ton tour, redresse tes monstres inclinés face visible, puis retourne face visible ceux qui étaient cachés (ils restent inclinés un tour de plus).
-      Un monstre épuisé ne s’active pas et n’effraie pas. Le ${f('croix')} de la rivière, un Dormeur ou un bonus d’enfant peut redresser un monstre incliné <b>face visible</b> (jamais face cachée).</p>
-  <p>Activer un effet <b>n’épuise pas</b> le monstre : seuls ceux qui effraient sont épuisés. Une Goule activée lance une nouvelle attaque avec son symbole de famille, mais ne part pas elle-même.</p>
+      Un monstre épuisé ne s’active pas et n’effraie pas ; activer un effet n’épuise pas. Le ${f('croix')} de la rivière, un Dormeur ou un bonus d’enfant peut redresser un monstre incliné <b>face visible</b> (jamais face cachée).</p>
 
   <h2>Fin de partie et score</h2>
-  <p>La fin est déclenchée quand un joueur a effrayé <b>${SETUP.sameKindToEnd} enfants d’une même sorte</b>, ou <b>un enfant de chaque sorte</b>, ou quand il n’y a plus d’enfants.
+  <p>La fin est déclenchée quand un joueur a effrayé <b>${SETUP.sameKindToEnd} enfants d’une même ville</b>, ou <b>un enfant de chaque ville</b>, ou quand il n’y a plus d’enfants.
     On finit le tour de table, puis on compte :</p>
   <ul>
     <li>les <b>points des enfants</b> effrayés ;</li>

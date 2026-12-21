@@ -199,12 +199,12 @@ export function buildDeck(): Card[] {
 // ------------------------------------------------------------------ enfants
 
 const CHILD_NAMES = [
-  'Timothée, Lyon', 'Léonie, Paris', 'Kenji, Tokyo', 'Ava, Dublin', 'Mateo, Séville', 'Ingrid, Oslo',
-  'Bastien, Lille', 'Zoé, Marseille', 'Ivan, Kiev', 'Amara, Lagos', 'Hugo, Bruxelles', 'Lina, Tunis',
-  'Oscar, Stockholm', 'Chloé, Québec', 'Rafael, Lisbonne', 'Yuki, Kyoto', 'Noah, Genève', 'Emma, Rome',
-  'Kofi, Accra', 'Maëlys, Brest', 'Sacha, Nantes', 'Elif, Istanbul', 'Diego, Mexico', 'Nina, Berlin',
-  'Arthur, Bordeaux', 'Priya, Mumbai', 'Lucas, Rio', 'Sofia, Athènes', 'Théo, Toulouse', 'Mia, Vienne',
-  'Gabriel, Montréal', 'Jade, Nice', 'Liam, Chicago', 'Inès, Alger', 'Paul, Dijon', 'Louise, Strasbourg',
+  'Timothée', 'Léonie', 'Kenji', 'Ava', 'Mateo', 'Ingrid',
+  'Bastien', 'Zoé', 'Ivan', 'Amara', 'Hugo', 'Lina',
+  'Oscar', 'Chloé', 'Rafael', 'Yuki', 'Noah', 'Emma',
+  'Kofi', 'Maëlys', 'Sacha', 'Elif', 'Diego', 'Nina',
+  'Arthur', 'Priya', 'Lucas', 'Sofia', 'Théo', 'Mia',
+  'Gabriel', 'Jade', 'Liam', 'Inès', 'Paul', 'Louise',
 ];
 
 /** Frayeur exigée en jeu, au plus : au-delà, l'enfant demande une famille précise plutôt que plus de Frayeur. */
@@ -233,7 +233,7 @@ export function buildChildren(): Child[] {
     const hard = fear - 1 >= CHILD_FEAR_CAP;
     const phobia = hard ? FAMILIES[hardSeen++ % 4] : id % 2 === 1 ? FAMILIES[Math.floor(id / 2) % 4] : undefined;
     const bonus = id % 3 === 2 ? BONUSES[Math.floor(id / 3) % 4] : undefined;
-    // Chaque groupe de 4 enfants a une sorte de chaque : 9 par sorte, Frayeurs bien réparties.
+    // Chaque groupe de 4 enfants a une ville de chaque : 9 par ville, Frayeurs bien réparties.
     const kind = CHILD_KINDS[(id + Math.floor(id / 4)) % 4];
     const need = Math.min(fear - 1, CHILD_FEAR_CAP);
     // Les enfants à 4 valent beaucoup plus, pour attirer les joueurs : +2, ou +3 s'ils demandent une famille,

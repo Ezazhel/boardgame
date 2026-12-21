@@ -87,7 +87,7 @@ function table(title: string, rows: [string, Stats][], withWins: boolean) {
 function ends(label: string, games: Game[]) {
   const reasons = new Map<string, number>();
   const short = (r: string) =>
-    r.includes('séries complètes') ? 'séries complètes' : r.includes(' enfants ') ? 'même sorte' : r;
+    r.includes('séries complètes') ? 'séries complètes' : r.includes(' enfants ') ? 'même ville' : r;
   for (const g of games) reasons.set(short(g.endReason), (reasons.get(short(g.endReason)) ?? 0) + 1);
   console.log(
     `  ${label} : ${avg(games.map((g) => g.round))} tours de table · fins : ` +

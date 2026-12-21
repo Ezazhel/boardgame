@@ -1,7 +1,7 @@
 import { botTurn, PERSONA_NAME, PERSONAS, type Persona } from './engine/bot.ts';
 import './style.css';
 import { apply, type Command } from './engine/commands.ts';
-import { BASE, COLLECTION, Game, SETUP, familyCounts, setsOf } from './engine/game.ts';
+import { BASE, COLLECTION, Game, PHASES, SETUP, familyCounts, setsOf } from './engine/game.ts';
 import { CHILD_KINDS, FAMILIES, FAMILY_ACTION, effectAction, type Card, type Child, type Family, type Material, type Monster } from './engine/types.ts';
 import { Net, newRoomCode, type Seat } from './net.ts';
 import { childCard, deckBack, monsterCard } from './ui/cards.ts';
@@ -147,7 +147,7 @@ function banner1(g: Game, p: Game['pending']): { text: string; buttons: string }
       if (!target) {
         const n = g.buildOptions().length;
         return {
-          text: `${where}${p.bonus ? '⚡ Bonus : ' : ''}Créer${g.discount ? ` avec 1 ${MAT_LABEL[g.discount]} offert` : ''} : ${n ? 'clique un monstre en surbrillance dans ta main.' : 'aucun monstre constructible avec ta main.'}`,
+          text: `${where}${p.bonus ? '⚡ Bonus : ' : ''}Créer${g.discount.length ? ` avec ${g.discount.map((x) => MAT_LABEL[x]).join(', ')} offert(s)` : ''} : ${n ? 'clique un monstre en surbrillance dans ta main.' : 'aucun monstre constructible avec ta main.'}`,
           buttons: skip(),
         };
       }
@@ -173,7 +173,7 @@ function sidebar(g: Game): string {
       const here = present(i);
       return `<button class="pl ${turn ? 'turn' : ''} ${i === vi ? 'viewed' : ''} ${here ? '' : 'away'}" data-act="view" data-id="${i}">
         <span class="pl-name">${turn ? '▶ ' : ''}${p.name}${i === seat ? ' (toi)' : ''}${net ? `<i class="dot ${here ? 'on' : 'off'}" title="${here ? 'connecté' : 'absent'}"></i>` : ''}</span>
-        <span class="pl-stats"><span>Score <b>${g.scoreOf(i)}</b></span><span title="Enfants effrayés par sorte">🧒 ${kidsLine(p.children)}</span></span>
+        <span class="pl-stats"><span>Score <b>${g.scoreOf(i)}</b></span><span title="Enfants effrayés par ville">🧒 ${kidsLine(p.children)}</span></span>
         <span class="pl-stats"><span>${p.tableau.length} monstre(s), ${ready} prêt(s)</span><span>${p.hand.length} en main</span></span>
         <span class="pl-fams">${p.tableau.map((m) => `<i class="fam-ico fam-${m.card.family} ${m.exhausted ? 'tired' : ''}">${FAM_SVG[m.card.family]}</i>`).join('')}</span>
         ${here ? '' : '<span class="pl-away">absent — sa place est gardée</span>'}
@@ -265,21 +265,61 @@ function endDialog(g: Game): string {
 
 const rules = () => `<ul>
   <li>Tu diriges une agence de monstres cousus main. But : <b>effrayer les enfants pas sages</b>.</li>
-  <li>Mise en place : <b>${SETUP.hand} cartes</b> en main, aucun monstre. La <b>rivière</b> (${BASE.river} cartes) est une file d’actions commune : chaque carte donne l’action de sa famille — <b>● Pioche : regarde ${BASE.drawLook}, garde ${BASE.drawKeep}</b>, <b>■ Créer</b> avec le morceau de la carte en moins, <b>▲ Créer puis Effrayer</b>, <b>✚ Pioche 1 ou redresse 1 monstre</b>.</li>
+  <li>Mise en place : <b>${SETUP.hand} cartes</b> en main, aucun monstre. La <b>rivière</b> (${BASE.river} cartes) est une file d’actions commune : chaque carte donne l’action de sa famille — <b>● Pioche : regarde ${BASE.drawLook}, garde ${BASE.drawKeep}</b>, <b>■ Créer</b> avec le morceau de la carte en moins, <b>▲ Effrayer</b>, <b>✚ Pioche 1 ou redresse 1 monstre</b>. Les actions se font <b>dans cet ordre</b>, une fois par couleur présente ; chaque carte de la même couleur en plus donne <b>+1</b>.</li>
   <li>À ton tour : <b>pose une carte</b> de ta main <b>à droite</b> de la rivière (main vide : tu passes). À la fin de ton tour, tu <b>pioches ${BASE.endDraw} cartes</b>.</li>
-  <li>1. <b>La rangée</b> : fais l’action de base de chaque carte, <b>de gauche à droite</b>. 2. <b>Tes monstres</b>, posés en ligne : de gauche à droite, active chacun (l’action de sa famille avec son effet) ou passe. Chaque monstre ne sert <b>qu’une fois par tour</b> : activé, ou dans une équipe qui effraie. Un <b>passif ∞</b> ne s’active pas : son effet s’ajoute à chaque fois. Un monstre <b>sans effet</b> ne s’active pas, mais il a +1 Frayeur.</li>
+  <li>1. <b>La rangée</b> : une action par couleur présente dans la rivière, <b>dans l’ordre ● ■ ▲ ✚</b> (pas l’ordre des cartes) ; +1 par carte de la même couleur en plus. 2. <b>Tes monstres</b>, posés en ligne : de gauche à droite, active chacun (l’action de sa famille avec son effet) ou passe. Chaque monstre ne sert <b>qu’une fois par tour</b> : activé, ou dans une équipe qui effraie. Un <b>passif ∞</b> ne s’active pas : son effet s’ajoute à chaque fois. Un monstre <b>sans effet</b> ne s’active pas, mais il a +1 Frayeur.</li>
   <li><b>Pioche</b> : regarde ${BASE.drawLook} cartes de la pioche, garde-en ${BASE.drawKeep} (l’autre au cimetière). ● Charognard : +1 carte, ou 1 carte visible de la rivière (ou du cimetière) qui donne le morceau en pastille.</li>
   <li><b>Créer</b> (■, et ▲ avant d’effrayer) : un monstre de ta main, payé en sacrifiant d’autres cartes de ta main. <b>2 cartes quelconques</b> valent 1 morceau qui te manque. Un symbole de famille dans le coût : sacrifie aussi une carte de cette famille. <b>Convertisseurs ∞</b> (toutes familles) : à chaque création, chacun fait payer 1 morceau au choix à 1 carte (qui donne son morceau, ou n’importe laquelle), une fois par création.</li>
   <li><b>Effrayer</b> : choisis des monstres prêts ; leur Frayeur doit atteindre celle de l’enfant, avec un monstre de la famille dont il a peur. Ils sont <b>épuisés</b> : face cachée ce tour, inclinés face visible au tour suivant, redressés au début du tour d’après (le ✚ peut redresser un monstre face visible). Une <b>▲ Goule</b> activée lance une autre attaque avec son symbole de famille, mais ne part pas.</li>
   <li><b>■ Golem</b> dans la rangée : le morceau de son coin est offert pour cette création (1 morceau de moins à sacrifier).</li>
+  <li><b>Bonus de couleur</b> (cartes en plus de la même couleur) : ● regarde 1 et garde 1 de plus ; ■ le morceau de chaque carte bleue est offert ; ▲ +1 Frayeur ; ✚ 1 de plus (pioche ou redresse).</li>
   <li><b>✚ Repos</b> : pioche ${BASE.restDraw} carte, <b>ou</b> redresse 1 monstre incliné face visible ; un <b>✚ Dormeur</b> en réactive un autre, ou fait piocher.</li>
   <li><b>⚡ Bonus immédiat</b> de certains enfants, quand tu les effraies : tout de suite, avant la suite.</li>
   <li>Fin du tour : la carte <b>la plus à gauche</b> de la rivière va au cimetière (elle revient à ${BASE.river}) ; s’il en manque, on complète par la droite. Trois cartes de la même famille, ou du même morceau : elles partent toutes, 3 nouvelles. Redescends à ${BASE.handLimit} cartes en main, puis <b>Fin de tour</b>.</li>
   <li><b>Collection</b> de monstres créés : dans une famille, le ${COLLECTION.sameFrom}e et les suivants +${COLLECTION.same} ; chaque série ${FAMILIES.map(famIco).join('')} +${COLLECTION.set}.</li>
-  <li>Fin : <b>${SETUP.sameKindToEnd} enfants d’une sorte</b> ou <b>un de chaque sorte</b> (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}), ou plus d’enfants. On finit alors le tour de table.</li>
+  <li>Fin : <b>${SETUP.sameKindToEnd} enfants d’une même ville</b> ou <b>un de chaque ville</b> (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}), ou plus d’enfants. On finit alors le tour de table.</li>
   <li>Score = enfants + points des monstres créés (hexagone : 1 par morceau, −1 passif, +1 sans effet, +2 famille précise) + collection.</li>
 </ul>
 <p class="muted">Icônes des morceaux : game-icons.net (CC BY 3.0) — Delapouite, Lorc.</p>`;
+
+/** Ce que fait la phase d'une couleur, avec ces cartes de la rivière (+1 par carte en plus). */
+function phaseText(f: Family, cards: Card[]): string {
+  const more = cards.length - 1;
+  const boost = more ? ` <b class="boost">+${more}</b>` : '';
+  switch (f) {
+    case 'rond':
+      return `Pioche${boost} : regarde ${BASE.drawLook + more}, garde ${BASE.drawKeep + more}`;
+    case 'carre':
+      return `Créer${boost} : ${cards.map((c) => MAT_LABEL[c.back[0]]).join(', ')} offert${cards.length > 1 ? 's' : ''}`;
+    case 'triangle':
+      return `Effrayer${more ? ` <b class="boost">+${more} Frayeur</b>` : ''}`;
+    case 'croix':
+      return `Repos${boost} : pioche ${BASE.restDraw + more}, ou redresse ${1 + more} monstre${more ? 's' : ''}`;
+  }
+}
+
+/** Encart en bas à droite : les 4 phases et leur effet ; celles de ce tour (ou de la rivière) avec leur renfort, la phase en cours surlignée. */
+function phasesBox(g: Game): string {
+  const inTurn = g.steps.length > 0;
+  const rows = PHASES.map((f, i) => {
+    const cards = g.river.filter((c) => c.family === f && (!inTurn || g.steps.some((s) => s.cardIds.includes(c.id))));
+    const at = inTurn ? g.steps.findIndex((s) => s.family === f) : -1;
+    const state = !cards.length ? 'off' : !inTurn ? 'on' : at < g.step ? 'on done' : at === g.step ? 'on now' : 'on';
+    // Effet de base si la couleur est absente ; sinon avec son renfort et le morceau offert.
+    const text = cards.length ? phaseText(f, cards) : PHASE_BASE[f];
+    return `<li class="${state}"><span class="n">${i + 1}</span>${famIco(f)}<span>${text}</span></li>`;
+  });
+  const head = inTurn ? 'Phases de ce tour' : 'Phases <small>(rivière actuelle, + la carte que tu poses)</small>';
+  return `<aside class="phases-box"><div class="label">${head}</div><ol>${rows.join('')}</ol>
+    <p>Ordre fixe ● ■ ▲ ✚ ; grisée = couleur absente. Une couleur en double ou plus : une seule action, +1 par carte en plus.</p></aside>`;
+}
+
+const PHASE_BASE: Record<Family, string> = {
+  rond: `Pioche : regarde ${BASE.drawLook}, garde ${BASE.drawKeep}`,
+  carre: 'Créer : le morceau de la carte bleue est offert',
+  triangle: 'Effrayer un enfant',
+  croix: `Repos : pioche ${BASE.restDraw}, ou redresse 1 monstre`,
+};
 
 function renderGame(g: Game) {
   if (g.turn !== lastTurn) {
@@ -315,13 +355,13 @@ function renderGame(g: Game) {
   const graveSlot = grave
     ? slot(monsterCard(grave, { w: W.river }), drawing && (drawing.left || precise(grave)) ? { act: 'draw', data: 'data-from="cimetiere"', ring: 'gold' } : {})
     : '<div class="empty-slot">vide</div>';
-  const doneIds = new Set(g.steps.slice(0, g.step).map((s) => s.cardId));
+  const doneIds = new Set(g.steps.slice(0, g.step).flatMap((s) => s.cardIds));
   // La rangée déjà jouée est grisée, jusqu'à la fin du tour (ensuite, c'est la rivière du joueur suivant).
   const rowDone = g.steps.length > 0 && g.step >= g.steps.length && !['fin', 'defausse', 'jouer'].includes(g.pending?.type ?? '');
   const river = g.river
     .map((c, i) => {
       const card = monsterCard(c, { w: W.river, tired: rowDone || doneIds.has(c.id) });
-      const now = step?.cardId === c.id && g.step < g.steps.length;
+      const now = !!step?.cardIds.includes(c.id) && g.step < g.steps.length;
       const leaving = i === 0 && g.river.length > BASE.river;
       const tag = now
         ? `<div class="under">▶ ${FAMILY_ACTION_NAME[step!.family]}</div>`
@@ -386,7 +426,7 @@ function renderGame(g: Game) {
     .join('');
 
   const captured = who.children
-    .map((k) => `<div class="cap kind-${k.kind}"><span class="bar"></span><span><b>${k.name.split(', ')[0]}</b> · ${k.points} pt</span></div>`)
+    .map((k) => `<div class="cap kind-${k.kind}"><span class="bar"></span><span><b>${k.name}</b> · ${k.points} pt</span></div>`)
     .join('');
 
   const b = banner(g);
@@ -417,7 +457,7 @@ function renderGame(g: Game) {
   <section class="row-draw">
     <div><div class="label">Cimetière</div>${graveSlot}</div>
     <div><div class="label">Pioche</div>${deckSlot}</div>
-    <div class="grow"><div class="label">Rivière <small>· la file d’actions, lue de gauche à droite ; on pose à droite</small></div><div class="line">${river}</div></div>
+    <div class="grow"><div class="label">Rivière <small>· une action par couleur, dans l’ordre ● ■ ▲ ✚ (encart en bas à droite) ; on pose à droite</small></div><div class="line">${river}</div></div>
   </section>
 
   <section class="bar">
@@ -442,6 +482,7 @@ function renderGame(g: Game) {
   </section>
   </main>
   ${sidebar(g)}
+  ${phasesBox(g)}
   </div>
 
   <div id="zoom" class="zoom"></div>

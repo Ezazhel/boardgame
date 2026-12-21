@@ -1,6 +1,6 @@
 import { collectionScore, phobiaMet, type Game } from './game.ts';
 import { findPayment, rulesFrom, type Payment } from './payment.ts';
-import { FAMILY_ACTION, type ActionId, type Card, type Child, type Effect, type Family, type Material, type Monster } from './types.ts';
+import { FAMILIES, type ActionId, type Card, type Child, type Effect, type Family, type Material, type Monster } from './types.ts';
 
 /**
  * Personas de bot, pour simuler des stratégies :
@@ -191,17 +191,24 @@ function actionValue(game: Game, persona: Persona, action: ActionId): number {
   }
 }
 
-/** Ce que rapporterait cette carte de la rangée : ■ crée avec son morceau en moins, ▲ crée puis effraie. */
-function cardActionValue(game: Game, persona: Persona, c: Card, value: Record<ActionId, number>): number {
-  switch (c.family) {
+/** Ce que rapporterait la phase d'une couleur, avec ces cartes de la rivière (+1 par carte en plus). */
+function phaseValue(game: Game, persona: Persona, family: Family, cards: Card[], value: Record<ActionId, number>): number {
+  const more = cards.length - 1;
+  switch (family) {
     case 'carre': {
-      const row = bestBuild(game, persona, [...game.passives('creer'), { kind: 'gain', material: c.back[0] }]);
+      const gains: Effect[] = cards.map((c) => ({ kind: 'gain', material: c.back[0] }));
+      const row = bestBuild(game, persona, [...game.passives('creer'), ...gains]);
       return row && row.score > 0 ? row.score * 0.6 + 1 : 0;
     }
-    case 'triangle':
-      return value.creer + value.envoyer;
-    default:
-      return value[FAMILY_ACTION[c.family]];
+    case 'triangle': {
+      if (!more) return value.envoyer;
+      const m = bestMission(game, persona, [...game.passives('envoyer'), { kind: 'envoyer', fear: more }]);
+      return m ? Math.max(0, m.score) : 0;
+    }
+    case 'rond':
+      return value.piocher * (1 + 0.7 * more);
+    case 'croix':
+      return value.repos * (1 + 0.6 * more);
   }
 }
 
@@ -217,15 +224,12 @@ function choosePlay(game: Game, persona: Persona) {
     repos: actionValue(game, persona, 'repos'),
   };
   // Une action déjà faite dans la rangée rapporte moins la 2e fois.
-  const queueValue = (cards: Card[]) => {
-    const seen = new Map<ActionId, number>();
-    return cards.reduce((s, c) => {
-      const a = FAMILY_ACTION[c.family];
-      const k = seen.get(a) ?? 0;
-      seen.set(a, k + 1);
-      return s + cardActionValue(game, persona, c, value) / (1 + k);
+  // Une phase par couleur présente, renforcée par les cartes en plus.
+  const queueValue = (cards: Card[]) =>
+    FAMILIES.reduce((s, f) => {
+      const of = cards.filter((c) => c.family === f);
+      return of.length ? s + phaseValue(game, persona, f, of, value) : s;
     }, 0);
-  };
   const need = neededMaterials(game, persona);
   let best: { id: number; score: number } | null = null;
   for (const c of game.hand) {

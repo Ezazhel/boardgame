@@ -102,9 +102,9 @@ export interface Monster {
   hidden?: boolean;
 }
 
-/** Les 4 sortes d'enfants pas sages : on les collectionne. */
-export type ChildKind = 'gourmand' | 'menteur' | 'capricieux' | 'vandale';
-export const CHILD_KINDS: ChildKind[] = ['gourmand', 'menteur', 'capricieux', 'vandale'];
+/** Les 4 villes des enfants pas sages : on les collectionne. */
+export type ChildKind = 'paris' | 'tokyo' | 'rio' | 'quebec';
+export const CHILD_KINDS: ChildKind[] = ['paris', 'tokyo', 'rio', 'quebec'];
 
 /** Un enfant pas sage, dans la rivière des enfants : on l'effraie avec une équipe de monstres prêts. */
 export interface Child {

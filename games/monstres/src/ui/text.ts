@@ -8,7 +8,7 @@ export const ACTION_NAME: Record<ActionId, string> = {
   repos: 'Se reposer',
 };
 /** Nom court de l'action d'une famille, dans le bandeau des cartes. */
-export const FAMILY_ACTION_NAME: Record<Family, string> = { rond: 'Pioche', triangle: 'Créer + Effrayer', carre: 'Créer −1', croix: 'Pioche ou Repos' };
+export const FAMILY_ACTION_NAME: Record<Family, string> = { rond: 'Pioche', triangle: 'Effrayer', carre: 'Créer −1', croix: 'Pioche ou Repos' };
 
 const mat = (m: Material | '*') => (m === '*' ? 'n’importe quel morceau' : MAT_LABEL[m]);
 const cartes = (n: number) => `${n} carte${n > 1 ? 's' : ''}`;
@@ -63,9 +63,9 @@ export function bonusText(b: ChildBonus): string {
 }
 
 export const KIND_NAME: Record<ChildKind, string> = {
-  gourmand: 'Gourmand',
-  menteur: 'Menteur',
-  capricieux: 'Capricieux',
-  vandale: 'Vandale',
+  paris: 'Paris',
+  tokyo: 'Tokyo',
+  rio: 'Rio',
+  quebec: 'Québec',
 };
-export const KIND_ICON: Record<ChildKind, string> = { gourmand: '🍭', menteur: '🤥', capricieux: '😤', vandale: '🖍️' };
+export const KIND_ICON: Record<ChildKind, string> = { paris: '🗼', tokyo: '🏯', rio: '🌴', quebec: '🍁' };

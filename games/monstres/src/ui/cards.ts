@@ -125,7 +125,7 @@ export function monsterCard(c: Card, o: CardOpts = {}): string {
 }
 
 export function childCard(k: Child, o: CardOpts = {}): string {
-  const [name, city] = k.name.split(', ');
+  const name = k.name;
   return `<div class="cc kind-${k.kind} ${o.cls ?? ''}" style="--w:${o.w ?? 236}px" data-zoom="c">
     <div class="cc-band"><span>${KIND_NAME[k.kind]}</span></div>
     <div class="cc-body">
@@ -135,7 +135,7 @@ export function childCard(k: Child, o: CardOpts = {}): string {
           ${k.phobia ? `<span class="phobia" title="A peur des ${FAM_LABEL[k.phobia]}s : il en faut un dans l’équipe">${famToken(k.phobia)}</span>` : ''}
         </div>
         <div class="cc-mid">
-          <div class="cc-title"><div class="cc-name">${name}</div><div class="cc-city">${city ?? ''}</div></div>
+          <div class="cc-title"><div class="cc-name">${name}</div></div>
           <div class="cc-art"></div>
         </div>
       </div>
