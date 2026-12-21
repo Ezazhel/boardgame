@@ -8,7 +8,7 @@ export const ACTION_NAME: Record<ActionId, string> = {
   repos: 'Se reposer',
 };
 /** Nom court de l'action d'une famille, dans le bandeau des cartes. */
-export const FAMILY_ACTION_NAME: Record<Family, string> = { rond: 'Pioche 2', triangle: 'Créer + Effrayer', carre: 'Créer −1', croix: 'Pioche ou Repos' };
+export const FAMILY_ACTION_NAME: Record<Family, string> = { rond: 'Pioche', triangle: 'Créer + Effrayer', carre: 'Créer −1', croix: 'Pioche ou Repos' };
 
 const mat = (m: Material | '*') => (m === '*' ? 'n’importe quel morceau' : MAT_LABEL[m]);
 const cartes = (n: number) => `${n} carte${n > 1 ? 's' : ''}`;

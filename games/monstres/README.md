@@ -42,17 +42,17 @@ Courbe lissée autour de 2-3 : Frayeur à atteindre 1 / 2 / 3 / 4 = 4 / 12 / 12 
 
 **Tour de jeu** (façon Impulse) : la rivière de monstres est une **file d'actions commune**. Chaque carte donne l'action de sa famille.
 
-1. **Un choix parmi trois** : **pose une carte** de ta main **à droite** de la rivière (elle a alors 4 cartes), et la suite du tour ; ou **repos simple** : tous tes monstres redeviennent prêts, et tu pioches 2 cartes (chacune sur la pioche ou le dessus du cimetière) ; ou **effrayer** : une équipe de monstres prêts effraie un enfant et s'épuise, sans rien poser (la rivière ne bouge pas, on n'offre pas de Goule aux autres). Repos et Effrayer arrêtent le tour là.
+1. **Pose une carte** de ta main **à droite** de la rivière (elle a alors 4 cartes). Main vide : on passe à la fin du tour. (Il n'y a plus d'action secondaire : ni repos simple, ni Effrayer sans poser.)
 2. **La rangée** : fais l'action de base de chaque carte, **de gauche à droite** (avec tes passifs ∞).
-3. **Tes monstres**, posés en ligne dans l'ordre où tu les as créés : de gauche à droite, active chacun (l'action de sa famille avec son effet) ou passe, quelle que soit la rangée. Chaque monstre ne sert **qu'une fois par tour** : activé, ou dans une équipe qui effraie. Activer n'épuise pas ; seuls les monstres qui **effraient** sont épuisés, jusqu'à ce qu'on les réactive (Repos).
-4. **Fin du tour** : la carte **la plus à gauche** de la rivière va au cimetière (elle revient à 3, et tourne comme un tapis roulant). S'il en manque (prises par des effets), on complète par la droite depuis la pioche. Si les 3 cartes sont toutes de la même famille, ou donnent toutes le même morceau, elles partent toutes au cimetière et on en retourne 3 nouvelles.
+3. **Tes monstres**, posés en ligne dans l'ordre où tu les as créés : de gauche à droite, active chacun (l'action de sa famille avec son effet) ou passe, quelle que soit la rangée. Chaque monstre ne sert **qu'une fois par tour** : activé, ou dans une équipe qui effraie. Activer n'épuise pas ; seuls les monstres qui **effraient** sont épuisés, jusqu'à ce qu'on les réactive (✚ de la rangée, Dormeurs, bonus d'enfant).
+4. **Fin du tour** : la carte **la plus à gauche** de la rivière va au cimetière (elle revient à 3, et tourne comme un tapis roulant). Puis le joueur **pioche 2 cartes**. S'il en manque (prises par des effets), on complète par la droite depuis la pioche. Si les 3 cartes sont toutes de la même famille, ou donnent toutes le même morceau, elles partent toutes au cimetière et on en retourne 3 nouvelles.
 5. Redescends à **10 cartes** en main, puis **Fin de tour** : le joueur suivant reçoit « À vous ! ».
 
 Le **bonus ⚡** d'un enfant se fait tout de suite, avant la suite (et avant tes monstres).
 
 | Action | Famille | Action de base (rangée) | Monstre activé |
 |---|---|---|---|
-| Pioche 2 | ● Charognard | 2 cartes (dessus de la pioche ou du cimetière) | 1 carte, ou 1 carte visible (rivière, dessus du cimetière) qui donne un morceau précis  ; 3 Charognards ont un passif ∞ **gagner 1 morceau** (comme les Golems) |
+| Pioche | ● Charognard | regarde 2 cartes de la pioche, garde 1 (l'autre au cimetière) ; un passif Charognard en fait regarder et garder 1 de plus | 1 carte, ou 1 carte visible (rivière, dessus du cimetière) qui donne un morceau précis  ; 3 Charognards ont un passif ∞ **gagner 1 morceau** (comme les Golems) |
 | Créer −1 | ■ Golem | un monstre de ta main, payé en sacrifiant d'autres cartes de ta main (2 cartes quelconques = 1 morceau manquant) ; le morceau du coin de la carte Golem de la rivière est **offert** | passif ∞ **gagner 1 morceau** à chaque création (précis à 1-2, au choix à 3-4 ; une réduction permanente, une fois par création) ; un morceau précis paie aussi un joker |
 | Créer + Effrayer | ▲ Goule | Créer (sans réduction), **puis** des monstres prêts effraient un enfant (Frayeur + famille dont il a peur) ; ils sont **épuisés** (ils ne restent pas sous l'enfant) | effraie encore, avec un symbole de famille en plus ; la Goule ne part pas. Pas de bonus de Frayeur actif : 4 petites Goules sans effet (+1), et 3 grandes au passif ∞ « tes monstres de cette famille ont +1 Frayeur » |
 | Pioche ou Repos | ✚ Dormeur | pioche 1, **ou** réactive 1 monstre | réactive un autre monstre (d'une famille, ou n'importe lequel), ou 1 carte |

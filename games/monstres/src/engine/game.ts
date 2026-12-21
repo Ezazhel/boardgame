@@ -19,8 +19,11 @@ import {
 
 /** Valeurs de base. */
 export const BASE = {
-  /** Action Pioche (●) : cartes prises de base. */
-  drawCards: 2,
+  /** Action Pioche (●) : regarde 2 cartes de la pioche, en garde 1. */
+  drawLook: 2,
+  drawKeep: 1,
+  /** Fin de tour : chaque joueur pioche ce nombre de cartes. */
+  endDraw: 2,
   /** Action Repos (✚) : pioche 1, ou réactive 1 monstre. */
   restDraw: 1,
   /** En fin de tour, on redescend à ce nombre de cartes en main. */
@@ -84,7 +87,7 @@ export interface Step {
 const sortSlots = (slots: (Family | null)[]) => [...slots].sort((a, b) => (a === null ? 1 : 0) - (b === null ? 1 : 0));
 
 export type Pending =
-  /** Début du tour : pose une carte à droite de la rivière (`play`), repos simple (`pass`) ou Effrayer (`scare`). */
+  /** Début du tour : pose une carte à droite de la rivière (`play`) ; main vide : passe (`pass`). */
   | { type: 'jouer' }
   /** Après la rangée : tes monstres en ligne, de gauche à droite ; ce monstre-ci s'active, ou on passe au suivant. */
   | { type: 'monstre'; id: number }
@@ -165,8 +168,6 @@ export class Game {
   usedThisTurn: number[] = [];
   /** Phase de ses monstres : la position dans la ligne (de gauche à droite). */
   private cursor = 0;
-  /** Repos simple en cours : après la pioche, le tour se termine. */
-  private resting = false;
   /** Ce qu'il reste à faire dans l'étape en cours (après la réactivation, la pioche du repos…). */
   private todo: Pending[] = [];
 
@@ -374,30 +375,12 @@ export class Game {
     this.startQueue();
   }
 
-  /** Repos simple (au lieu de poser une carte) : tous ses monstres redeviennent prêts, et on pioche 2 (pioche ou cimetière). */
+  /** Main vide : on ne peut rien poser, le tour passe (la pioche de fin de tour a lieu). */
   pass(): void {
-    if (this.pending?.type !== 'jouer') throw new Error('Ce n’est pas le moment de se reposer.');
-    for (const m of this.tableau) m.exhausted = false;
-    this.say('Repos simple : tous ses monstres sont prêts, et pioche 2 cartes.');
-    this.resting = true;
-    this.todo = [{ type: 'piocher', left: 2, needs: [] }];
-    this.next();
-  }
-
-  /** Effrayer (au lieu de poser une carte) : une équipe de monstres prêts effraie un enfant, avec les passifs. La rivière ne bouge pas. */
-  scare(): void {
-    if (this.pending?.type !== 'jouer') throw new Error('Ce n’est pas le moment d’effrayer.');
-    if (!this.canScare()) throw new Error('Aucun monstre prêt, ou plus d’enfant à effrayer.');
-    this.say('Effrayer (sans poser de carte).');
-    this.resting = true;
-    this.action = 'envoyer';
-    this.todo = [{ type: 'envoyer' }];
-    this.next();
-  }
-
-  /** On peut choisir Effrayer comme action de tour : un enfant visible, et un monstre prêt. */
-  canScare(): boolean {
-    return this.kidRiver.length > 0 && this.ready.length > 0;
+    if (this.pending?.type !== 'jouer') throw new Error('Ce n’est pas le moment de passer.');
+    if (this.hand.length) throw new Error('Tu dois poser une carte.');
+    this.say('Main vide : passe son tour.');
+    this.finish();
   }
 
   private startQueue() {
@@ -427,15 +410,23 @@ export class Game {
     const effects = this.passives(action);
     switch (action) {
       case 'piocher': {
-        let left = BASE.drawCards;
+        // Regarde 2, garde 1 (un passif Charognard en ajoute une à regarder et à garder).
+        let extra = 0;
         const needs: Material[] = [];
         for (const e of effects)
           if (e.kind === 'piocher') {
-            left += e.cards;
+            extra += e.cards;
             if (e.plus) needs.push(e.plus);
           }
-        this.say(`Rangée · Pioche : ${left} carte(s)${needs.length ? ` + ${needs.length} carte(s) visible(s) au morceau précis` : ''}.`);
-        return [{ type: 'piocher', left, needs }];
+        const out: Pending[] = [];
+        const cards = this.drawMany(BASE.drawLook + extra);
+        if (cards.length) {
+          const keep = Math.min(BASE.drawKeep + extra, cards.length);
+          this.say(`Rangée · Pioche : regarde ${cards.length} carte(s), en garde ${keep}.`);
+          out.push({ type: 'regard', cards, keep });
+        }
+        if (needs.length) out.push({ type: 'piocher', left: 0, needs });
+        return out;
       }
       case 'creer':
         // Le morceau qu'offre la carte Golem posée dans la rivière paie un emplacement du coût.
@@ -506,19 +497,14 @@ export class Game {
     while (this.todo.length) {
       const p = this.todo.shift()!;
       // Rangée ▲ (Créer puis Effrayer) : les passifs suivent l'action en cours.
-      if (!this.resting && !this.boost && this.step < this.steps.length && ((p.type === 'creer' && !p.bonus) || p.type === 'envoyer')) this.action = p.type;
+      if (!this.boost && this.step < this.steps.length && ((p.type === 'creer' && !p.bonus) || p.type === 'envoyer')) this.action = p.type;
       if (this.possible(p)) {
         this.pending = p;
         return;
       }
       this.skipped(p);
     }
-    if (this.resting) {
-      // Repos simple ou Effrayer : le tour s'arrête là.
-      this.resting = false;
-      this.action = null;
-      this.finish();
-    } else if (this.step < this.steps.length) {
+    if (this.step < this.steps.length) {
       this.step++;
       this.startStep();
     } else this.nextMonster();
@@ -734,6 +720,9 @@ export class Game {
       this.graveyard.push(...this.river.splice(0));
       this.refillRiver();
     }
+    const drawn = this.drawMany(BASE.endDraw);
+    this.hand.push(...drawn);
+    if (drawn.length) this.say(`Fin de tour : pioche ${drawn.length} carte(s).`);
     const excess = this.hand.length - BASE.handLimit;
     this.pending = excess > 0 ? { type: 'defausse', count: excess } : { type: 'fin' };
   }
@@ -754,7 +743,6 @@ export class Game {
     this.discount = null;
     this.usedThisTurn = [];
     this.cursor = 0;
-    this.resting = false;
     this.todo = [];
     this.turn++;
     if (!this.endReason) {

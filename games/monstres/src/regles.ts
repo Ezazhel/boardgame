@@ -149,28 +149,20 @@ document.getElementById('app')!.innerHTML = `
 </section>
 
 <section class="page">
-  <h2>Ton tour : un choix parmi trois</h2>
-  <ol class="steps" type="A">
-    <li><b>Poser une carte</b> de ta main <b>à droite</b> de la rivière (elle a alors 4 cartes), puis :
-      <ol>
-        <li><b>La rangée</b> : fais l’action de chaque carte de la rivière, <b>de gauche à droite</b>, avec tes passifs ∞.</li>
-        <li><b>Tes monstres</b>, posés en ligne dans l’ordre où tu les as créés : de gauche à droite, <b>active</b> chacun (l’action de son effet) <b>ou passe</b>.
-          Un monstre ne sert <b>qu’une fois par tour</b> : activé, ou dans une équipe qui effraie.</li>
-      </ol></li>
-    <li><b>Se reposer</b> : tous tes monstres redeviennent prêts, et tu pioches 2 cartes (chacune sur la pioche ou le dessus du cimetière).</li>
-    <li><b>Effrayer</b> : une équipe de tes monstres prêts effraie un enfant (voir Effrayer, plus bas) ; elle s’épuise.
-      Tu ne poses rien : la rivière ne change pas, et tu n’offres pas de Goule ${f('triangle')} aux autres.</li>
-  </ol>
-  <ol class="steps" start="4" style="list-style:none;padding-left:0">
+  <h2>Ton tour</h2>
+  <ol class="steps">
+    <li><b>Pose une carte</b> de ta main <b>à droite</b> de la rivière (elle a alors 4 cartes). Main vide : tu passes directement à la fin du tour.</li>
+    <li><b>La rangée</b> : fais l’action de chaque carte de la rivière, <b>de gauche à droite</b>, avec tes passifs ∞.</li>
+    <li><b>Tes monstres</b>, posés en ligne dans l’ordre où tu les as créés : de gauche à droite, <b>active</b> chacun (l’action de son effet) <b>ou passe</b>.
+      Un monstre ne sert <b>qu’une fois par tour</b> : activé, ou dans une équipe qui effraie.</li>
     <li><b>Fin du tour</b> : la carte <b>la plus à gauche</b> de la rivière va au cimetière ; s’il en manque, complète à ${BASE.river} par la droite depuis la pioche.
       Si les ${BASE.river} cartes sont toutes de la même famille, ou donnent toutes le même morceau, elles partent toutes et on en retourne ${BASE.river} nouvelles.
-      Redescends à <b>${BASE.handLimit} cartes</b> en main.</li>
+      Puis <b>pioche ${BASE.endDraw} cartes</b>, et redescends à <b>${BASE.handLimit} cartes</b> en main.</li>
   </ol>
-  <p class="note">Poser une carte rapporte en général plus (toute la rangée, et tes monstres) ; une Goule ${f('triangle')} dans la rivière permet d’effrayer en profitant aussi des autres actions.</p>
 
   <h2>Les actions de la rivière</h2>
   <table class="actions">
-    <tr><td>${f('rond')} <b>Pioche 2</b></td><td>Prends ${BASE.drawCards} cartes, sur la pioche ou le dessus du cimetière.</td></tr>
+    <tr><td>${f('rond')} <b>Pioche</b></td><td>Regarde ${BASE.drawLook} cartes de la pioche, garde-en ${BASE.drawKeep} ; l’autre va au cimetière.</td></tr>
     <tr><td>${f('carre')} <b>Créer −1</b></td><td>Crée un monstre (ci-dessous) ; le morceau du coin de cette carte Golem est <b>offert</b> : un morceau de moins à sacrifier.</td></tr>
     <tr><td>${f('triangle')} <b>Créer + Effrayer</b></td><td>Crée un monstre, puis effraie un enfant (dans cet ordre ; tu peux renoncer à l’un ou l’autre).</td></tr>
     <tr><td>${f('croix')} <b>Pioche ou Repos</b></td><td>Pioche ${BASE.restDraw} carte, <b>ou</b> réactive 1 monstre épuisé.</td></tr>

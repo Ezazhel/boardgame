@@ -172,7 +172,8 @@ function actionValue(game: Game, persona: Persona, action: ActionId): number {
   switch (action) {
     case 'piocher':
       // Main presque vide : piocher devient vital (sinon on ne crée plus rien).
-      return game.hand.length >= 9 ? 0.2 : (game.hand.length <= 3 ? 4 : 1.6) + passives.length * 1.2;
+      // Regarde 2, garde 1 : une carte choisie.
+      return game.hand.length >= 9 ? 0.2 : (game.hand.length <= 3 ? 2.5 : 1.2) + passives.length * 1.2;
     case 'creer': {
       const row = bestBuild(game, persona, passives);
       return row && row.score > 0 ? row.score * 0.6 + 1 : 0;
@@ -206,23 +207,9 @@ function cardActionValue(game: Game, persona: Persona, c: Card, value: Record<Ac
 
 // ------------------------------------------------------------------ choix par étape
 
-/** Ce que le bot a vu au début de ses derniers tours : s'il tourne en rond (même main, mêmes monstres), il se repose. */
-const seen = new WeakMap<Game, Map<number, string[]>>();
-function looping(game: Game): boolean {
-  const sig = [game.hand.map((c) => c.id).sort().join(','), game.tableau.map((m) => m.card.id + (m.exhausted ? '*' : '')).join(','), game.me.children.length].join('|');
-  const byPlayer = seen.get(game) ?? new Map<number, string[]>();
-  seen.set(game, byPlayer);
-  const past = byPlayer.get(game.current) ?? [];
-  byPlayer.set(game.current, [...past.slice(-3), sig]);
-  return past.includes(sig);
-}
-
-/** Pose une carte à droite (ou repos simple) : la rangée qui rapporte le plus, moins ce que coûte la carte posée. */
+/** Pose une carte à droite : la rangée qui rapporte le plus, moins ce que coûte la carte posée (main vide : passe). */
 function choosePlay(game: Game, persona: Persona) {
-  const tired = game.tableau.filter((m) => m.exhausted).length;
-  // Main vide, ou le bot tourne en rond avec une main pas pleine : repos simple. Main pleine : il pose une carte.
-  const loop = looping(game);
-  if (!game.hand.length || (loop && game.hand.length < 8)) return game.pass();
+  if (!game.hand.length) return game.pass();
   const value: Record<ActionId, number> = {
     piocher: actionValue(game, persona, 'piocher'),
     creer: actionValue(game, persona, 'creer'),
@@ -244,14 +231,6 @@ function choosePlay(game: Game, persona: Persona) {
   for (const c of game.hand) {
     const score = queueValue([...game.river, c]) - keepValue(game, c, persona, need) * 0.8;
     if (!best || score > best.score) best = { id: c.id, score };
-  }
-  // Repos simple : tout réactiver, et 2 cartes.
-  const rest = tired * 1.3 + (game.hand.length <= 3 ? 3 : game.hand.length >= 9 ? -2 : 1.6);
-  if (!loop && rest > best!.score + 1) return game.pass();
-  // Effrayer sans poser : quand une belle mission vaut mieux que la rangée (et ne laisse pas de Goule aux autres).
-  if (game.canScare()) {
-    const mission = bestMission(game, persona, game.passives('envoyer'));
-    if (mission && mission.score > best!.score + 0.5) return game.scare();
   }
   game.play(best!.id);
 }

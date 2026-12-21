@@ -91,17 +91,14 @@ function banner1(g: Game, p: Game['pending']): { text: string; buttons: string }
   if (!p) return { text: '', buttons: '' };
   switch (p.type) {
     case 'jouer': {
-      const scareBtn = g.canScare() ? `<button data-act="scare">Effrayer</button>` : '';
-      if (!g.hand.length) return { text: 'Main vide : repos simple, ou effrayer.', buttons: `<button class="primary" data-act="pass">Repos simple</button>${scareBtn}` };
+      if (!g.hand.length) return { text: `Main vide : tu passes ton tour (tu pioches ${BASE.endDraw} cartes à la fin).`, buttons: `<button class="primary" data-act="pass">Passer</button>` };
       const chosen = [...selected].find((id) => g.hand.some((c) => c.id === id));
       const card = chosen === undefined ? undefined : g.hand.find((c) => c.id === chosen);
       return {
         text: card
           ? `Poser <b>${card.name}</b> (${FAMILY_ACTION_NAME[card.family]}) à droite de la rivière ?`
-          : 'À toi, trois choix : <b>pose une carte</b> de ta main à droite de la rivière (clique-la) ; <b>repos simple</b> : tous tes monstres redeviennent prêts, et tu pioches 2 cartes ; ou <b>effrayer</b> un enfant, sans rien poser.',
-        buttons: card
-          ? `<button class="primary" data-act="place">Poser à droite ▶</button><button class="ghost" data-act="unpick">Annuler</button>`
-          : `<button data-act="pass">Repos simple (tout réactiver, pioche 2)</button>${scareBtn}`,
+          : 'À toi : <b>pose une carte</b> de ta main à droite de la rivière (clique-la).',
+        buttons: card ? `<button class="primary" data-act="place">Poser à droite ▶</button><button class="ghost" data-act="unpick">Annuler</button>` : '',
       };
     }
     case 'monstre': {
@@ -268,10 +265,10 @@ function endDialog(g: Game): string {
 
 const rules = () => `<ul>
   <li>Tu diriges une agence de monstres cousus main. But : <b>effrayer les enfants pas sages</b>.</li>
-  <li>Mise en place : <b>${SETUP.hand} cartes</b> en main, aucun monstre. La <b>rivière</b> (${BASE.river} cartes) est une file d’actions commune : chaque carte donne l’action de sa famille — <b>● Pioche 2</b>, <b>■ Créer</b> avec le morceau de la carte en moins, <b>▲ Créer puis Effrayer</b>, <b>✚ Pioche 1 ou réactive 1</b>.</li>
-  <li>À ton tour, trois choix : <b>pose une carte</b> de ta main <b>à droite</b> de la rivière ; ou <b>repos simple</b> : tous tes monstres redeviennent prêts, et tu pioches 2 cartes (pioche ou dessus du cimetière) ; ou <b>effrayer</b> un enfant, sans rien poser (l’équipe s’épuise).</li>
+  <li>Mise en place : <b>${SETUP.hand} cartes</b> en main, aucun monstre. La <b>rivière</b> (${BASE.river} cartes) est une file d’actions commune : chaque carte donne l’action de sa famille — <b>● Pioche : regarde ${BASE.drawLook}, garde ${BASE.drawKeep}</b>, <b>■ Créer</b> avec le morceau de la carte en moins, <b>▲ Créer puis Effrayer</b>, <b>✚ Pioche 1 ou réactive 1</b>.</li>
+  <li>À ton tour : <b>pose une carte</b> de ta main <b>à droite</b> de la rivière (main vide : tu passes). À la fin de ton tour, tu <b>pioches ${BASE.endDraw} cartes</b>.</li>
   <li>1. <b>La rangée</b> : fais l’action de base de chaque carte, <b>de gauche à droite</b>. 2. <b>Tes monstres</b>, posés en ligne : de gauche à droite, active chacun (l’action de sa famille avec son effet) ou passe. Chaque monstre ne sert <b>qu’une fois par tour</b> : activé, ou dans une équipe qui effraie. Un <b>passif ∞</b> ne s’active pas : son effet s’ajoute à chaque fois. Un monstre <b>sans effet</b> ne s’active pas, mais il a +1 Frayeur.</li>
-  <li><b>Pioche</b> : ${BASE.drawCards} cartes (dessus de la pioche ou du cimetière). ● Charognard : +1 carte, ou 1 carte visible de la rivière (ou du cimetière) qui donne le morceau en pastille.</li>
+  <li><b>Pioche</b> : regarde ${BASE.drawLook} cartes de la pioche, garde-en ${BASE.drawKeep} (l’autre au cimetière). ● Charognard : +1 carte, ou 1 carte visible de la rivière (ou du cimetière) qui donne le morceau en pastille.</li>
   <li><b>Créer</b> (■, et ▲ avant d’effrayer) : un monstre de ta main, payé en sacrifiant d’autres cartes de ta main. <b>2 cartes quelconques</b> valent 1 morceau qui te manque. Un symbole de famille dans le coût : sacrifie aussi une carte de cette famille. <b>Convertisseurs ∞</b> (toutes familles) : à chaque création, chacun fait payer 1 morceau au choix à 1 carte (qui donne son morceau, ou n’importe laquelle), une fois par création.</li>
   <li><b>Effrayer</b> : choisis des monstres prêts ; leur Frayeur doit atteindre celle de l’enfant, avec un monstre de la famille dont il a peur. Ils sont <b>épuisés</b> : ils ne servent plus tant qu’on ne les réactive pas. Une <b>▲ Goule</b> activée lance une autre attaque avec son symbole de famille, mais ne part pas.</li>
   <li><b>■ Golem</b> dans la rangée : le morceau de son coin est offert pour cette création (1 morceau de moins à sacrifier).</li>
@@ -709,9 +706,6 @@ app.addEventListener('click', (ev) => {
       case 'place':
         dispatch({ t: 'play', id: [...selected][0] });
         selected = new Set();
-        break;
-      case 'scare':
-        dispatch({ t: 'scare' });
         break;
       case 'pass':
         dispatch({ t: 'pass' });
