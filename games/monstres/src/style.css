@@ -209,7 +209,9 @@ button.act:disabled { background: #5a4a40; opacity: 1; color: #bfb2a0; }
 .mc-pts::before { content: ''; position: absolute; inset: 0.25em; clip-path: inherit; background: var(--gold, #f2c14e); }
 .mc-pts b { position: relative; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.6em; line-height: 1; color: var(--ink); }
 /* Le nom, juste au-dessus du bloc d'effet. */
-.mc-label { flex: none; display: flex; justify-content: flex-start; margin-bottom: -0.1em; }
+.mc-label { flex: none; display: flex; justify-content: flex-start; align-items: center; gap: 0.4em; margin-bottom: -0.1em; }
+/* Les points, à droite du nom. */
+.mc-label .mc-pts { position: relative; right: auto; top: auto; flex: none; }
 .mc-name {
   padding: 0.23em 0.53em; border-radius: 0.4em; background: #fff; box-shadow: 0 0.08em 0.2em rgba(0, 0, 0, 0.2);
   font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.5em; line-height: 1.05; color: var(--fam);
