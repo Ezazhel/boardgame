@@ -277,7 +277,7 @@ const rules = () => `<ul>
   <li><b>⚡ Bonus immédiat</b> de certains enfants, quand tu les effraies : tout de suite, avant la suite.</li>
   <li>Fin du tour : la carte <b>la plus à gauche</b> de la rivière va au cimetière (elle revient à ${BASE.river}) ; s’il en manque, on complète par la droite. Trois cartes de la même famille, ou du même morceau : elles partent toutes, 3 nouvelles. Redescends à ${BASE.handLimit} cartes en main, puis <b>Fin de tour</b>.</li>
   <li><b>Collection</b> de monstres créés : dans une famille, le ${COLLECTION.sameFrom}e et les suivants +${COLLECTION.same} ; chaque série ${FAMILIES.map(famIco).join('')} +${COLLECTION.set}.</li>
-  <li>Fin : <b>${SETUP.sameKindToEnd} enfants d’une même ville</b> ou <b>un de chaque ville</b> (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}), ou plus d’enfants. On finit alors le tour de table.</li>
+  <li>Fin : un joueur a <b>${SETUP.monstersToEnd} monstres</b> dans son équipe, ou <b>un enfant de chaque ville</b> (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}), ou plus d’enfants. On finit alors le tour de table.</li>
   <li>Score = enfants + points des monstres créés (hexagone : 1 par morceau, −1 passif, +1 sans effet, +2 famille précise) + collection.</li>
 </ul>
 <p class="muted">Icônes des morceaux : game-icons.net (CC BY 3.0) — Delapouite, Lorc.</p>`;

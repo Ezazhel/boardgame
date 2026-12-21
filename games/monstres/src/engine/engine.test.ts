@@ -620,9 +620,11 @@ describe('partie', () => {
     expect(collectionScore(set(3))).toBe(9 + 4);
   });
 
-  it('fin : 3 enfants d’une ville ; le tour de table se termine', () => {
+  it('fin : 10 monstres dans son équipe ; 3 enfants d’une ville ne suffisent plus ; on finit la manche', () => {
     const g = new Game(5, ['A', 'B']);
     g.players[0].children = [0, 1, 2].map((i) => ({ id: 720 + i, name: 'k', kind: 'tokyo' as const, fear: 1, points: 1 }));
+    expect(g.collectionEnd(0)).toBeNull();
+    g.players[0].tableau = Array.from({ length: SETUP.monstersToEnd }, () => mon(card('rond')));
     const rest = () => {
       g.play(g.hand[0].id);
       while (g.pending?.type !== 'fin' && g.pending?.type !== 'defausse') {
@@ -633,7 +635,7 @@ describe('partie', () => {
       endTurn(g);
     };
     rest();
-    expect(g.endReason).toMatch(/de Tokyo/);
+    expect(g.endReason).toMatch(/10 monstres/);
     expect(g.over).toBe(false);
     rest();
     expect(g.over).toBe(true);

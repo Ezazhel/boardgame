@@ -176,7 +176,7 @@ document.getElementById('app')!.innerHTML = `
       Un monstre épuisé ne s’active pas et n’effraie pas ; activer un effet n’épuise pas. Le ${f('croix')} de la rivière, un Dormeur ou un bonus d’enfant peut redresser un monstre incliné <b>face visible</b> (jamais face cachée).</p>
 
   <h2>Fin de partie et score</h2>
-  <p>La fin est déclenchée quand un joueur a effrayé <b>${SETUP.sameKindToEnd} enfants d’une même ville</b>, ou <b>un enfant de chaque ville</b>, ou quand il n’y a plus d’enfants.
+  <p>La fin est déclenchée quand un joueur a <b>${SETUP.monstersToEnd} monstres</b> dans son équipe, ou <b>un enfant de chaque ville</b>, ou quand il n’y a plus d’enfants.
     On finit le tour de table, puis on compte :</p>
   <ul>
     <li>les <b>points des enfants</b> effrayés ;</li>

@@ -64,7 +64,7 @@ Le **bonus ⚡** d'un enfant se fait tout de suite, avant la suite (et avant tes
   - 14 « gagner 1 morceau » (Golems et 3 Charognards) : à **chaque Créer**, 1 morceau gratuit (une fois par création).
 - **Sans effet** : 21 monstres (au moins un par famille à 2, 3 et 4) n'ont pas d'effet mais sont **costauds : +1 Frayeur**. Ils ne s'activent pas, ils effraient.
 - Coût faible, effet faible : précis à 1-2, plus large à 3-4. **Un effet ne pioche jamais plus d'une carte** (on pioche plus en ayant plusieurs monstres).
-- **Fin** (façon Zenith) quand un joueur a effrayé **3 enfants d'une même ville** ou **un de chaque ville**, ou que la pile d'enfants est vide.
+- **Fin** quand un joueur a **10 monstres** dans son équipe, ou **un enfant de chaque ville** (🗼 🏯 🌴 🍁), ou que la pile d'enfants est vide. On finit la manche (le tour de table).
   On finit alors le tour de table : chaque joueur après celui qui a déclenché la fin joue encore une fois (personne ne rejoue si c'est le dernier joueur).
 - **Collection de monstres** créés : dans une même famille, le 3e monstre et chacun des suivants
   rapportent **+1** ; chaque **série complète** (● ▲ ■ ✚) rapporte **+3**, et elles se cumulent.

@@ -10,7 +10,6 @@ import {
   type Card,
   type Child,
   type ChildBonus,
-  type ChildKind,
   type Effect,
   type Family,
   type Material,
@@ -40,8 +39,8 @@ const MAT_NAME: Record<Material, string> = { tete: 'Tête', corps: 'Corps', main
 export const SETUP = {
   /** Cartes en main par joueur (pas de monstre devant soi au départ). */
   hand: 6,
-  /** Un joueur a effrayé ce nombre d'enfants de la même ville (ou un de chaque ville) : la fin est déclenchée. */
-  sameKindToEnd: 3,
+  /** Un joueur a ce nombre de monstres dans son équipe (ou un enfant de chaque ville) : la fin est déclenchée. */
+  monstersToEnd: 10,
 } as const;
 
 /**
@@ -60,12 +59,6 @@ export function collectionScore(cards: Card[]): number {
   const same = familyCounts(cards).reduce((s, n) => s + Math.max(0, n - COLLECTION.sameFrom + 1), 0);
   return same * COLLECTION.same + setsOf(cards) * COLLECTION.set;
 }
-const KIND_PLURAL: Record<ChildKind, string> = {
-  paris: 'de Paris',
-  tokyo: 'de Tokyo',
-  rio: 'de Rio',
-  quebec: 'de Québec',
-};
 
 /** L'équipe (ou le symbole donné par une Goule) contient-elle la famille dont l'enfant a peur ? */
 export function phobiaMet(child: Child, team: Card[], symbols: Family[] = []): boolean {
@@ -230,12 +223,11 @@ export class Game {
   scoreOf(i: number): number {
     return this.childScoreOf(i) + this.monsterPointsOf(i) + this.collectionOf(i);
   }
-  /** Ce joueur déclenche la fin (façon Zenith) : N enfants d'une même ville, ou un de chaque ville. Sinon null. */
+  /** Ce joueur déclenche la fin : 10 monstres dans son équipe, ou un enfant de chaque ville. Sinon null. */
   collectionEnd(i: number): string | null {
-    const kids = this.players[i].children;
-    if (CHILD_KINDS.every((k) => kids.some((c) => c.kind === k))) return 'un enfant de chaque ville';
-    for (const k of CHILD_KINDS)
-      if (kids.filter((c) => c.kind === k).length >= SETUP.sameKindToEnd) return `${SETUP.sameKindToEnd} enfants ${KIND_PLURAL[k]}`;
+    const p = this.players[i];
+    if (p.tableau.length >= SETUP.monstersToEnd) return `${SETUP.monstersToEnd} monstres dans son équipe`;
+    if (CHILD_KINDS.every((k) => p.children.some((c) => c.kind === k))) return 'un enfant de chaque ville';
     return null;
   }
 
