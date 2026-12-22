@@ -3,7 +3,6 @@ import { findPayment, rulesFrom, type PayRules, type Payment } from './payment.t
 import { makeRng, shuffle } from './rng.ts';
 import {
   CHILD_KINDS,
-  FAMILIES,
   FAMILY_ACTION,
   effectAction,
   type ActionId,
@@ -43,23 +42,6 @@ export const SETUP = {
   monstersToEnd: 10,
 } as const;
 
-/**
- * Collection des monstres créés, façon Wild Space :
- * - série identique : dans une même famille, le 3e monstre et chacun des suivants rapportent `same` ;
- * - série complète : chaque série d'un monstre de chaque famille (● ▲ ■ ✚) rapporte `set` (cumulable).
- */
-export const COLLECTION = { sameFrom: 3, same: 1, set: 3 };
-
-/** Nombre de monstres de chaque famille. */
-export const familyCounts = (cards: Card[]): number[] => FAMILIES.map((f) => cards.filter((c) => c.family === f).length);
-/** Séries complètes (un monstre de chaque famille). */
-export const setsOf = (cards: Card[]): number => Math.min(...familyCounts(cards));
-/** Points de collection de ces monstres. */
-export function collectionScore(cards: Card[]): number {
-  const same = familyCounts(cards).reduce((s, n) => s + Math.max(0, n - COLLECTION.sameFrom + 1), 0);
-  return same * COLLECTION.same + setsOf(cards) * COLLECTION.set;
-}
-
 /** L'équipe (ou le symbole donné par une Goule) contient-elle la famille dont l'enfant a peur ? */
 export function phobiaMet(child: Child, team: Card[], symbols: Family[] = []): boolean {
   const f = child.phobia;
@@ -71,16 +53,12 @@ export type DrawFrom = 'pioche' | 'riviere' | 'cimetiere';
 
 /** Une étape de la file : l'action d'une carte de la rivière (figée quand on a posé sa carte). */
 export interface Step {
-  /** La première carte de cette couleur dans la rivière. */
   cardId: number;
-  /** Toutes les cartes de cette couleur : l'action se fait une fois, +1 par carte en plus. */
-  cardIds: number[];
   family: Family;
   action: ActionId;
+  /** Le morceau du coin de la carte : offert si l'action est Créer. */
+  gift: Material;
 }
-
-/** L'ordre des phases de la rangée, façon Race for the Galaxy : ● Pioche, ■ Créer, ▲ Effrayer, ✚ Repos. */
-export const PHASES: readonly Family[] = ['rond', 'carre', 'triangle', 'croix'];
 
 /** Les places précises d'abord, pour que « n'importe lequel » serve au reste. */
 const sortSlots = (slots: (Family | null)[]) => [...slots].sort((a, b) => (a === null ? 1 : 0) - (b === null ? 1 : 0));
@@ -163,8 +141,6 @@ export class Game {
   boost: Monster | null = null;
   /** Rangée ■ : le morceau qu'offre la carte Golem de la rivière, déduit du coût de la création. */
   discount: Material[] = [];
-  /** Rangée : cartes de la même couleur en plus dans la rivière (+1 à l'action par carte). */
-  rowBoost = 0;
   /** Effrayer épuise l'équipe (règle) ; `false` : variante d'étude, l'équipe a seulement servi pour le tour. */
   exhaustOnScare = true;
   /** Les monstres qui ont servi ce tour (activés, ou partis effrayer) : chacun ne sert qu'une fois par tour. */
@@ -213,15 +189,12 @@ export class Game {
   monstersOf(i: number): Card[] {
     return this.players[i].tableau.map((m) => m.card);
   }
-  collectionOf(i: number): number {
-    return collectionScore(this.monstersOf(i));
-  }
   /** Points imprimés sur les monstres créés. */
   monsterPointsOf(i: number): number {
     return this.monstersOf(i).reduce((s, c) => s + c.points, 0);
   }
   scoreOf(i: number): number {
-    return this.childScoreOf(i) + this.monsterPointsOf(i) + this.collectionOf(i);
+    return this.childScoreOf(i) + this.monsterPointsOf(i);
   }
   /** Ce joueur déclenche la fin : 10 monstres dans son équipe, ou un enfant de chaque ville. Sinon null. */
   collectionEnd(i: number): string | null {
@@ -271,11 +244,7 @@ export class Game {
   stepEffects(): Effect[] {
     if (!this.action) return [];
     const row: Effect[] =
-      this.action === 'creer'
-        ? this.discount.map((material) => ({ kind: 'gain', material }))
-        : this.action === 'envoyer' && this.rowBoost
-          ? [{ kind: 'envoyer', fear: this.rowBoost }]
-          : [];
+      this.action === 'creer' ? this.discount.map((material) => ({ kind: 'gain', material })) : [];
     return [...(this.boost ? [this.boost.card.effect] : []), ...row, ...this.passives(this.action)];
   }
 
@@ -391,11 +360,8 @@ export class Game {
   }
 
   private startQueue() {
-    // Une phase par couleur présente, dans l'ordre fixe ; plusieurs cartes d'une couleur renforcent l'action.
-    this.steps = PHASES.flatMap((family) => {
-      const ids = this.river.filter((c) => c.family === family).map((c) => c.id);
-      return ids.length ? [{ cardId: ids[0], cardIds: ids, family, action: FAMILY_ACTION[family] }] : [];
-    });
+    // Une action par carte, dans l'ordre de la ligne (de gauche à droite).
+    this.steps = this.river.map((c) => ({ cardId: c.id, family: c.family, action: FAMILY_ACTION[c.family], gift: c.back[0] }));
     this.step = 0;
     this.startStep();
   }
@@ -405,12 +371,10 @@ export class Game {
     this.todo = [];
     this.boost = null;
     this.discount = [];
-    this.rowBoost = 0;
     if (this.step < this.steps.length) {
       const s = this.steps[this.step];
       this.action = s.action;
-      this.rowBoost = s.cardIds.length - 1;
-      this.todo = this.baseAction(s.action, this.river.filter((c) => s.cardIds.includes(c.id)));
+      this.todo = this.baseAction(s);
       return this.next();
     }
     this.action = null;
@@ -419,14 +383,12 @@ export class Game {
   }
 
   /** L'action de base d'une carte de la rangée, avec les passifs du joueur. */
-  private baseAction(action: ActionId, cards: Card[]): Pending[] {
+  private baseAction({ action, gift }: Step): Pending[] {
     const effects = this.passives(action);
-    const more = Math.max(0, cards.length - 1);
-    const plus = more ? ` (+${more}, ${cards.length} cartes de cette couleur)` : '';
     switch (action) {
       case 'piocher': {
         // Regarde 2, garde 1 (un passif Charognard en ajoute une à regarder et à garder).
-        let extra = more;
+        let extra = 0;
         const needs: Material[] = [];
         for (const e of effects)
           if (e.kind === 'piocher') {
@@ -437,26 +399,26 @@ export class Game {
         const look = this.drawMany(BASE.drawLook + extra);
         if (look.length) {
           const keep = Math.min(BASE.drawKeep + extra, look.length);
-          this.say(`Rangée · Pioche${plus} : regarde ${look.length} carte(s), en garde ${keep}.`);
+          this.say(`Rangée · Pioche : regarde ${look.length} carte(s), en garde ${keep}.`);
           out.push({ type: 'regard', cards: look, keep });
         }
         if (needs.length) out.push({ type: 'piocher', left: 0, needs });
         return out;
       }
       case 'creer':
-        // Le morceau qu'offre chaque carte Golem de la rivière paie un emplacement du coût.
-        this.discount = cards.map((c) => c.back[0]);
-        this.say(`Rangée · Créer, avec ${this.discount.map((m) => MAT_NAME[m]).join(', ')} offert(s).`);
+        // Le morceau de la carte Golem de la rivière paie un emplacement du coût.
+        this.discount = [gift];
+        this.say(`Rangée · Créer, avec ${MAT_NAME[gift]} offert.`);
         return [{ type: 'creer' }];
       case 'envoyer':
-        this.say(`Rangée · Effrayer${more ? ` : +${more} Frayeur` : ''}.`);
+        this.say('Rangée · Effrayer.');
         return [{ type: 'envoyer' }];
       case 'repos': {
-        // Pioche N, ou redresse N monstres (N = cartes violettes), + les Dormeurs passifs.
-        const slots: (Family | null)[] = Array.from({ length: cards.length }, () => null);
+        // Pioche 1, ou redresse 1 monstre (+ les Dormeurs passifs).
+        const slots: (Family | null)[] = [null];
         for (const e of effects) if (e.kind === 'reactive') slots.push(e.family ?? null);
-        this.say(`Rangée · Repos : pioche ${BASE.restDraw + more}, ou redresse ${slots.length} monstre(s) incliné(s) face visible.`);
-        return [{ type: 'reactive', slots: sortSlots(slots), orDraw: BASE.restDraw + more }];
+        this.say(`Rangée · Repos : pioche ${BASE.restDraw}, ou redresse ${slots.length} monstre(s) incliné(s) face visible.`);
+        return [{ type: 'reactive', slots: sortSlots(slots), orDraw: BASE.restDraw }];
       }
     }
   }
@@ -755,7 +717,6 @@ export class Game {
     this.action = null;
     this.boost = null;
     this.discount = [];
-    this.rowBoost = 0;
     this.usedThisTurn = [];
     this.cursor = 0;
     this.todo = [];

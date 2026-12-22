@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { botTurn } from './bot.ts';
 import { apply, type Command } from './commands.ts';
 import { buildChildren, buildDeck, fearOf } from './cards.ts';
-import { BASE, Game, SETUP, collectionScore } from './game.ts';
+import { BASE, Game, SETUP } from './game.ts';
 import { findPayment, rulesFrom } from './payment.ts';
 import { FAMILIES, FAMILY_ACTION, effectAction, type Card, type Child, type Effect, type Material, CHILD_KINDS } from './types.ts';
 
@@ -265,15 +265,13 @@ describe('partie', () => {
     g.endTurn();
   };
 
-  it('on pose à droite ; la rangée suit l’ordre des couleurs ● ■ ▲ ✚ ; en fin de tour la plus à gauche va au cimetière', () => {
+  it('on pose à droite ; la rangée se joue de gauche à droite ; en fin de tour la plus à gauche va au cimetière', () => {
     const [x, y, z] = [card('carre'), card('croix'), card('triangle')];
     const played = card('rond');
     const g = setup({ river: [x, y, z], hand: [played] });
     g.graveyard = [];
     g.play(played.id);
-    expect(g.steps.map((s) => s.action)).toEqual(['piocher', 'creer', 'envoyer', 'repos']);
-    // ● d'abord : regarde 2, garde 1.
-    expect(g.pending?.type).toBe('regard');
+    expect(g.steps.map((s) => s.action)).toEqual(['creer', 'repos', 'envoyer', 'piocher']);
     while (g.pending?.type !== 'fin') adv(g);
     expect(g.river.map((c) => c.id)).toEqual([y.id, z.id, played.id]);
     expect(g.graveyard[g.graveyard.length - 1].id).toBe(x.id);
@@ -464,26 +462,37 @@ describe('partie', () => {
     expect(g.discount).toEqual([]);
   });
 
-  it('plusieurs cartes d’une couleur : une seule action, +1 par carte en plus (▲ : +1 Frayeur ; ■ : chaque morceau offert)', () => {
-    const a = card('carre', undefined, { fear: 1 });
-    const child: Child = { id: 703, name: 'k', kind: 'quebec', fear: 3, points: 1 };
+  it('la rangée se joue carte par carte, de gauche à droite, sans renfort : deux ▲ = deux Effrayer', () => {
+    const [a, b] = [card('carre', undefined, { fear: 1 }), card('carre', undefined, { fear: 1 })];
+    const kid = (id: number): Child => ({ id, name: 'k', kind: 'quebec', fear: 1, points: 1 });
     const played = card('triangle', undefined, { back: ['pied'] });
-    const g = setup({ river: [card('triangle'), card('rond'), card('triangle', undefined, { back: ['main'] })], hand: [played], tableau: [a], kids: [child] });
+    const river = [card('triangle'), card('rond'), card('carre', undefined, { back: ['main'] })];
+    const g = setup({ river, hand: [played], tableau: [a, b], kids: [kid(703), kid(704)] });
     g.graveyard = [];
     g.play(played.id);
-    expect(g.steps.map((s) => [s.action, s.cardIds.length])).toEqual([
-      ['piocher', 1],
-      ['envoyer', 3],
-    ]);
+    expect(g.steps.map((s) => s.cardId)).toEqual([...river, played].map((c) => c.id));
+    expect(g.steps.map((s) => s.action)).toEqual(['envoyer', 'piocher', 'creer', 'envoyer']);
+    expect(g.teamFear([a.id])).toBe(1);
+    g.send(703, [a.id]);
     while (g.pending?.type !== 'envoyer') adv(g);
-    // 1 + 2 cartes orange en plus = 3.
-    expect(g.teamFear([a.id])).toBe(3);
+    g.send(704, [b.id]);
+    expect(g.me.children).toHaveLength(2);
+  });
+
+  it('✚ avant ▲ dans la ligne : on redresse un monstre, puis on effraie avec lui', () => {
+    const a = card('carre', undefined, { fear: 1 });
+    const child: Child = { id: 705, name: 'k', kind: 'quebec', fear: 1, points: 1 };
+    const played = card('triangle');
+    const g = setup({ river: [card('rond'), card('carre'), card('croix')], hand: [played], tableau: [a], kids: [child] });
+    g.tableau[0].exhausted = true;
+    g.pending = { type: 'jouer' };
+    g.play(played.id);
+    const at = () => (g.pending as { type: string } | null)?.type;
+    while (at() !== 'reactive') adv(g);
+    g.reactivate(a.id);
+    while (at() !== 'envoyer') adv(g);
     g.send(child.id, [a.id]);
     expect(g.me.children).toHaveLength(1);
-    const two = setup({ river: [card('carre', undefined, { back: ['tete'] }), card('rond'), card('triangle')], hand: [card('carre', undefined, { back: ['main'] })] });
-    two.play(two.hand[0].id);
-    while (two.pending?.type !== 'creer' && two.pending?.type !== 'monstre' && two.pending?.type !== 'fin') adv(two);
-    expect(two.steps.find((s) => s.action === 'creer')!.cardIds).toHaveLength(2);
   });
 
   it('rangée ✚ : pioche 1 ou réactive 1, au choix', () => {
@@ -607,17 +616,6 @@ describe('partie', () => {
     g.play(played.id);
     while (g.pending?.type !== 'fin') adv(g);
     expect(g.log.some((l) => l.includes(`Active ${plain.name}`))).toBe(false);
-  });
-
-
-  it('collection de monstres façon Wild Space : même famille dès le 3e, séries complètes cumulables', () => {
-    const fam = (f: string, n: number) => deck.filter((c) => c.family === f).slice(0, n);
-    expect(collectionScore(fam('rond', 2))).toBe(0);
-    expect(collectionScore(fam('rond', 4))).toBe(2);
-    const set = (k: number) => ['rond', 'triangle', 'carre', 'croix'].flatMap((f) => fam(f, k));
-    expect(collectionScore(set(1))).toBe(3);
-    expect(collectionScore(set(2))).toBe(6);
-    expect(collectionScore(set(3))).toBe(9 + 4);
   });
 
   it('fin : 10 monstres dans son équipe ; 3 enfants d’une ville ne suffisent plus ; on finit la manche', () => {

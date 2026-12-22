@@ -1,6 +1,6 @@
-import { collectionScore, phobiaMet, type Game } from './game.ts';
+import { phobiaMet, type Game } from './game.ts';
 import { findPayment, rulesFrom, type Payment } from './payment.ts';
-import { FAMILIES, type ActionId, type Card, type Child, type Effect, type Family, type Material, type Monster } from './types.ts';
+import { FAMILY_ACTION, type ActionId, type Card, type Child, type Effect, type Family, type Material, type Monster } from './types.ts';
 
 /**
  * Personas de bot, pour simuler des stratégies :
@@ -58,12 +58,10 @@ function powerValue(card: Card): number {
 function cardValue(game: Game, card: Card, persona: Persona): number {
   const n = card.cost.length;
   const crowd = Math.max(0, game.tableau.length - 7) * 0.8;
-  const mine = game.monstersOf(game.current);
-  const collection = collectionScore([...mine, card]) - collectionScore(mine);
   // Un monstre de la famille dont un enfant de la rivière a peur, quand on n'en a pas.
   const have = new Set(game.tableau.map((m) => m.card.family));
   const phobia = game.kidRiver.some((k) => k.phobia === card.family && !have.has(card.family)) ? 2 : 0;
-  const base = card.fear * 2 + collection * 1.5 + powerValue(card) + phobia - crowd;
+  const base = card.fear * 2 + powerValue(card) + phobia - crowd;
   switch (persona) {
     case 'glouton':
       return base * (3 / (n + 1)) + card.fear;
@@ -191,25 +189,23 @@ function actionValue(game: Game, persona: Persona, action: ActionId): number {
   }
 }
 
-/** Ce que rapporterait la phase d'une couleur, avec ces cartes de la rivière (+1 par carte en plus). */
-function phaseValue(game: Game, persona: Persona, family: Family, cards: Card[], value: Record<ActionId, number>): number {
-  const more = cards.length - 1;
-  switch (family) {
-    case 'carre': {
-      const gains: Effect[] = cards.map((c) => ({ kind: 'gain', material: c.back[0] }));
-      const row = bestBuild(game, persona, [...game.passives('creer'), ...gains]);
-      return row && row.score > 0 ? row.score * 0.6 + 1 : 0;
+/**
+ * Ce que rapporterait la rangée : une action par carte, de gauche à droite.
+ * Répéter une action rapporte moins ; redresser avant d'effrayer rapporte plus.
+ */
+function rowValue(game: Game, persona: Persona, cards: Card[], value: Record<ActionId, number>): number {
+  const seen: Partial<Record<Family, number>> = {};
+  const tired = game.tableau.some((m) => m.exhausted && !m.hidden);
+  return cards.reduce((sum, c, i) => {
+    const again = 0.6 ** (seen[c.family] ?? 0);
+    seen[c.family] = (seen[c.family] ?? 0) + 1;
+    if (c.family === 'carre') {
+      const row = bestBuild(game, persona, [...game.passives('creer'), { kind: 'gain', material: c.back[0] }]);
+      return sum + (row && row.score > 0 ? (row.score * 0.6 + 1) * again : 0);
     }
-    case 'triangle': {
-      if (!more) return value.envoyer;
-      const m = bestMission(game, persona, [...game.passives('envoyer'), { kind: 'envoyer', fear: more }]);
-      return m ? Math.max(0, m.score) : 0;
-    }
-    case 'rond':
-      return value.piocher * (1 + 0.7 * more);
-    case 'croix':
-      return value.repos * (1 + 0.6 * more);
-  }
+    const thenScare = c.family === 'croix' && tired && cards.slice(i + 1).some((x) => x.family === 'triangle') ? 1.5 : 0;
+    return sum + value[FAMILY_ACTION[c.family]] * again + thenScare;
+  }, 0);
 }
 
 // ------------------------------------------------------------------ choix par étape
@@ -223,17 +219,10 @@ function choosePlay(game: Game, persona: Persona) {
     envoyer: actionValue(game, persona, 'envoyer'),
     repos: actionValue(game, persona, 'repos'),
   };
-  // Une action déjà faite dans la rangée rapporte moins la 2e fois.
-  // Une phase par couleur présente, renforcée par les cartes en plus.
-  const queueValue = (cards: Card[]) =>
-    FAMILIES.reduce((s, f) => {
-      const of = cards.filter((c) => c.family === f);
-      return of.length ? s + phaseValue(game, persona, f, of, value) : s;
-    }, 0);
   const need = neededMaterials(game, persona);
   let best: { id: number; score: number } | null = null;
   for (const c of game.hand) {
-    const score = queueValue([...game.river, c]) - keepValue(game, c, persona, need) * 0.8;
+    const score = rowValue(game, persona, [...game.river, c], value) - keepValue(game, c, persona, need) * 0.8;
     if (!best || score > best.score) best = { id: c.id, score };
   }
   game.play(best!.id);

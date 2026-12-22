@@ -41,7 +41,7 @@ function coreText(e: Effect): string {
     case 'aucun':
       return 'Sans effet : un monstre costaud, +1 Frayeur (déjà compté dans le losange)';
     case 'reactive':
-      return `Repos : réactive un monstre de plus${e.family ? ` : un ${FAM_GLYPH[e.family]} ${FAM_LABEL[e.family]}` : ', au choix'}`;
+      return `Repos : redresse un monstre incliné${e.family ? ` : un ${FAM_GLYPH[e.family]} ${FAM_LABEL[e.family]}` : ', au choix'}`;
     case 'rest':
       if (e.plus) return `Repos : +1 carte visible qui donne : ${MAT_LABEL[e.plus]}`;
       return `Repos : +${cartes(e.draw)}`;
@@ -56,7 +56,7 @@ export function bonusText(b: ChildBonus): string {
     case 'regard':
       return `Regarde ${b.look}, garde ${b.keep}`;
     case 'reactive':
-      return 'Réactive 1 monstre';
+      return 'Redresse 1 monstre';
     case 'creer':
       return 'Crée 1 monstre';
   }

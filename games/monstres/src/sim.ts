@@ -14,7 +14,6 @@ interface Stats {
   cost: number[];
   kids: number[];
   kidPts: number[];
-  coll: number[];
   /** Choix de tour : poser une carte dans la rivière, ou passer (main vide). */
   turns: { play: number; rest: number };
 }
@@ -26,7 +25,6 @@ const newStats = (): Stats => ({
   cost: [],
   kids: [],
   kidPts: [],
-  coll: [],
   turns: { play: 0, rest: 0 },
 });
 /** Choix de tour de chaque joueur, partie par partie. */
@@ -58,7 +56,6 @@ function record(s: Stats, g: Game, i: number, won: boolean) {
   if (made.length) s.cost.push(made.reduce((a, c) => a + c.cost.length, 0) / made.length);
   s.kids.push(p.children.length);
   s.kidPts.push(g.childScoreOf(i));
-  s.coll.push(g.collectionOf(i));
   const t = choices.get(g)![i];
   s.turns.play += t.play;
   s.turns.rest += t.rest;
@@ -73,13 +70,13 @@ function pct(t: Stats['turns'], k: keyof Stats['turns']): string {
 function table(title: string, rows: [string, Stats][], withWins: boolean) {
   console.log(`\n${title}`);
   console.log(
-    `  ${'persona'.padEnd(22)}${withWins ? 'victoires  ' : ''}score  monstres (coût moy)  enfants (pts)  collec  main vide`,
+    `  ${'persona'.padEnd(22)}${withWins ? 'victoires  ' : ''}score  monstres (coût moy)  enfants (pts)  main vide`,
   );
   for (const [name, s] of rows) {
     console.log(
       `  ${name.padEnd(22)}${withWins ? `${((s.wins / s.games) * 100).toFixed(0).padStart(4)} %     ` : ''}` +
         `${avg(s.score).padStart(5)}  ${avg(s.monsters).padStart(4)} (${avg(s.cost)})       ` +
-        `${avg(s.kids).padStart(5)} (${avg(s.kidPts)})   ${avg(s.coll).padStart(4)}   ${pct(s.turns, 'rest')}`,
+        `${avg(s.kids).padStart(5)} (${avg(s.kidPts)})   ${pct(s.turns, 'rest')}`,
     );
   }
 }

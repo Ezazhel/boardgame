@@ -383,7 +383,6 @@ body.regles #app { display: block; max-width: none; padding: 0; min-height: 0; c
 .regles table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
 .regles td, .regles th { text-align: left; vertical-align: middle; padding: 5px 6px; border-bottom: 1px solid #e4dccd; }
 .regles th { font-size: 9pt; color: var(--muted-ink); font-weight: 600; }
-.regles .actions td:first-child { white-space: nowrap; width: 1%; }
 .regles .ix { font-size: 9.5pt; }
 .regles .ix td { padding: 2px 6px; }
 .regles .ix tr { break-inside: avoid; }
@@ -391,20 +390,23 @@ body.regles #app { display: block; max-width: none; padding: 0; min-height: 0; c
 .regles .mc.mc-strip { height: auto; padding: 0.3em; border-radius: 1em; box-shadow: none; }
 .regles .credits { margin-top: 12px; font-size: 8.5pt; }
 
-/* ---------------------------------------------------------------- encart des phases (en bas à droite) */
-.phases-box {
-  position: fixed; right: 1em; bottom: 1em; z-index: 20; width: 19em; padding: 0.7em 0.9em; border-radius: 0.8em;
-  background: var(--paper); color: var(--ink); box-shadow: 0 0.4em 1.2em rgba(0, 0, 0, 0.35); font-size: 0.85rem;
-}
-.phases-box ol { list-style: none; margin: 0.3em 0; padding: 0; display: grid; gap: 0.25em; }
-.phases-box li { display: flex; align-items: center; gap: 0.45em; padding: 0.2em 0.35em; border-radius: 0.4em; }
-.phases-box li .n { font-weight: 700; width: 1em; text-align: center; opacity: 0.6; }
-.phases-box li .fam-ico svg { width: 1.3em; height: 1.3em; }
-.phases-box li.now { background: #f3c64a55; font-weight: 600; }
-.phases-box li.off { opacity: 0.4; }
-.phases-box li.done { opacity: 0.55; text-decoration: line-through; }
-.phases-box li.now { outline: 2px solid #d9a21b; }
-.phases-box .boost { color: #b5462b; }
-.phases-box p { margin: 0; font-size: 0.85em; color: #6b5d52; }
-.phases-box .label { color: var(--ink); opacity: 1; }
-.phases-box .label small { color: #6b5d52; }
+
+.regles .page > h2 { margin-top: 16px; }
+.regles .num { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 17px; height: 17px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 8.5pt; font-weight: 700; line-height: 1; }
+.regles .marked { position: relative; justify-self: start; margin: 8px 12px; }
+.regles .num.at { position: absolute; translate: -50% -50%; z-index: 3; border: 1.5px solid #fff; width: 20px; height: 20px; }
+.regles .legend { list-style: none; padding: 0; }
+.regles .legend li { display: flex; gap: 8px; margin: 6px 0; }
+.regles .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.regles .act { border: 1.5px solid var(--fam); border-radius: 8px; padding: 7px 12px; break-inside: avoid; }
+.regles .act h3 { margin: 0 0 2px; }
+.regles .act ol { margin: 0; }
+.regles .act.fam-rond { --fam: var(--rond); } .regles .act.fam-triangle { --fam: var(--triangle); }
+.regles .act.fam-carre { --fam: var(--carre); } .regles .act.fam-croix { --fam: var(--croix); }
+.regles .tip, .regles .center { text-align: center; margin: 10px 0 0; }
+.regles .tired3 { display: flex; justify-content: center; align-items: center; gap: 18px; margin: 12px 0 4px; }
+.regles .tired3 > div { display: flex; flex-direction: column; align-items: center; text-align: center; width: 150px; min-height: 142px; }
+.regles .tired3 > i { font-style: normal; font-size: 20pt; color: var(--muted-ink); }
+.regles .mini { width: 50px; height: 70px; border: 1.5px solid var(--ink); border-radius: 6px; margin-bottom: 12px; padding: 5px; box-sizing: border-box; background: #fff; font-size: 13pt; }
+.regles .mini.tilt { rotate: 14deg; }
+.regles .mini.back { background: repeating-linear-gradient(45deg, #5d5148 0 5px, #85776b 5px 10px); }

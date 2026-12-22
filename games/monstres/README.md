@@ -32,7 +32,7 @@ Cette carte ne peut être ni convertie, ni remplacée par 2 cartes quelconques.
 Mise en place : 80 cartes (20 par famille) en une pioche, **rivière de 3 monstres**, **6 cartes en main**, aucun monstre devant soi, cimetière vide.
 36 enfants en une pile, **rivière de 4 enfants**.
 
-Chaque monstre a une **Frayeur** (losange noir) : 1 (coût 1-2), 2 (coût 3), 3 (coût 4). Les monstres ne rapportent plus de points.
+Chaque monstre a une **Frayeur** (losange noir) : 1 (coût 1-2), 2 (coût 3), 3 (coût 4).
 Répartition par famille : 6 cartes à 1, 7 à 2, 4 à 3, 3 à 4 — les chères sont rares et fortes.
 Chaque enfant a une Frayeur à atteindre (1 à 4 : au-delà, plutôt que plus de Frayeur, l'enfant à 4 demande toujours une **famille dont il a peur**, l'équipe doit en compter un ; les autres en demandent parfois une),
 parfois un **bonus immédiat ⚡** quand on l'effraie (pioche, regarde/garde, réactive un monstre, crée un monstre ; il passe avant
@@ -43,7 +43,7 @@ Courbe lissée autour de 2-3 : Frayeur à atteindre 1 / 2 / 3 / 4 = 4 / 12 / 12 
 **Tour de jeu** (façon Impulse) : la rivière de monstres est une **file d'actions commune**. Chaque carte donne l'action de sa famille.
 
 1. **Pose une carte** de ta main **à droite** de la rivière (elle a alors 4 cartes). Main vide : on passe à la fin du tour. (Il n'y a plus d'action secondaire : ni repos simple, ni Effrayer sans poser.)
-2. **La rangée**, façon Race for the Galaxy (sans le simultané) : une action par **couleur** présente dans la rivière, **dans l'ordre fixe** ● Pioche, ■ Créer, ▲ Effrayer, ✚ Repos, quel que soit l'ordre des cartes (avec tes passifs ∞). Plusieurs cartes d'une même couleur : l'action se fait **une fois**, avec **+1 par carte en plus** (● regarde 1 et garde 1 de plus ; ■ le morceau de chaque carte bleue est offert ; ▲ +1 Frayeur ; ✚ 1 pioche ou 1 redressement de plus). Ex. rivière ■ ● ● : ● Pioche renforcée, puis ■ Créer.
+2. **La rangée** : l'action de **chaque carte**, **de gauche à droite** (avec tes passifs ∞). Pas de phases ni de renfort : deux cartes d'une couleur = l'action deux fois. Un ✚ placé avant un ▲ permet de redresser un monstre, puis d'effrayer avec lui.
 3. **Tes monstres**, posés en ligne dans l'ordre où tu les as créés : de gauche à droite, active chacun (l'action de sa famille avec son effet) ou passe, quelle que soit la rangée. Chaque monstre ne sert **qu'une fois par tour** : activé, ou dans une équipe qui effraie. Activer n'épuise pas ; seuls les monstres qui **effraient** sont épuisés, **pour un tour** : on les incline et on les retourne **face cachée**. Au début de ton tour suivant, ils se retournent face visible, toujours inclinés ; au début du tour d'après, ils se redressent. On voit ainsi ceux épuisés ce tour (face cachée) et ceux du tour d'avant (inclinés). Le ✚ de la rangée, un Dormeur ou un bonus d'enfant redresse un monstre incliné **face visible** (jamais face cachée).
 4. **Fin du tour** : la carte **la plus à gauche** de la rivière va au cimetière (elle revient à 3, et tourne comme un tapis roulant). Puis le joueur **pioche 2 cartes**. S'il en manque (prises par des effets), on complète par la droite depuis la pioche. Si les 3 cartes sont toutes de la même famille, ou donnent toutes le même morceau, elles partent toutes au cimetière et on en retourne 3 nouvelles.
 5. Redescends à **10 cartes** en main, puis **Fin de tour** : le joueur suivant reçoit « À vous ! ».
@@ -66,9 +66,7 @@ Le **bonus ⚡** d'un enfant se fait tout de suite, avant la suite (et avant tes
 - Coût faible, effet faible : précis à 1-2, plus large à 3-4. **Un effet ne pioche jamais plus d'une carte** (on pioche plus en ayant plusieurs monstres).
 - **Fin** quand un joueur a **10 monstres** dans son équipe, ou **un enfant de chaque ville** (🗼 🏯 🌴 🍁), ou que la pile d'enfants est vide. On finit la manche (le tour de table).
   On finit alors le tour de table : chaque joueur après celui qui a déclenché la fin joue encore une fois (personne ne rejoue si c'est le dernier joueur).
-- **Collection de monstres** créés : dans une même famille, le 3e monstre et chacun des suivants
-  rapportent **+1** ; chaque **série complète** (● ▲ ■ ✚) rapporte **+3**, et elles se cumulent.
-- **Score** = enfants effrayés + **points des monstres** créés (hexagone doré sous la Frayeur, façon Race for the Galaxy) + collection de monstres.
+- **Score** = enfants effrayés + **points des monstres** créés (hexagone doré à droite du nom). Pas de bonus de collection.
 - **Points des monstres** (barème, calculé dans `pointsOf`, `src/engine/cards.ts`) :
   - **+1 par morceau** du coût ;
   - **−1** s'il a un **passif ∞** ;
