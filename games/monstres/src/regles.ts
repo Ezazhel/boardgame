@@ -35,7 +35,7 @@ const TEMPLATES: Record<string, string> = {
   's': 'À chaque Créer : 1 carte qui donne ce morceau paie n’importe quel morceau. Une fois par création.',
   'each': 'Tes monstres de cette famille ont +1 Frayeur quand ils effraient, même sans la Goule.',
   'bd': 'Après chaque création, pioche 1 carte.',
-  'aucun': 'Pas d’effet, mais +1 Frayeur (déjà comptée dans le losange).',
+  'aucun': 'Pas d’effet, mais +1 point (déjà compté dans l’hexagone).',
 };
 function template(c: Card): string {
   const e = c.effect;
@@ -101,7 +101,7 @@ const passiveTables = table(
   'Rien à activer : ils servent tout seuls, à chaque fois.',
   rowsOf(passives),
 );
-const plainTable = `<h3>Sans effet</h3><p>Bas de carte vide : rien à activer, mais +1 Frayeur, déjà comptée dans le losange.</p>`;
+const plainTable = `<h3>Sans effet</h3><p>Bas de carte vide : rien à activer, mais +1 point, déjà compté dans l’hexagone.</p>`;
 
 const bonuses = new Map<string, number>();
 for (const k of kids) if (k.bonus) bonuses.set(bonusText(k.bonus), 0);
@@ -169,36 +169,36 @@ document.getElementById('app')!.innerHTML = `
 <section class="page">
   <h2>Ton tour</h2>
   <ol class="steps">
+    <li><b>Récupération</b> :
+      <ul><li>redresse tes monstres inclinés ;</li><li>puis retourne face visible ceux qui sont face cachée : ils restent <b>inclinés</b>.</li></ul></li>
     <li><b>Pose une carte</b> de ta main à droite de la rivière.</li>
     <li><b>Active la rivière</b> : fais l’action de chaque carte, <b>de gauche à droite</b>.</li>
     <li><b>Active tes monstres</b>, de gauche à droite. Chacun sert <b>une fois par tour</b> : pour son effet, ou pour effrayer.</li>
     <li><b>Fin de tour</b> : défausse la carte la plus à gauche de la rivière, puis <b>pioche ${BASE.endDraw} cartes</b>.</li>
   </ol>
-  <p class="note">Main vide : passe à l’étape 4. · ${BASE.handLimit} cartes en main au maximum. · La rivière revient toujours à ${BASE.river} cartes ;
+  <p class="note">Main vide : passe de l’étape 1 à l’étape 5. · ${BASE.handLimit} cartes en main au maximum. · La rivière revient toujours à ${BASE.river} cartes ;
     si elles sont toutes de la même famille ou donnent toutes le même morceau, remplace-les.</p>
 
   <h2>Les actions de la rivière</h2>
   <div class="acts">
     ${action('rond', 'Pioche', [`Regarde <b>${BASE.drawLook} cartes</b> de la pioche.`, `Garde-en <b>${BASE.drawKeep}</b>, défausse l’autre.`])}
-    ${action('carre', 'Créer', ['Choisis un monstre de ta main.', 'Paie son coût en <b>sacrifiant</b> d’autres cartes de ta main. Le morceau de la carte bleue est <b>offert</b>.', 'Pose-le à droite de tes monstres.'])}
+    ${action('carre', 'Créer', ['Choisis un monstre de ta main.', '<b>Sacrifie</b> d’autres cartes de ta main pour payer son coût. Le morceau de la carte bleue est <b>offert</b> ; 2 cartes quelconques valent 1 morceau.', 'Pose-le à droite de tes monstres.'])}
     ${action('triangle', 'Effrayer', ['Choisis un enfant et un ou plusieurs monstres <b>prêts</b>.', 'Leur Frayeur totale doit atteindre la sienne, avec la famille dont il a peur.', 'Prends l’enfant. Tes monstres sont <b>épuisés</b>.'])}
     ${action('croix', 'Repos', [`Choisis : <b>pioche ${BASE.restDraw} carte</b>, ou <b>redresse 1 monstre</b> incliné.`])}
   </div>
-  <p class="tip"><b>Il te manque un morceau ?</b> 2 cartes quelconques en valent 1.</p>
 
   <h2>Épuisement</h2>
   <div class="tired3">
     <div><div class="mini back"></div><b>1. Il effraie</b><span>Retourne-le face cachée.</span></div>
     <i>→</i>
-    <div><div class="mini tilt">${f('triangle')}</div><b>2. Ton tour suivant</b><span>Face visible, incliné.<br>${f('croix')} peut le redresser.</span></div>
+    <div><div class="mini tilt">${f('triangle')}</div><b>2. Récupération</b><span>Face visible, incliné.<br>${f('croix')} peut le redresser.</span></div>
     <i>→</i>
-    <div><div class="mini">${f('triangle')}</div><b>3. Le tour d’après</b><span>Redresse-le : il est prêt.</span></div>
+    <div><div class="mini">${f('triangle')}</div><b>3. Récupération</b><span>Redresse-le : il est prêt.</span></div>
   </div>
   <p class="center">Face cachée ou incliné, un monstre <b>ne s’active pas et n’effraie pas</b>. Activer un effet n’épuise pas.</p>
 
   <h2>Fin de partie</h2>
-  <p>Finissez la manche dès qu’un joueur a <b>${SETUP.monstersToEnd} monstres</b> devant lui, ou <b>un enfant de chaque ville</b> (ou s’il n’y a plus d’enfants).</p>
-  <p><b>Score</b> = points de tes enfants + points de tes monstres.</p>
+  <p>Finissez la manche dès qu’un joueur a <b>${SETUP.monstersToEnd} monstres</b> devant lui, ou <b>un enfant de chaque ville</b> (ou s’il n’y a plus d’enfants).<br><b>Score</b> = points de tes enfants + points de tes monstres.</p>
 </section>
 
 <section class="page index">

@@ -14,7 +14,7 @@ const S = (from: Material | '*', to: Material | '*'): Effect => ({ kind: 'substi
 const G = (material: Material | '*'): Effect => ({ kind: 'gain', material, passive: true });
 /** Golem (passif) : après chaque création, pioche 1. */
 const B: Effect = { kind: 'buildDraw' };
-/** Sans effet : +1 Frayeur. */
+/** Sans effet (il rapporte +1 point). */
 const N: Effect = { kind: 'aucun' };
 const Z = (draw: number): Effect => ({ kind: 'rest', draw });
 /** Repos : 1 carte visible qui donne ce morceau. */
@@ -76,7 +76,7 @@ const ROND: Def[] = [
 
 /**
  * ▲ Triangle — Goules : Effrayer. Une Goule activée ajoute un symbole de famille à l'équipe, mais ne part pas.
- * Pas de bonus de Frayeur actif : les petites Goules sont des monstres sans effet (+1), les grandes améliorent une famille (passif ∞).
+ * Pas de bonus de Frayeur actif : certaines Goules sont sans effet, d'autres améliorent une famille (passif ∞).
  */
 const TRIANGLE: Def[] = [
   ['Goule Pâle', 'C', Y('carre')],
@@ -165,18 +165,28 @@ function backFor(index: number): Material[] {
   return [MATERIALS[index % 4]];
 }
 
-/** Frayeur d'un monstre : 1 pour un coût de 1-2, 2 pour 3, 3 pour 4 (un enfant à rendre compte dans le coût). */
-export const fearOf = (cost: CostSlot[]): number => (cost.length <= 2 ? 1 : cost.length - 1);
+/** Le coût demande-t-il un joker (?) ? Plus facile à payer : −1 Frayeur et −1 point. */
+const hasJoker = (cost: CostSlot[]): boolean => cost.includes('any');
+
+/**
+ * Frayeur d'un monstre selon la taille de son coût (la carte de famille à sacrifier compte) :
+ * 1 pour 1-2, 2 pour 3, 3 pour 4 ; −1 s'il demande un joker (minimum 1).
+ */
+export const fearOf = (c: Pick<Card, 'cost' | 'famCost'>): number => {
+  const size = c.cost.length + (c.famCost ? 1 : 0);
+  return Math.max(1, (size <= 2 ? 1 : size - 1) - (hasJoker(c.cost) ? 1 : 0));
+};
 
 /**
  * Points d'un monstre en fin de partie (hexagone) — barème :
  * - +1 par morceau du coût ;
  * - −1 s'il a un passif ∞ ;
  * - +1 s'il n'a pas d'effet ;
- * - +2 s'il demande une carte d'une famille précise.
+ * - +2 s'il demande une carte d'une famille précise ;
+ * - −1 s'il demande un joker (?).
  */
 export const pointsOf = (c: Pick<Card, 'cost' | 'effect' | 'famCost'>): number =>
-  c.cost.length - (c.effect.passive ? 1 : 0) + (c.effect.kind === 'aucun' ? 1 : 0) + (c.famCost ? 2 : 0);
+  c.cost.length - (c.effect.passive ? 1 : 0) + (c.effect.kind === 'aucun' ? 1 : 0) + (c.famCost ? 2 : 0) - (hasJoker(c.cost) ? 1 : 0);
 
 export function buildDeck(): Card[] {
   const cards: Card[] = [];
@@ -184,11 +194,9 @@ export function buildDeck(): Card[] {
     for (const [name, c, effect, fam] of defs) {
       const id = cards.length;
       const slots = cost(c);
-      const size = Array<CostSlot>(slots.length + (fam ? 1 : 0)).fill('any');
-      // Un monstre sans effet est costaud : +1 Frayeur.
-      const fear = fearOf(size) + (effect.kind === 'aucun' ? 1 : 0);
-      const card: Card = { id, name, family, cost: slots, fear, points: 0, effect, back: backFor(id) };
+      const card: Card = { id, name, family, cost: slots, fear: 0, points: 0, effect, back: backFor(id) };
       if (fam) card.famCost = fam;
+      card.fear = fearOf(card);
       card.points = pointsOf(card);
       cards.push(card);
     }
@@ -222,25 +230,23 @@ const BONUSES: ChildBonus[] = [
 ];
 
 /**
- * Les enfants pas sages. Points = Frayeur, +1 s'il a peur d'une famille (plus dur à monter),
+ * Les enfants pas sages. Chacun a peur d'une famille : l'équipe doit en compter un. Points = Frayeur +1,
  * −1 s'il donne un bonus immédiat (une 2e action dans le tour).
  */
 export function buildChildren(): Child[] {
-  let hardSeen = 0;
   return CHILD_FEARS.map((fear, id) => {
     // Une équipe ne revient pas : la Frayeur demandée est un cran sous la valeur imprimée, plafonnée à 4.
-    // Les enfants à 4 et plus demandent toujours une famille précise : c'est elle qui les rend durs.
-    const hard = fear - 1 >= CHILD_FEAR_CAP;
-    const phobia = hard ? FAMILIES[hardSeen++ % 4] : id % 2 === 1 ? FAMILIES[Math.floor(id / 2) % 4] : undefined;
+    // Chacun demande une famille : 9 enfants par famille, autant de chaque à chaque Frayeur.
+    const phobia = FAMILIES[id % 4];
     const bonus = id % 3 === 2 ? BONUSES[Math.floor(id / 3) % 4] : undefined;
     // Chaque groupe de 4 enfants a une ville de chaque : 9 par ville, Frayeurs bien réparties.
     const kind = CHILD_KINDS[(id + Math.floor(id / 4)) % 4];
     const need = Math.min(fear - 1, CHILD_FEAR_CAP);
-    // Les enfants à 4 valent beaucoup plus, pour attirer les joueurs : +2, ou +3 s'ils demandent une famille,
+    // Les enfants à 4 valent beaucoup plus, pour attirer les joueurs : +3,
     // plafonnés à 7 points (5 s'ils donnent un bonus immédiat).
-    const big = need >= CHILD_FEAR_CAP ? (phobia ? 3 : 2) : 0;
+    const big = need >= CHILD_FEAR_CAP ? 3 : 0;
     const cap = need >= CHILD_FEAR_CAP ? (bonus ? 5 : 7) : Infinity;
-    const points = Math.min(cap, Math.max(1, need + (phobia ? 1 : 0) - (bonus ? 1 : 0)) + big);
+    const points = Math.min(cap, Math.max(1, need + 1 - (bonus ? 1 : 0)) + big);
     return { id, name: CHILD_NAMES[id], kind, fear: need, phobia, bonus, points };
   });
 }

@@ -53,14 +53,14 @@ describe('deck', () => {
     for (const f of FAMILIES) expect(passive(f).filter((c) => c.cost.length === 2), f).toHaveLength(4);
   });
 
-  it('points des monstres : 1 par morceau, −1 passif, +1 sans effet, +2 famille précise ; ils comptent au score', () => {
+  it('points des monstres : 1 par morceau, −1 passif, +1 sans effet, +2 famille précise, −1 joker ; ils comptent au score', () => {
     const deck = buildDeck();
     const byName = (n: string) => deck.find((c) => c.name === n)!;
     expect(byName('Asticot').points).toBe(1);
     expect(byName('Boulon').points).toBe(0);
-    expect(byName('Roi des Rats').points).toBe(5);
-    expect(byName('Béhémoth').points).toBe(4);
-    expect(byName('Mille-Poches').points).toBe(5);
+    expect(byName('Roi des Rats').points).toBe(4);
+    expect(byName('Béhémoth').points).toBe(3);
+    expect(byName('Mille-Poches').points).toBe(4);
     for (const c of deck) expect(c.points, c.name).toBeGreaterThanOrEqual(0);
     const g = new Game(1, ['A']);
     const before = g.scoreOf(0);
@@ -68,12 +68,12 @@ describe('deck', () => {
     expect(g.scoreOf(0)).toBe(before + 3);
   });
 
-  it('sans effet : au moins un par famille à 2, 3 et 4, toujours +1 Frayeur ; aucun bonus de Frayeur actif', () => {
+  it('sans effet : au moins un par famille à 2, 3 et 4, sans Frayeur en plus ; aucun bonus de Frayeur actif', () => {
     const deck = buildDeck();
     for (const f of FAMILIES) {
       const plain = deck.filter((c) => c.family === f && c.effect.kind === 'aucun');
       for (const n of [2, 3, 4]) expect(plain.some((c) => c.cost.length === n), `${f} ${n}`).toBe(true);
-      for (const c of plain) expect(c.fear, c.name).toBe(fearOf(c.cost) + 1);
+      for (const c of plain) expect(c.fear, c.name).toBe(fearOf(c));
     }
     expect(deck.filter((c) => c.effect.kind === 'envoyer' && !c.effect.passive && c.effect.fear > 0)).toHaveLength(0);
   });
@@ -184,18 +184,21 @@ describe('enfants', () => {
     for (const k of kids) {
       expect(k.fear).toBeGreaterThanOrEqual(1);
       expect(k.fear).toBeLessThanOrEqual(4);
-      if (k.fear === 4) expect(k.phobia, k.name).toBeDefined(); // les enfants à 4 demandent une famille
+      expect(k.phobia, k.name).toBeDefined(); // chacun demande une famille
       if (k.fear === 4) expect(k.points, k.name).toBe(k.bonus ? 5 : 7);
-      else expect(k.points).toBe(Math.max(1, k.fear + (k.phobia ? 1 : 0) - (k.bonus ? 1 : 0)));
+      else expect(k.points).toBe(Math.max(1, k.fear + 1 - (k.bonus ? 1 : 0)));
     }
+    // 9 enfants par famille, autant de chaque à chaque Frayeur.
+    for (const f of FAMILIES)
+      expect([1, 2, 3, 4].map((n) => kids.filter((k) => k.phobia === f && k.fear === n).length)).toEqual([1, 3, 3, 2]);
     expect(kids.filter((k) => k.bonus)).toHaveLength(12);
     expect(new Set(kids.map((k) => k.bonus?.kind).filter(Boolean)).size).toBe(4);
   });
 
-  it('Frayeur des monstres : 1 (coût 1-2), 2 (coût 3), 3 (coût 4)', () => {
+  it('Frayeur des monstres : 1 (coût 1 à 3), 2 (coût 4, carte de famille comprise) — le joker coûte 1 Frayeur', () => {
     for (const c of deck) {
       const size = c.cost.length + (c.famCost ? 1 : 0);
-      expect(c.fear, c.name).toBe((size <= 2 ? 1 : size - 1) + (c.effect.kind === 'aucun' ? 1 : 0));
+      expect(c.fear, c.name).toBe(size === 4 ? 2 : 1);
     }
   });
 
@@ -204,7 +207,7 @@ describe('enfants', () => {
     for (const k of CHILD_KINDS) {
       const of = kids.filter((c) => c.kind === k);
       expect(of).toHaveLength(9);
-      expect(of.some((c) => c.phobia)).toBe(true);
+      expect(new Set(of.map((c) => c.phobia)).size).toBe(4);
       expect(of.reduce((s, c) => s + c.fear, 0) / 9).toBeGreaterThan(2.3);
     }
   });
@@ -609,7 +612,7 @@ describe('partie', () => {
     expect(g.graveyard.map((c) => c.id)).toEqual(expect.arrayContaining([pay.id, croix.id]));
   });
 
-  it('un monstre sans effet ne s’active pas ; il effraie avec +1', () => {
+  it('un monstre sans effet ne s’active pas', () => {
     const plain = card('rond', { kind: 'aucun' }, { fear: 2 });
     const played = card('rond');
     const g = setup({ river: [card('croix'), card('carre'), card('carre')], hand: [played], tableau: [plain] });

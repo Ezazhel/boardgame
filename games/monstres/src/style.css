@@ -391,7 +391,9 @@ body.regles #app { display: block; max-width: none; padding: 0; min-height: 0; c
 .regles .credits { margin-top: 12px; font-size: 8.5pt; }
 
 
-.regles .page > h2 { margin-top: 16px; }
+.regles .page > h2 { margin-top: 13px; }
+.regles .page > h2 + p { margin-top: 6px; }
+.regles .steps ul { margin: 0; } .regles .steps ul li { margin: 2px 0; }
 .regles .num { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 17px; height: 17px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 8.5pt; font-weight: 700; line-height: 1; }
 .regles .marked { position: relative; justify-self: start; margin: 8px 12px; }
 .regles .num.at { position: absolute; translate: -50% -50%; z-index: 3; border: 1.5px solid #fff; width: 20px; height: 20px; }
@@ -403,9 +405,9 @@ body.regles #app { display: block; max-width: none; padding: 0; min-height: 0; c
 .regles .act ol { margin: 0; }
 .regles .act.fam-rond { --fam: var(--rond); } .regles .act.fam-triangle { --fam: var(--triangle); }
 .regles .act.fam-carre { --fam: var(--carre); } .regles .act.fam-croix { --fam: var(--croix); }
-.regles .tip, .regles .center { text-align: center; margin: 10px 0 0; }
+.regles .center { text-align: center; margin: 10px 0 0; }
 .regles .tired3 { display: flex; justify-content: center; align-items: center; gap: 18px; margin: 12px 0 4px; }
-.regles .tired3 > div { display: flex; flex-direction: column; align-items: center; text-align: center; width: 150px; min-height: 142px; }
+.regles .tired3 > div { display: flex; flex-direction: column; align-items: center; text-align: center; width: 150px; min-height: 136px; }
 .regles .tired3 > i { font-style: normal; font-size: 20pt; color: var(--muted-ink); }
 .regles .mini { width: 50px; height: 70px; border: 1.5px solid var(--ink); border-radius: 6px; margin-bottom: 12px; padding: 5px; box-sizing: border-box; background: #fff; font-size: 13pt; }
 .regles .mini.tilt { rotate: 14deg; }

@@ -266,6 +266,7 @@ function endDialog(g: Game): string {
 const rules = () => `
 <p><b>But</b> : effrayer les enfants pas sages. Le plus de points l’emporte.</p>
 <ol>
+  <li><b>Récupération</b> (automatique) : tes monstres inclinés se redressent, puis ceux face cachée reviennent face visible, inclinés.</li>
   <li><b>Pose une carte</b> de ta main à droite de la rivière (main vide : passe).</li>
   <li><b>Active la rivière</b>, carte par carte, de gauche à droite :
     <ul>
@@ -277,7 +278,7 @@ const rules = () => `
   <li><b>Active tes monstres</b>, de gauche à droite. Chacun sert une fois par tour : pour son effet, ou pour effrayer. Les passifs ∞ servent tout seuls.</li>
   <li><b>Fin de tour</b> : la carte la plus à gauche de la rivière part au cimetière, puis pioche ${BASE.endDraw} cartes (${BASE.handLimit} en main au maximum).</li>
 </ol>
-<p><b>Épuisement</b> : un monstre qui effraie passe face cachée. À ton prochain tour, il revient face visible, incliné. Au tour d’après, il est redressé.</p>
+<p><b>Épuisement</b> : un monstre qui effraie passe face cachée. Il revient à la récupération suivante, incliné, et il est prêt à celle d’après. Face cachée ou incliné, il ne sert pas.</p>
 <p><b>Fin</b> : un joueur a <b>${SETUP.monstersToEnd} monstres</b>, ou <b>un enfant de chaque ville</b> (${CHILD_KINDS.map((k) => `${KIND_ICON[k]} ${KIND_NAME[k]}`).join(', ')}). On finit la manche. <b>Score</b> = points des enfants + points des monstres.</p>
 <p class="muted">Icônes des morceaux : game-icons.net (CC BY 3.0) — Delapouite, Lorc.</p>`;
 

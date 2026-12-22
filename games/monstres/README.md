@@ -32,21 +32,22 @@ Cette carte ne peut être ni convertie, ni remplacée par 2 cartes quelconques.
 Mise en place : 80 cartes (20 par famille) en une pioche, **rivière de 3 monstres**, **6 cartes en main**, aucun monstre devant soi, cimetière vide.
 36 enfants en une pile, **rivière de 4 enfants**.
 
-Chaque monstre a une **Frayeur** (losange noir) : 1 (coût 1-2), 2 (coût 3), 3 (coût 4).
+Chaque monstre a une **Frayeur** (losange noir) : 1 pour un coût de 1 à 3, 2 pour un coût de 4 (la carte de famille à sacrifier compte). C'est 1 / 1 / 2 / 3 selon la taille du coût, **−1 s'il demande un joker (?)**, et tous les coûts de 3 ou 4 en ont un.
 Répartition par famille : 6 cartes à 1, 7 à 2, 4 à 3, 3 à 4 — les chères sont rares et fortes.
-Chaque enfant a une Frayeur à atteindre (1 à 4 : au-delà, plutôt que plus de Frayeur, l'enfant à 4 demande toujours une **famille dont il a peur**, l'équipe doit en compter un ; les autres en demandent parfois une),
+Chaque enfant a une Frayeur à atteindre (1 à 4) et une **famille dont il a peur** : l'équipe doit en compter un. 9 enfants par famille, autant de chaque à chaque Frayeur,
 parfois un **bonus immédiat ⚡** quand on l'effraie (pioche, regarde/garde, réactive un monstre, crée un monstre ; il passe avant
-la suite de la rivière), et des points (sa Frayeur, +1 avec une peur, −1 avec un bonus ; un enfant à 4 vaut 7 points, 5 s'il donne un bonus immédiat).
+la suite de la rivière), et des points (sa Frayeur +1, −1 avec un bonus ; un enfant à 4 vaut 7 points, 5 s'il donne un bonus immédiat).
 Courbe lissée autour de 2-3 : Frayeur à atteindre 1 / 2 / 3 / 4 = 4 / 12 / 12 / 8 enfants. Les enfants viennent de **4 villes**, 9 par ville (1 / 3 / 3 / 2) :
 🗼 Paris, 🏯 Tokyo, 🌴 Rio, 🍁 Québec.
 
 **Tour de jeu** (façon Impulse) : la rivière de monstres est une **file d'actions commune**. Chaque carte donne l'action de sa famille.
 
-1. **Pose une carte** de ta main **à droite** de la rivière (elle a alors 4 cartes). Main vide : on passe à la fin du tour. (Il n'y a plus d'action secondaire : ni repos simple, ni Effrayer sans poser.)
-2. **La rangée** : l'action de **chaque carte**, **de gauche à droite** (avec tes passifs ∞). Pas de phases ni de renfort : deux cartes d'une couleur = l'action deux fois. Un ✚ placé avant un ▲ permet de redresser un monstre, puis d'effrayer avec lui.
-3. **Tes monstres**, posés en ligne dans l'ordre où tu les as créés : de gauche à droite, active chacun (l'action de sa famille avec son effet) ou passe, quelle que soit la rangée. Chaque monstre ne sert **qu'une fois par tour** : activé, ou dans une équipe qui effraie. Activer n'épuise pas ; seuls les monstres qui **effraient** sont épuisés, **pour un tour** : on les incline et on les retourne **face cachée**. Au début de ton tour suivant, ils se retournent face visible, toujours inclinés ; au début du tour d'après, ils se redressent. On voit ainsi ceux épuisés ce tour (face cachée) et ceux du tour d'avant (inclinés). Le ✚ de la rangée, un Dormeur ou un bonus d'enfant redresse un monstre incliné **face visible** (jamais face cachée).
-4. **Fin du tour** : la carte **la plus à gauche** de la rivière va au cimetière (elle revient à 3, et tourne comme un tapis roulant). Puis le joueur **pioche 2 cartes**. S'il en manque (prises par des effets), on complète par la droite depuis la pioche. Si les 3 cartes sont toutes de la même famille, ou donnent toutes le même morceau, elles partent toutes au cimetière et on en retourne 3 nouvelles.
-5. Redescends à **10 cartes** en main, puis **Fin de tour** : le joueur suivant reçoit « À vous ! ».
+1. **Récupération** : redresse tes monstres inclinés, puis retourne face visible ceux qui sont face cachée (ils restent inclinés).
+2. **Pose une carte** de ta main **à droite** de la rivière (elle a alors 4 cartes). Main vide : on passe à la fin du tour. (Il n'y a plus d'action secondaire : ni repos simple, ni Effrayer sans poser.)
+3. **La rangée** : l'action de **chaque carte**, **de gauche à droite** (avec tes passifs ∞). Pas de phases ni de renfort : deux cartes d'une couleur = l'action deux fois. Un ✚ placé avant un ▲ permet de redresser un monstre, puis d'effrayer avec lui.
+4. **Tes monstres**, posés en ligne dans l'ordre où tu les as créés : de gauche à droite, active chacun (l'action de sa famille avec son effet) ou passe, quelle que soit la rangée. Chaque monstre ne sert **qu'une fois par tour** : activé, ou dans une équipe qui effraie. Activer n'épuise pas ; seuls les monstres qui **effraient** sont épuisés, **pour un tour** : on les incline et on les retourne **face cachée**. Au début de ton tour suivant, ils se retournent face visible, toujours inclinés ; au début du tour d'après, ils se redressent. On voit ainsi ceux épuisés ce tour (face cachée) et ceux du tour d'avant (inclinés). Le ✚ de la rangée, un Dormeur ou un bonus d'enfant redresse un monstre incliné **face visible** (jamais face cachée).
+5. **Fin du tour** : la carte **la plus à gauche** de la rivière va au cimetière (elle revient à 3, et tourne comme un tapis roulant). Puis le joueur **pioche 2 cartes**. S'il en manque (prises par des effets), on complète par la droite depuis la pioche. Si les 3 cartes sont toutes de la même famille, ou donnent toutes le même morceau, elles partent toutes au cimetière et on en retourne 3 nouvelles.
+6. Redescends à **10 cartes** en main, puis **Fin de tour** : le joueur suivant reçoit « À vous ! ».
 
 Le **bonus ⚡** d'un enfant se fait tout de suite, avant la suite (et avant tes monstres).
 
@@ -54,7 +55,7 @@ Le **bonus ⚡** d'un enfant se fait tout de suite, avant la suite (et avant tes
 |---|---|---|---|
 | Pioche | ● Charognard | regarde 2 cartes de la pioche, garde 1 (l'autre au cimetière) ; un passif Charognard en fait regarder et garder 1 de plus | 1 carte, ou 1 carte visible (rivière, dessus du cimetière) qui donne un morceau précis  ; 3 Charognards ont un passif ∞ **gagner 1 morceau** (comme les Golems) |
 | Créer −1 | ■ Golem | un monstre de ta main, payé en sacrifiant d'autres cartes de ta main (2 cartes quelconques = 1 morceau manquant) ; le morceau du coin de la carte Golem de la rivière est **offert** | passif ∞ **gagner 1 morceau** à chaque création (précis à 1-2, au choix à 3-4 ; une réduction permanente, une fois par création) ; un morceau précis paie aussi un joker |
-| Effrayer | ▲ Goule | des monstres prêts effraient un enfant (Frayeur + famille dont il a peur) ; ils sont **épuisés** (ils ne restent pas sous l'enfant) | effraie encore, avec un symbole de famille en plus ; la Goule ne part pas. Pas de bonus de Frayeur actif : 4 petites Goules sans effet (+1), et 3 grandes au passif ∞ « tes monstres de cette famille ont +1 Frayeur » |
+| Effrayer | ▲ Goule | des monstres prêts effraient un enfant (Frayeur + famille dont il a peur) ; ils sont **épuisés** (ils ne restent pas sous l'enfant) | effraie encore, avec un symbole de famille en plus ; la Goule ne part pas. Pas de bonus de Frayeur actif : des Goules sans effet, et 7 au passif ∞ « tes monstres de cette famille ont +1 Frayeur » |
 | Pioche ou Repos | ✚ Dormeur | pioche 1, **ou** redresse 1 monstre incliné face visible | réactive un autre monstre (d'une famille, ou n'importe lequel), ou 1 carte |
 
 - **Actifs, passifs et sans effet** : la plupart des monstres ont un effet **actif** (on l'active, une fois par tour). Les autres ont un **passif ∞**, qui ne s'active pas :
@@ -62,7 +63,7 @@ Le **bonus ⚡** d'un enfant se fait tout de suite, avant la suite (et avant tes
   - 7 Goules : **tes monstres de cette famille ont +1 Frayeur** quand ils effraient (la Goule n'a pas besoin d'être dans l'équipe) ;
   - 2 Golems : **après chaque création, pioche 1 carte** ;
   - 14 « gagner 1 morceau » (Golems et 3 Charognards) : à **chaque Créer**, 1 morceau gratuit (une fois par création).
-- **Sans effet** : 21 monstres (au moins un par famille à 2, 3 et 4) n'ont pas d'effet mais sont **costauds : +1 Frayeur**. Ils ne s'activent pas, ils effraient.
+- **Sans effet** : 21 monstres (au moins un par famille à 2, 3 et 4) n'ont pas d'effet. Ils ne s'activent pas, mais rapportent **+1 point**.
 - Coût faible, effet faible : précis à 1-2, plus large à 3-4. **Un effet ne pioche jamais plus d'une carte** (on pioche plus en ayant plusieurs monstres).
 - **Fin** quand un joueur a **10 monstres** dans son équipe, ou **un enfant de chaque ville** (🗼 🏯 🌴 🍁), ou que la pile d'enfants est vide. On finit la manche (le tour de table).
   On finit alors le tour de table : chaque joueur après celui qui a déclenché la fin joue encore une fois (personne ne rejoue si c'est le dernier joueur).
@@ -71,7 +72,8 @@ Le **bonus ⚡** d'un enfant se fait tout de suite, avant la suite (et avant tes
   - **+1 par morceau** du coût ;
   - **−1** s'il a un **passif ∞** ;
   - **+1** s'il n'a **pas d'effet** ;
-  - **+2** s'il demande une **carte d'une famille précise**.
+  - **+2** s'il demande une **carte d'une famille précise** ;
+  - **−1** s'il demande un **joker (?)**.
 
   Une carte à 1 morceau vaut donc 1 point (0 si elle a un passif) : jouer petit n'est pas pénalisé.
 - **Joker** (?) : exactement un dans le coût des cartes à 3 ou 4 (enfant compris), aucun sur les cartes à 1 ou 2.

@@ -39,7 +39,7 @@ function coreText(e: Effect): string {
     case 'buildDraw':
       return 'Créer : après la création, pioche 1 carte';
     case 'aucun':
-      return 'Sans effet : un monstre costaud, +1 Frayeur (déjà compté dans le losange)';
+      return 'Sans effet : +1 point (déjà compté dans l’hexagone)';
     case 'reactive':
       return `Repos : redresse un monstre incliné${e.family ? ` : un ${FAM_GLYPH[e.family]} ${FAM_LABEL[e.family]}` : ', au choix'}`;
     case 'rest':

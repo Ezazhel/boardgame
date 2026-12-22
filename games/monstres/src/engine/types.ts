@@ -49,7 +49,7 @@ type EffectCore =
   | { kind: 'rest'; draw: number; plus?: Material }
   /** Repos : réactive un monstre de plus, de cette famille (sans `family` : n'importe lequel). */
   | { kind: 'reactive'; family?: Family }
-  /** Sans effet : un monstre costaud (+1 Frayeur), qui ne s'active pas. */
+  /** Sans effet : il ne s'active pas, mais rapporte +1 point. */
   | { kind: 'aucun' };
 
 /** L'action que renforce cet effet (aucune pour un monstre sans effet). */
@@ -114,7 +114,7 @@ export interface Child {
   /** Frayeur totale que doit atteindre l'équipe. */
   fear: number;
   /** Si présent : il a peur de cette famille ; l'équipe doit en compter un (ou une Goule le donne). */
-  phobia?: Family;
+  phobia?: Family; // toujours présent dans le paquet
   /** Bonus immédiat (⚡) quand on l'effraie. */
   bonus?: ChildBonus;
   /** Points rapportés. */
