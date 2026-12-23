@@ -27,7 +27,7 @@ export const FAMILY_ACTION: Record<Family, ActionId> = {
 /**
  * L'effet d'un monstre, lié à l'action de sa famille.
  * - actif : quand la rivière donne cette action, on peut activer le monstre ; il ajoute son effet, puis il est épuisé ;
- * - passif (`passive`) : il ne s'active pas et ne s'épuise pas ; son effet s'ajoute à chaque fois que l'action a lieu.
+ * - passif (`passive`) : il ne s'active pas ; son effet s'ajoute à chaque fois que l'action a lieu, tant que le monstre n'est pas épuisé.
  */
 export type Effect = EffectCore & { passive?: boolean };
 
@@ -94,7 +94,7 @@ export interface Card {
 export interface Monster {
   card: Card;
   /**
-   * Un monstre qui a effrayé est épuisé (incliné) : il ne s'active plus et ne part plus.
+   * Un monstre qui a effrayé est épuisé (incliné) : il ne s'active plus, ne part plus, et son passif ne sert plus.
    * Au début du tour de son joueur, un monstre incliné face visible se redresse ; puis ceux face cachée se retournent, toujours inclinés.
    */
   exhausted: boolean;

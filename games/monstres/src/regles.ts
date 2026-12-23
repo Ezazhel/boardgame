@@ -98,7 +98,7 @@ const activeTables = ACTIONS.map((a) =>
 const passives = deck.filter((c) => c.effect.passive);
 const passiveTables = table(
   '∞ Passifs',
-  'Rien à activer : ils servent tout seuls, à chaque fois.',
+  'Rien à activer : ils servent tout seuls, à chaque fois, tant que le monstre est prêt.',
   rowsOf(passives),
 );
 const plainTable = `<h3>Sans effet</h3><p>Bas de carte vide : rien à activer, mais +1 point, déjà compté dans l’hexagone.</p>`;
@@ -195,7 +195,7 @@ document.getElementById('app')!.innerHTML = `
     <i>→</i>
     <div><div class="mini">${f('triangle')}</div><b>3. Récupération</b><span>Redresse-le : il est prêt.</span></div>
   </div>
-  <p class="center">Face cachée ou incliné, un monstre <b>ne s’active pas et n’effraie pas</b>. Activer un effet n’épuise pas.</p>
+  <p class="center">Face cachée ou incliné, un monstre <b>ne s’active pas et n’effraie pas</b>, et son passif ∞ <b>ne sert pas</b>. Activer un effet n’épuise pas.</p>
 
   <h2>Fin de partie</h2>
   <p>Finissez la manche dès qu’un joueur a <b>${SETUP.monstersToEnd} monstres</b> devant lui, ou <b>un enfant de chaque ville</b> (ou s’il n’y a plus d’enfants).<br><b>Score</b> = points de tes enfants + points de tes monstres.</p>

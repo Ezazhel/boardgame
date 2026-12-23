@@ -121,8 +121,8 @@ interface Mission {
   score: number;
 }
 
-/** Ce qu'on perd en épuisant ce monstre (il ne s'activera plus avant un repos). */
-const tireLoss = (card: Card) => (card.effect.passive ? 0.3 : 0.4 + powerValue(card) * 0.3);
+/** Ce qu'on perd en épuisant ce monstre (son effet, actif ou passif, ne sert plus jusqu'à ce qu'il se redresse). */
+const tireLoss = (card: Card) => 0.4 + powerValue(card) * 0.3;
 
 /** L'équipe la plus économe pour cet enfant, avec ces effets de Goule (activées et passifs). */
 function teamFor(game: Game, child: Child, effects: Effect[], exclude: number[]): number[] | null {
@@ -312,7 +312,7 @@ export function botTurn(game: Game, persona: Persona = 'glouton'): void {
         break;
       }
       case 'reactive': {
-        const score = (m: Monster) => (m.card.effect.passive ? 0 : powerValue(m.card)) + m.card.fear;
+        const score = (m: Monster) => powerValue(m.card) + m.card.fear;
         const tired = game.tableau.filter((m) => game.canReactivate(m.card.id)).sort((a, b) => score(b) - score(a));
         // Rangée ✚ : redresse un monstre visible si la main est correcte ; sinon pioche 1.
         if (p.orDraw && !(tired.length && game.hand.length >= 3)) {

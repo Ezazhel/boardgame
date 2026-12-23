@@ -382,6 +382,37 @@ describe('partie', () => {
     expect(g.teamFear([r1.id, r2.id, c1.id])).toBe(5);
   });
 
+  it('un monstre épuisé perd son passif ∞, jusqu’à ce qu’il se redresse', () => {
+    const conv = card('rond', { kind: 'substitute', from: 'main', to: '*', passive: true });
+    const goule = card('triangle', { kind: 'envoyer', fear: 0, each: 'rond', passive: true });
+    const golem = card('carre', { kind: 'buildDraw', passive: true });
+    const g = setup({ river: [card('croix'), card('carre'), card('rond')], hand: [card('croix')], tableau: [conv, goule, golem] });
+    expect(g.passives('creer')).toHaveLength(2);
+    expect(g.passives('envoyer')).toHaveLength(1);
+    // Face cachée, puis incliné face visible : pas de passif.
+    for (const hidden of [true, false]) {
+      for (const m of g.tableau) Object.assign(m, { exhausted: true, hidden });
+      expect(g.passives('creer')).toEqual([]);
+      expect(g.passives('envoyer')).toEqual([]);
+    }
+    g.monster(conv.id)!.exhausted = false;
+    expect(g.passives('creer')).toEqual([conv.effect]);
+  });
+
+  it('une Goule ∞ qui part donne encore son bonus à cette équipe, puis le perd', () => {
+    const goule = card('triangle', { kind: 'envoyer', fear: 0, each: 'rond', passive: true }, { fear: 1 });
+    const a = card('rond', undefined, { fear: 1 });
+    const b = card('rond', undefined, { fear: 1 });
+    const kid: Child = { id: 705, name: 'k', kind: 'paris', fear: 3, points: 3 };
+    const played = card('carre');
+    const g = setup({ river: [card('triangle'), card('triangle'), card('carre')], hand: [played], tableau: [goule, a, b], kids: [kid] });
+    g.play(played.id);
+    expect(g.pending?.type).toBe('envoyer');
+    g.send(kid.id, [goule.id, a.id]);
+    g.action = 'envoyer';
+    expect(g.teamFear([b.id])).toBe(1);
+  });
+
   it('Effrayer épuise l’équipe, qui a servi pour le tour ; une Goule activée donne son bonus sans effrayer', () => {
     const goule = card('triangle', { kind: 'envoyer', fear: 1 });
     const a = card('rond', undefined, { fear: 1 });

@@ -235,9 +235,9 @@ export class Game {
     return this.tableau.filter((m) => m.card.id === p.id);
   }
 
-  /** Les passifs ∞ du joueur qui renforcent cette action (les convertisseurs : à chaque Créer, quelle que soit leur famille). */
+  /** Les passifs ∞ des monstres prêts qui renforcent cette action ; épuisé, un monstre perd le sien (les convertisseurs : à chaque Créer, quelle que soit leur famille). */
   passives(action: ActionId): Effect[] {
-    return this.tableau.filter((m) => m.card.effect.passive && effectAction(m.card.effect) === action).map((m) => m.card.effect);
+    return this.ready.filter((m) => m.card.effect.passive && effectAction(m.card.effect) === action).map((m) => m.card.effect);
   }
 
   /** Les effets qui s'appliquent à l'action en cours : le monstre activé + les passifs. */

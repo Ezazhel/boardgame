@@ -58,7 +58,7 @@ Le **bonus ⚡** d'un enfant se fait tout de suite, avant la suite (et avant tes
 | Effrayer | ▲ Goule | des monstres prêts effraient un enfant (Frayeur + famille dont il a peur) ; ils sont **épuisés** (ils ne restent pas sous l'enfant) | effraie encore, avec un symbole de famille en plus ; la Goule ne part pas. Pas de bonus de Frayeur actif : des Goules sans effet, et 7 au passif ∞ « tes monstres de cette famille ont +1 Frayeur » |
 | Pioche ou Repos | ✚ Dormeur | pioche 1, **ou** redresse 1 monstre incliné face visible | réactive un autre monstre (d'une famille, ou n'importe lequel), ou 1 carte |
 
-- **Actifs, passifs et sans effet** : la plupart des monstres ont un effet **actif** (on l'active, une fois par tour). Les autres ont un **passif ∞**, qui ne s'active pas :
+- **Actifs, passifs et sans effet** : la plupart des monstres ont un effet **actif** (on l'active, une fois par tour). Les autres ont un **passif ∞**, qui ne s'active pas, mais **ne sert que si le monstre est prêt** (épuisé, face cachée ou incliné, il le perd jusqu'à ce qu'il se redresse) :
   - 12 **convertisseurs** (façon Gizmos, coût 2) : à **chaque Créer**, quelle que soit leur famille, 1 carte qui donne ce morceau paie **1 morceau au choix**. Chaque convertisseur sert **une fois par création** ; on peut en cumuler plusieurs ;
   - 7 Goules : **tes monstres de cette famille ont +1 Frayeur** quand ils effraient (la Goule n'a pas besoin d'être dans l'équipe) ;
   - 2 Golems : **après chaque création, pioche 1 carte** ;
